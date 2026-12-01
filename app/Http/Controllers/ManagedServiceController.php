@@ -2531,6 +2531,10 @@ class ManagedServiceController extends Controller
         // Auto inisialisasi PM cycles berdasarkan SLA & frekuensi kunjungan
         self::initPmCycles($project);
 
+        try {
+            Client::syncSingleProject($project);
+        } catch (\Throwable $e) {}
+
         // Kirim notifikasi konfirmasi ke Sales PIC
         if ($project->commercial_handover_by) {
             \App\Models\Notification::create([
@@ -3627,6 +3631,10 @@ class ManagedServiceController extends Controller
         // Auto inisialisasi PM cycles berdasarkan durasi & frekuensi
         self::initPmCycles($project);
 
+        try {
+            Client::syncSingleProject($project);
+        } catch (\Throwable $e) {}
+
         return redirect()->route('ms.projects.index', ['tab' => 'active'])
             ->with('success', "Kontrak Managed Service '{$project->name}' untuk klien '{$project->client}' berhasil dibuat & otomatis diaktifkan.");
     }
@@ -3760,6 +3768,10 @@ class ManagedServiceController extends Controller
         }
         $project->handover_data = $hd;
         $project->save();
+
+        try {
+            Client::syncSingleProject($project);
+        } catch (\Throwable $e) {}
 
         // Upload berkas dokumen baru jika ada yang dilampirkan
         $bastType = $validated['bast_handover_type'] ?? ($hd['bast_handover_type'] ?? 'am_to_ms');

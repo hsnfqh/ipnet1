@@ -2208,6 +2208,10 @@ class PmoController extends Controller
         $project->handover_data = $hd;
         $project->save();
 
+        try {
+            \App\Models\Client::syncSingleProject($project);
+        } catch (\Throwable $e) {}
+
         return back()->with('success', 'Informasi Klien, PIC & Lokasi berhasil diperbarui!');
     }
 
@@ -2909,6 +2913,10 @@ class PmoController extends Controller
         }
 
         $project->update($updateData);
+
+        try {
+            \App\Models\Client::syncSingleProject($project);
+        } catch (\Throwable $e) {}
 
         // Notifikasi & Penugasan Awal ke Lead Engineer divisi terkait (Lead Network / Lead Security)
         $divisionName = $project->division ? $project->division->name : 'Lintas Divisi';
@@ -4063,6 +4071,10 @@ class PmoController extends Controller
             'created_by'                  => auth()->id() ?: $validated['pm_id'],
         ]);
 
+        try {
+            \App\Models\Client::syncSingleProject($project);
+        } catch (\Throwable $e) {}
+
         return redirect()->route('pmo.projects.show', $project->id)
             ->with('success', "Proyek '{$project->name}' berhasil dibuat! Canvas proyek siap diisi tugas WBS & jadwal kerja.");
     }
@@ -4230,6 +4242,10 @@ class PmoController extends Controller
         $project->handover_data = $hd;
 
         $project->save();
+
+        try {
+            \App\Models\Client::syncSingleProject($project);
+        } catch (\Throwable $e) {}
 
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json([

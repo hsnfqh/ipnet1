@@ -254,12 +254,41 @@
                         </div>
 
                         @if($client->projects && $client->projects->count() > 0)
+                            @php
+                                $authShowUser = auth()->user();
+                                $canOpenPmo = $authShowUser && method_exists($authShowUser, 'hasAnyRole') && $authShowUser->hasAnyRole(['Director','Direktur','HD / Direktur','Division Head','Group Leader','Group Leader Delivery & Operation','PMO','Project Manager','Lead Divisi','Team Leader Engineering','Team Leader','Lead Maintenance','Lead Engineer','Super Admin','Admin']);
+                                $canOpenMs = $authShowUser && method_exists($authShowUser, 'hasAnyRole') && $authShowUser->hasAnyRole(['Director','Direktur','HD / Direktur','Division Head','Group Leader','Group Leader Delivery & Operation','Group Leader Commercial & Solution','Lead Maintenance','Maintenance','PMO','Project Manager','Lead Engineer','Lead Divisi','Team Leader Engineering','Team Leader','Field Support (EOS)','Field Support','Managed Service','Field Engineer','Engineer']);
+                            @endphp
                             <div class="space-y-3">
                                 @foreach($client->projects as $p)
+                                    @php
+                                        $pTypeLower = strtolower($p->project_type ?? '');
+                                        $isMsItem = ($p->handover_target === 'managed_service') || ($p->ms_handover_status === 'Accepted') || str_contains($pTypeLower, 'managed service') || str_contains($pTypeLower, 'maintenance');
+                                        $isPmoItem = ($p->handover_target === 'pmo') || ($p->handover_target === 'both') || ($p->stage === 'Deliver') || str_contains($pTypeLower, 'one-time') || str_contains($pTypeLower, 'turnkey') || str_contains($pTypeLower, 'implementation');
+                                        if ($isMsItem && $canOpenMs) {
+                                            $pDetailUrl = route('ms.projects.show', $p->id);
+                                        } elseif ($isPmoItem && $canOpenPmo) {
+                                            $pDetailUrl = route('pmo.projects.show', $p->id);
+                                        } else {
+                                            $pDetailUrl = route('projects.show', $p->id);
+                                        }
+                                    @endphp
                                     <div class="project-item-card">
-                                        <a href="{{ route('projects.show', $p->id) }}" class="text-xs font-bold text-gray-900 hover:text-[#8F0A0D] transition block mb-1">
-                                            {{ $p->name }}
-                                        </a>
+                                        <div class="flex items-start justify-between gap-2 mb-1">
+                                            <a href="{{ $pDetailUrl }}" class="text-xs font-bold text-gray-900 hover:text-[#8F0A0D] transition block">
+                                                {{ $p->name }}
+                                            </a>
+                                            @if($isMsItem)
+                                                <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9.5px] font-bold shrink-0">MS</span>
+                                            @elseif($isPmoItem)
+                                                <span class="px-1.5 py-0.5 rounded bg-red-50 text-[#8F0A0D] border border-red-200 text-[9.5px] font-bold shrink-0">PMO</span>
+                                            @endif
+                                        </div>
+                                        @if(!empty($p->location))
+                                            <div class="text-[10.5px] text-gray-500 mb-1 truncate" title="{{ $p->location }}">
+                                                Lokasi: {{ $p->location }}
+                                            </div>
+                                        @endif
                                         <div class="flex items-center justify-between text-[11px] pt-1">
                                             <span class="font-bold text-gray-600">
                                                 Rp {{ number_format($p->contract_value ?? 0, 0, ',', '.') }}
@@ -285,7 +314,9 @@
                         $creatorName = $client->creator ? $client->creator->name : ($client->created_by ? 'User #' . $client->created_by : null);
                         if (!$creatorName && $client->projects && $client->projects->isNotEmpty()) {
                             $firstProj = $client->projects->first();
-                            $creatorName = $firstProj->sales_name ?: ($firstProj->creator ? $firstProj->creator->name : null);
+                            $creatorName = ($firstProj->creator ? $firstProj->creator->name : null)
+                                ?: ($firstProj->pm ? $firstProj->pm->name : null)
+                                ?: ($firstProj->sales_name ?: null);
                         }
                         if (!$creatorName) {
                             $creatorName = 'Raiza';

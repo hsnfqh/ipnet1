@@ -106,7 +106,7 @@
                         <input type="text" 
                                name="search" 
                                value="{{ request('search') }}"
-                               placeholder="Search nama klien, departemen, PIC kontak..." 
+                               placeholder="Search nama klien, departemen, lokasi, PIC kontak..." 
                                class="w-full pl-9 pr-3.5 py-2 rounded-xl border border-[#CBD5E1] text-[12.5px] font-semibold text-[#1E293B] bg-white outline-none hover:border-[#94A3B8] focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 transition-all shadow-xs placeholder-[#94A3B8]">
                     </div>
 
@@ -147,10 +147,31 @@
                             @forelse($clients as $client)
                                 @php
                                     $canManageThisClient = $isExecutiveClient || ($authClientUser && $client->created_by === $authClientUser->id);
+                                    $linkedProjects = $client->projects ?? collect();
+                                    $hasPmoProj = $linkedProjects->contains(function($p) {
+                                        $rt = strtolower($p->project_type ?? '');
+                                        return $p->handover_target === 'pmo'
+                                            || $p->handover_target === 'both'
+                                            || $p->stage === 'Deliver'
+                                            || str_contains($rt, 'one-time')
+                                            || str_contains($rt, 'turnkey')
+                                            || str_contains($rt, 'implementation');
+                                    });
+                                    $hasMsProj = $linkedProjects->contains(function($p) {
+                                        $rt = strtolower($p->project_type ?? '');
+                                        return $p->handover_target === 'managed_service'
+                                            || $p->handover_target === 'both'
+                                            || $p->ms_handover_status === 'Accepted'
+                                            || str_contains($rt, 'managed service')
+                                            || str_contains($rt, 'maintenance');
+                                    });
+
                                     $creatorName = $client->creator ? $client->creator->name : ($client->created_by ? 'User #' . $client->created_by : null);
-                                    if (!$creatorName && $client->projects && $client->projects->isNotEmpty()) {
-                                        $firstProj = $client->projects->first();
-                                        $creatorName = $firstProj->sales_name ?: ($firstProj->creator ? $firstProj->creator->name : null);
+                                    if (!$creatorName && $linkedProjects->isNotEmpty()) {
+                                        $firstProj = $linkedProjects->first();
+                                        $creatorName = ($firstProj->creator ? $firstProj->creator->name : null)
+                                            ?: ($firstProj->pm ? $firstProj->pm->name : null)
+                                            ?: ($firstProj->sales_name ?: null);
                                     }
                                     if (!$creatorName) {
                                         $creatorName = 'Raiza';
@@ -168,15 +189,36 @@
                                             <span class="text-[#1E293B]">{{ $client->name }}</span>
                                         @endif
 
-                                        @if($isExecutiveClient)
-                                            <div class="text-[10.5px] font-medium text-slate-400 mt-1 flex items-center gap-1">
-                                                <span>Dibuat oleh:</span>
-                                                <span class="text-[#8F0A0D] font-bold inline-flex items-center gap-1">
-                                                    <span class="w-4 h-4 rounded-full bg-red-100 text-[#8F0A0D] flex items-center justify-center text-[8.5px] font-extrabold uppercase">
-                                                        {{ strtoupper(substr($creatorName, 0, 2)) }}
+                                        @if($isExecutiveClient || $linkedProjects->isNotEmpty())
+                                            <div class="text-[10.5px] font-medium text-slate-400 mt-1 flex items-center gap-2 flex-wrap">
+                                                @if($isExecutiveClient)
+                                                    <span class="inline-flex items-center gap-1">
+                                                        <span>Dibuat oleh:</span>
+                                                        <span class="text-[#8F0A0D] font-bold inline-flex items-center gap-1">
+                                                            <span class="w-4 h-4 rounded-full bg-red-100 text-[#8F0A0D] flex items-center justify-center text-[8.5px] font-extrabold uppercase">
+                                                                {{ strtoupper(substr($creatorName, 0, 2)) }}
+                                                            </span>
+                                                            {{ $creatorName }}
+                                                        </span>
                                                     </span>
-                                                    {{ $creatorName }}
-                                                </span>
+                                                @endif
+                                                @if($linkedProjects->isNotEmpty())
+                                                    <span class="inline-flex items-center gap-1">
+                                                        <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 text-[9.5px] font-bold">
+                                                            {{ $linkedProjects->count() }} Proyek
+                                                        </span>
+                                                        @if($hasPmoProj)
+                                                            <span class="px-1.5 py-0.5 rounded bg-red-50 text-[#8F0A0D] border border-red-200 text-[9.5px] font-bold">
+                                                                PMO
+                                                            </span>
+                                                        @endif
+                                                        @if($hasMsProj)
+                                                            <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9.5px] font-bold">
+                                                                Managed Service
+                                                            </span>
+                                                        @endif
+                                                    </span>
+                                                @endif
                                             </div>
                                         @endif
                                     </td>
@@ -192,6 +234,11 @@
                                     <td class="py-4 px-6 text-[#64748B] text-xs">
                                         <div class="font-bold text-[#1E293B]">{{ $client->pic_name ?: '-' }}</div>
                                         <div class="text-[11px] text-[#94A3B8]">{{ $client->phone ?: ($client->email ?: 'Tidak ada kontak') }}</div>
+                                        @if(!empty($client->address))
+                                            <div class="text-[10.5px] text-[#64748B] mt-0.5 truncate max-w-[240px]" title="{{ $client->address }}">
+                                                Lokasi: {{ $client->address }}
+                                            </div>
+                                        @endif
                                     </td>
 
                                     {{-- Action Buttons / PIC Pembuat --}}

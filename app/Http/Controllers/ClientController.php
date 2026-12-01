@@ -9,7 +9,10 @@ class ClientController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Client::with(['projects', 'creator'])->latest();
+        // Sinkronisasi otomatis data klien riil dari proyek PMO & Managed Service
+        Client::syncFromProjects();
+
+        $query = Client::with(['projects.creator', 'projects.pm', 'creator'])->latest();
 
         if ($request->filled('search')) {
             $search = $request->input('search');
@@ -17,6 +20,8 @@ class ClientController extends Controller
                 $q->where('name', 'like', "%{$search}%")
                   ->orWhere('department', 'like', "%{$search}%")
                   ->orWhere('pic_name', 'like', "%{$search}%")
+                  ->orWhere('phone', 'like', "%{$search}%")
+                  ->orWhere('address', 'like', "%{$search}%")
                   ->orWhere('email', 'like', "%{$search}%");
             });
         }
@@ -69,7 +74,7 @@ class ClientController extends Controller
             return redirect()->route('clients.index')->with('error', 'Akses ditolak. Anda hanya dapat melihat detail klien yang Anda buat sendiri.');
         }
 
-        $client->load(['projects', 'creator']);
+        $client->load(['projects.creator', 'projects.pm', 'creator']);
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json($client);
         }
