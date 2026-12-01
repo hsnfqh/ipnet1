@@ -1467,14 +1467,29 @@ class ManagedServiceController extends Controller
 
         $storedAttachments = [];
         foreach ($uploadedFiles as $file) {
+            // Ambil metadata sebelum FileUploadHelper memindahkan file temp ke storage publik
+            $origName = $file->getClientOriginalName();
+            $origExt  = strtolower((string) $file->getClientOriginalExtension());
+            $origSize = null;
+            try {
+                $origSize = $file->getSize();
+            } catch (\Throwable $e) {
+                $origSize = null;
+            }
+
             $storedPath = FileUploadHelper::storePublicly($file, 'client_tickets');
             if ($storedPath) {
-                $ext = strtolower((string) $file->getClientOriginalExtension());
+                if ($origSize === null) {
+                    $diskPath = storage_path('app/public/' . $storedPath);
+                    if (is_file($diskPath)) {
+                        $origSize = @filesize($diskPath) ?: null;
+                    }
+                }
                 $storedAttachments[] = [
                     'path' => $storedPath,
-                    'name' => $file->getClientOriginalName() ?: basename($storedPath),
-                    'size' => $file->getSize(),
-                    'ext'  => strtoupper($ext ?: 'FILE'),
+                    'name' => $origName ?: basename($storedPath),
+                    'size' => $origSize,
+                    'ext'  => strtoupper($origExt ?: 'FILE'),
                 ];
             }
         }
