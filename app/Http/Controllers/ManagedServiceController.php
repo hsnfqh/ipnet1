@@ -89,6 +89,11 @@ class ManagedServiceController extends Controller
                     Log::warning('Auto migrate managed service tables: ' . $e->getMessage());
                 }
             }
+            if (Schema::hasTable('managed_service_tickets') && !Schema::hasColumn('managed_service_tickets', 'attachments')) {
+                Schema::table('managed_service_tickets', function (\Illuminate\Database\Schema\Blueprint $table) {
+                    $table->longText('attachments')->nullable()->after('attachment_path');
+                });
+            }
         } catch (\Throwable $e) {
             Log::warning('ensureTablesExist check error: ' . $e->getMessage());
         }
@@ -1379,8 +1384,9 @@ class ManagedServiceController extends Controller
             }
         }
 
-        $tickets = $query->latest()->paginate(15)->withQueryString();
-        $assets  = ManagedServiceAsset::orderBy('device_name')->get();
+        $tickets  = $query->latest()->paginate(15)->withQueryString();
+        $clients  = $this->getClients();
+        $assets   = ManagedServiceAsset::orderBy('device_name')->get();
         $projects = Project::whereNotIn('name', ['DAY OFF', 'Day Off'])->orderBy('name')->get();
         $engineers = User::where(function($q) {
             $q->where('division_id', 3)
@@ -1390,11 +1396,16 @@ class ManagedServiceController extends Controller
         })->whereDoesntHave('roles', fn($r) => $r->whereIn('name', ['Lead Engineer', 'Team Leader', 'Director', 'Direktur', 'PMO']))
           ->orderBy('name')->get(['id', 'name']);
 
-        return view('managed_service.tickets', compact('tickets', 'assets', 'projects', 'engineers'));
+        return view('managed_service.tickets', compact('tickets', 'clients', 'assets', 'projects', 'engineers'));
     }
 
     public function storeTicket(Request $request)
     {
+        $this->ensureTablesExist();
+
+        $allowedExt = ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx', 'zip'];
+        $fileRule = FileUploadHelper::fileValidationRule(10240, $allowedExt);
+
         $validated = $request->validate([
             'client_name'   => 'required|string|max:255',
             'title'         => 'required|string|max:255',
@@ -1410,7 +1421,11 @@ class ManagedServiceController extends Controller
             'assigned_to'   => 'nullable|exists:users,id',
             'asset_id'      => 'nullable|exists:managed_service_assets,id',
             'project_id'    => 'nullable|exists:projects,id',
-            'attachment'    => 'nullable|file|max:10240',
+            'attachment'    => $fileRule,
+            'attachments'   => 'nullable|array|max:10',
+            'attachments.*' => $fileRule,
+        ], [
+            'attachments.max' => 'Maksimal 10 file lampiran dalam satu tiket.',
         ]);
 
         if (empty($validated['type'])) {
@@ -1432,11 +1447,44 @@ class ManagedServiceController extends Controller
         };
         $validated['priority'] = $priorityLabel;
 
-        // Upload Lampiran jika ada
-        if ($request->hasFile('attachment')) {
-            $file = $request->file('attachment');
-            $filename = time() . '_' . \Illuminate\Support\Str::random(8) . '.' . $file->getClientOriginalExtension();
-            $validated['attachment_path'] = $file->storeAs('client_tickets', $filename, 'public');
+        // Upload Lampiran Multiple (mendukung > 1 file sekaligus + backwards compatible attachment_path)
+        $uploadedFiles = [];
+        if ($request->hasFile('attachments')) {
+            $multi = $request->file('attachments');
+            if (is_array($multi)) {
+                foreach ($multi as $f) {
+                    if ($f && $f->isValid()) {
+                        $uploadedFiles[] = $f;
+                    }
+                }
+            } elseif ($multi && $multi->isValid()) {
+                $uploadedFiles[] = $multi;
+            }
+        }
+        if ($request->hasFile('attachment') && $request->file('attachment')->isValid()) {
+            $uploadedFiles[] = $request->file('attachment');
+        }
+
+        $storedAttachments = [];
+        foreach ($uploadedFiles as $file) {
+            $storedPath = FileUploadHelper::storePublicly($file, 'client_tickets');
+            if ($storedPath) {
+                $ext = strtolower((string) $file->getClientOriginalExtension());
+                $storedAttachments[] = [
+                    'path' => $storedPath,
+                    'name' => $file->getClientOriginalName() ?: basename($storedPath),
+                    'size' => $file->getSize(),
+                    'ext'  => strtoupper($ext ?: 'FILE'),
+                ];
+            }
+        }
+
+        unset($validated['attachment'], $validated['attachments']);
+        if (!empty($storedAttachments)) {
+            $validated['attachment_path'] = $storedAttachments[0]['path'];
+            if (Schema::hasColumn('managed_service_tickets', 'attachments')) {
+                $validated['attachments'] = $storedAttachments;
+            }
         }
 
         $ticketDate = !empty($validated['incident_date']) ? \Carbon\Carbon::parse($validated['incident_date']) : (!empty($validated['created_at']) ? \Carbon\Carbon::parse($validated['created_at']) : now());
@@ -1762,6 +1810,120 @@ class ManagedServiceController extends Controller
             'totalClosedTickets',
             'avgSlaTarget'
         ));
+    }
+
+    /**
+     * Susun data reporting Managed Service (Read-Only) untuk Dashboard & Portofolio Head Division
+     */
+    public function getReportingRows(Request $request): array
+    {
+        if (!Schema::hasTable('projects')) {
+            return [];
+        }
+
+        $query = self::getManagedServiceProjectsQuery()->with(['pm:id,name', 'pmCycles.assignedEngineer', 'managedServiceTickets.assignedEngineer']);
+
+        if ($request->filled('search')) {
+            $s = trim((string) $request->input('search'));
+            $query->where(function($q) use ($s) {
+                $q->where('name', 'like', "%{$s}%")
+                  ->orWhere('client', 'like', "%{$s}%")
+                  ->orWhere('sales_name', 'like', "%{$s}%")
+                  ->orWhere('location', 'like', "%{$s}%");
+            });
+        }
+
+        if ($request->filled('tier') && $request->tier !== 'all') {
+            $query->where('sla_tier', $request->tier);
+        }
+
+        $projects = $query->latest('id')->get();
+        $rows = [];
+
+        foreach ($projects as $p) {
+            $cycles = $p->pmCycles ?: collect();
+            $totalCycles = (int) ($p->pm_total_cycles ?: max($cycles->count(), 1));
+            $completedCycles = $cycles->filter(function($c) {
+                $act = strtolower($c->activity_status ?? '');
+                $rep = strtolower($c->report_status ?? '');
+                return in_array($act, ['completed', 'solved'])
+                    || in_array($rep, ['approved', 'submitted', 'signed', 'invoiced'])
+                    || !empty($c->actual_date);
+            })->count();
+            $pmPercent = $totalCycles > 0 ? min(100, (int) round(($completedCycles / $totalCycles) * 100)) : 0;
+
+            $tickets = $p->managedServiceTickets ?: collect();
+            $cmQuota = (int) ($p->cm_quota ?: 18);
+            $activeCount = $tickets->filter(function($t) {
+                $st = strtolower(trim((string) $t->status));
+                $isResolved = in_array($st, ['resolved', 'closed', 'solved', 'completed', 'submitted', 'selesai', 'done', 'approved']) || !empty($t->resolved_at);
+                return !$isResolved;
+            })->count();
+            $closedTickets = $tickets->filter(function($t) {
+                $st = strtolower(trim((string) $t->status));
+                return in_array($st, ['resolved', 'closed', 'solved', 'completed', 'submitted', 'selesai', 'done', 'approved']) || !empty($t->resolved_at);
+            });
+            $closedCount = $closedTickets->count();
+            $remainingQuota = max(0, $cmQuota - $tickets->count());
+
+            $targetSla = (float) ($p->sla_target_percentage ?: 99.50);
+            $slaMetCount = $closedTickets->filter(fn($t) => $t->sla_met || $t->sla_met === null)->count();
+            $slaCompliancePercent = $closedCount > 0 ? round(($slaMetCount / $closedCount) * 100, 1) : 100.0;
+
+            $hd = is_array($p->handover_data) ? $p->handover_data : [];
+            $assignedEngineers = is_array($hd['assigned_engineers'] ?? null) ? $hd['assigned_engineers'] : [];
+            $sdmNames = collect([
+                    $p->msAcceptedBy?->name,
+                    $p->pm?->name,
+                ])
+                ->concat($cycles->map(fn($c) => $c->assignedEngineer?->name))
+                ->concat($tickets->map(fn($t) => $t->assignedEngineer?->name))
+                ->concat(collect($assignedEngineers)->pluck('name'))
+                ->map(fn($n) => trim((string) $n))
+                ->filter()
+                ->unique(fn($n) => strtolower($n))
+                ->values()
+                ->all();
+
+            if (empty($sdmNames)) {
+                $sdmNames = ['Tim Managed Service'];
+            }
+
+            $startDateFormatted = $p->start_date ? Carbon::parse($p->start_date)->format('d M Y') : '-';
+            $deadlineFormatted  = $p->deadline ? Carbon::parse($p->deadline)->format('d M Y') : '-';
+            $totalDays = ($p->start_date && $p->deadline)
+                ? max(1, (int) Carbon::parse($p->start_date)->diffInDays(Carbon::parse($p->deadline)))
+                : null;
+            $daysRemaining = $p->deadline ? (int) round(Carbon::now()->diffInDays(Carbon::parse($p->deadline), false)) : null;
+
+            $contractValue = (float) ($p->contract_value ?: ($p->quotation_amount ?: 0));
+            $totalSpend = (float) ($p->expenses_list ? $p->expenses_list->sum('amount') : 0);
+
+            $rows[] = [
+                'project'                => $p,
+                'completed_cycles'       => $completedCycles,
+                'total_cycles'           => $totalCycles,
+                'pm_percent'             => $pmPercent,
+                'active_tickets'         => $activeCount,
+                'closed_tickets'         => $closedCount,
+                'cm_quota'               => $cmQuota,
+                'remaining_quota'        => $remainingQuota,
+                'target_sla'             => $targetSla,
+                'sla_compliance_percent' => $slaCompliancePercent,
+                'is_sla_met'             => $slaCompliancePercent >= 90.0,
+                'sla_tier'               => $p->sla_tier ?: 'Gold',
+                'pm_frequency_label'     => $p->pm_frequency_label ?: '1 Tahun',
+                'contract_value'         => $contractValue,
+                'total_spend'            => $totalSpend,
+                'start_date_formatted'   => $startDateFormatted,
+                'deadline_formatted'     => $deadlineFormatted,
+                'total_days'             => $totalDays,
+                'days_remaining'         => $daysRemaining,
+                'sdm_names'              => $sdmNames,
+            ];
+        }
+
+        return $rows;
     }
 
     /**
@@ -4091,6 +4253,12 @@ class ManagedServiceController extends Controller
      */
     public function showProject(Request $request, $id)
     {
+        $authUser = auth()->user();
+        if (\App\Helpers\ScopeHelper::isHeadDivision($authUser) && !\App\Helpers\ScopeHelper::isMaintenance($authUser) && !\App\Helpers\ScopeHelper::isPmo($authUser) && !$authUser->hasAnyRole(['Super Admin', 'Admin'])) {
+            return redirect()->route('head.projects.index', ['tab' => 'ms'])
+                ->with('info', 'Akses Head Division difokuskan pada ringkasan Reporting & Hasil Export PDF Managed Service.');
+        }
+
         $this->ensureTablesExist();
         $this->ensureSampleProjectExists();
 

@@ -1,16 +1,63 @@
-{{-- MODAL CREATE TICKET (STANDAR HELPDESK & SEVERITY IP-NET SESUAI GAMBAR 2) --}}
+{{-- MODAL CREATE TICKET (STANDAR HELPDESK & SEVERITY IP-NET) --}}
 <template x-teleport="body">
     <div x-show="isCreateModalOpen" 
          x-cloak 
-         class="fixed inset-0 z-[99999] bg-[#0F172A]/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5"
+         class="fixed inset-0 z-[99999] bg-[#0F172A]/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
          @keydown.escape.window="isCreateModalOpen = false">
         
-        <div class="bg-white rounded-2xl w-[780px] max-w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl border border-[#E2E8F0] my-auto anim-fade-up"
+        <div class="bg-white rounded-2xl w-[780px] max-w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-[#E2E8F0] my-auto"
              @click.away="isCreateModalOpen = false"
              x-data="{
-                 selectedCategory: 'Jaringan & Internet',
-                 selectedPriority: 'Critical',
-                 fileName: ''
+                 selectedCategory: '{{ old('category', 'Jaringan & Internet') }}',
+                 selectedPriority: '{{ old('priority', 'Critical') }}',
+                 queuedFiles: [],
+                 fileError: '',
+                 maxFiles: 10,
+                 maxFileSize: 10 * 1024 * 1024,
+                 allowedExts: ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx', 'zip'],
+                 formatFileSize(bytes) {
+                     if (!bytes) return '';
+                     if (bytes < 1024) return bytes + ' B';
+                     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+                     return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+                 },
+                 syncInputFiles() {
+                     try {
+                         if (!this.$refs.ticketFilesInput || typeof DataTransfer === 'undefined') return;
+                         const dt = new DataTransfer();
+                         this.queuedFiles.forEach(f => dt.items.add(f));
+                         this.$refs.ticketFilesInput.files = dt.files;
+                     } catch (e) {}
+                 },
+                 addFiles(fileList) {
+                     this.fileError = '';
+                     const incoming = Array.from(fileList || []);
+                     for (const file of incoming) {
+                         const ext = (file.name.split('.').pop() || '').toLowerCase();
+                         if (!this.allowedExts.includes(ext)) {
+                             this.fileError = 'Format file \"' + file.name + '\" tidak didukung. Gunakan JPG, PNG, PDF, DOC/DOCX, atau ZIP.';
+                             continue;
+                         }
+                         if (file.size > this.maxFileSize) {
+                             this.fileError = 'Ukuran file \"' + file.name + '\" melebihi batas maksimal 10MB.';
+                             continue;
+                         }
+                         if (this.queuedFiles.length >= this.maxFiles) {
+                             this.fileError = 'Maksimal ' + this.maxFiles + ' file lampiran per tiket.';
+                             break;
+                         }
+                         const duplicate = this.queuedFiles.some(f => f.name === file.name && f.size === file.size);
+                         if (!duplicate) {
+                             this.queuedFiles.push(file);
+                         }
+                     }
+                     this.syncInputFiles();
+                 },
+                 removeFile(index) {
+                     this.fileError = '';
+                     this.queuedFiles.splice(index, 1);
+                     this.syncInputFiles();
+                 }
              }">
             
             {{-- Header --}}
@@ -35,6 +82,16 @@
                 @csrf
 
                 <div class="p-5 sm:p-6 overflow-y-auto space-y-6 text-[12.5px] flex-1">
+                    @if(isset($errors) && $errors->any())
+                        <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs space-y-1">
+                            <div class="font-extrabold">Gagal menyimpan tiket. Periksa kembali isian berikut:</div>
+                            <ul class="list-disc pl-4 space-y-0.5">
+                                @foreach($errors->all() as $err)
+                                    <li>{{ $err }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
                     
                     {{-- ======================================================== --}}
                     {{-- 01. IDENTITAS KLIEN & PELAPOR                            --}}
@@ -247,7 +304,7 @@
                                 <label class="block text-xs font-bold text-slate-700 mb-1.5">
                                     Deskripsi Lengkap Masalah &amp; Kronologi <span class="text-[#8F0A0D]">*</span>
                                 </label>
-                                <textarea name="description" rows="3.5" required
+                                <textarea name="description" rows="3" required
                                           placeholder="Jelaskan secara rinci kendala teknis yang dialami, perangkat atau lokasi yang terdampak, serta kronologi kejadian..."
                                           class="w-full px-4 py-2.5 text-xs sm:text-[13px] font-medium text-slate-800 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl outline-none focus:bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 transition resize-none shadow-2xs"></textarea>
                             </div>
@@ -271,27 +328,62 @@
                                 </div>
                             @endif
 
-                            {{-- Upload File Lampiran Box (Gambar 2 Dropzone) --}}
+                            {{-- Upload File Lampiran Box (Mendukung Multiple File > 1) --}}
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1.5">
-                                    Lampiran Screenshot / Foto / Dokumen <span class="text-slate-400 font-normal">(Opsional)</span>
-                                </label>
-                                <label class="flex flex-col items-center justify-center p-5 border-2 border-dashed border-slate-300 rounded-xl hover:border-[#8F0A0D] hover:bg-red-50/20 transition cursor-pointer group bg-[#F8FAFC]">
-                                    <input type="file" 
-                                           name="attachment" 
-                                           accept=".jpg,.jpeg,.png,.pdf,.docx,.doc" 
-                                           class="sr-only"
-                                           @change="fileName = $event.target.files.length ? $event.target.files[0].name : ''">
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <label class="block text-xs font-bold text-slate-700">
+                                        Lampiran Screenshot / Foto / Dokumen <span class="text-slate-400 font-normal">(Opsional, bisa pilih lebih dari 1 file)</span>
+                                    </label>
+                                    <span x-show="queuedFiles.length > 0"
+                                          class="text-[11px] font-bold text-[#8F0A0D]"
+                                          x-text="queuedFiles.length + ' / ' + maxFiles + ' file dipilih'"></span>
+                                </div>
+
+                                <div class="relative flex flex-col items-center justify-center p-5 border-2 border-dashed border-slate-300 rounded-xl hover:border-[#8F0A0D] hover:bg-red-50/20 transition cursor-pointer group bg-[#F8FAFC]"
+                                     @click="$refs.ticketFilesInput.click()"
+                                     @dragover.prevent
+                                     @drop.prevent="addFiles($event.dataTransfer.files)">
+                                    <input type="file"
+                                           name="attachments[]"
+                                           x-ref="ticketFilesInput"
+                                           multiple
+                                           accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.zip"
+                                           class="hidden"
+                                           @change="addFiles($event.target.files)">
                                     <div class="w-10 h-10 rounded-full bg-slate-100 group-hover:bg-red-100 text-slate-500 group-hover:text-[#8F0A0D] flex items-center justify-center mb-2 transition">
                                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
                                         </svg>
                                     </div>
-                                    <span class="text-xs font-bold text-slate-700 group-hover:text-[#8F0A0D] transition" x-text="fileName ? 'File Terpilih: ' + fileName : 'Klik untuk memilih file lampiran pendukung'">
-                                        Klik untuk memilih file lampiran pendukung
+                                    <span class="text-xs font-bold text-slate-700 group-hover:text-[#8F0A0D] transition text-center">
+                                        Klik atau seret file ke sini untuk memilih lampiran (bisa lebih dari satu)
                                     </span>
-                                    <span class="text-[11px] text-slate-400 mt-0.5">Format yang didukung: JPG, PNG, PDF, DOCX (Maksimal 10MB)</span>
-                                </label>
+                                    <span class="text-[11px] text-slate-400 mt-0.5 text-center">
+                                        Format didukung: JPG, PNG, PDF, DOC/DOCX, ZIP (Maksimal 10MB per file, hingga 10 file)
+                                    </span>
+                                </div>
+
+                                <p x-show="fileError" x-text="fileError" class="mt-2 text-[11.5px] font-semibold text-rose-600"></p>
+
+                                {{-- Daftar File Terpilih --}}
+                                <div x-show="queuedFiles.length > 0" class="mt-2.5 space-y-1.5">
+                                    <template x-for="(f, idx) in queuedFiles" :key="idx + '-' + f.name">
+                                        <div class="flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl bg-white border border-slate-200 shadow-2xs">
+                                            <div class="flex items-center gap-2.5 min-w-0">
+                                                <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-extrabold bg-red-50 text-[#8F0A0D] border border-red-200 uppercase shrink-0"
+                                                      x-text="(f.name.split('.').pop() || 'FILE').toUpperCase()"></span>
+                                                <span class="text-xs font-semibold text-slate-800 truncate" x-text="f.name"></span>
+                                                <span class="text-[11px] text-slate-400 shrink-0" x-text="formatFileSize(f.size)"></span>
+                                            </div>
+                                            <button type="button"
+                                                    @click.stop="removeFile(idx)"
+                                                    class="text-slate-400 hover:text-rose-600 p-1 rounded-lg hover:bg-rose-50 transition cursor-pointer shrink-0"
+                                                    title="Hapus file ini">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                                            </button>
+                                        </div>
+                                    </template>
+                                </div>
                             </div>
                         </div>
                     </div>

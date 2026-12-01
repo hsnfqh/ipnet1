@@ -35,6 +35,7 @@ class ManagedServiceTicket extends Model
         'resolution_notes',
         'root_cause',
         'attachment_path',
+        'attachments',
         'created_by',
     ];
 
@@ -43,7 +44,66 @@ class ManagedServiceTicket extends Model
         'resolved_at'   => 'datetime',
         'incident_date' => 'datetime',
         'sla_met'       => 'boolean',
+        'attachments'   => 'array',
     ];
+
+    protected $appends = ['all_attachments'];
+
+    /**
+     * Gabungkan lampiran multiple (`attachments`) dan lampiran tunggal lama (`attachment_path`) secara aman tanpa menghilangkan data lama.
+     */
+    public function getAllAttachmentsAttribute(): array
+    {
+        $items = [];
+        $seenPaths = [];
+
+        $raw = $this->attachments;
+        if (is_string($raw) && $raw !== '') {
+            $decoded = json_decode($raw, true);
+            $raw = is_array($decoded) ? $decoded : [];
+        }
+
+        if (is_array($raw)) {
+            foreach ($raw as $entry) {
+                $path = is_array($entry) ? ($entry['path'] ?? null) : (is_string($entry) ? $entry : null);
+                if (!$path) {
+                    continue;
+                }
+                $cleanPath = ltrim($path, '/');
+                if (in_array($cleanPath, $seenPaths, true)) {
+                    continue;
+                }
+                $seenPaths[] = $cleanPath;
+                $name = is_array($entry) && !empty($entry['name']) ? $entry['name'] : basename($cleanPath);
+                $ext = is_array($entry) && !empty($entry['ext'])
+                    ? strtolower((string) $entry['ext'])
+                    : strtolower(pathinfo($cleanPath, PATHINFO_EXTENSION));
+                $items[] = [
+                    'path' => $cleanPath,
+                    'url'  => asset('storage/' . $cleanPath),
+                    'name' => $name,
+                    'size' => is_array($entry) ? ($entry['size'] ?? null) : null,
+                    'ext'  => strtoupper($ext ?: 'FILE'),
+                ];
+            }
+        }
+
+        if (!empty($this->attachment_path)) {
+            $cleanLegacy = ltrim((string) $this->attachment_path, '/');
+            if (!in_array($cleanLegacy, $seenPaths, true)) {
+                $ext = strtolower(pathinfo($cleanLegacy, PATHINFO_EXTENSION));
+                $items[] = [
+                    'path' => $cleanLegacy,
+                    'url'  => asset('storage/' . $cleanLegacy),
+                    'name' => basename($cleanLegacy),
+                    'size' => null,
+                    'ext'  => strtoupper($ext ?: 'FILE'),
+                ];
+            }
+        }
+
+        return $items;
+    }
 
     public function project()
     {

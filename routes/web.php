@@ -1273,7 +1273,7 @@ Route::middleware(['auth'])->group(function () {
     });
 
     // PMO & Project Management Office Dashboard (Dashboard 1)
-    Route::prefix('pmo')->middleware('role:Director|Direktur|HD / Direktur|Division Head|Group Leader|Group Leader Delivery & Operation|PMO|Project Manager|Lead Divisi|Team Leader Engineering|Team Leader|Lead Maintenance|Lead Engineer|Super Admin|Admin')->group(function () {
+    Route::prefix('pmo')->middleware('role:Director|Direktur|HD / Direktur|Division Head|Kepala Divisi|Head of Division|Head Divisi|Group Leader|Group Leader Delivery & Operation|PMO|Project Manager|Lead Divisi|Team Leader Engineering|Team Leader|Lead Maintenance|Lead Engineer|Super Admin|Admin')->group(function () {
         Route::get('/dashboard', [PmoController::class, 'dashboard'])->name('pmo.dashboard');
         Route::get('/implementations', [PmoController::class, 'implementations'])->name('pmo.implementations.index');
         Route::get('/reporting', [PmoController::class, 'reporting'])->name('pmo.reporting.index');
@@ -1339,7 +1339,12 @@ Route::middleware(['auth'])->group(function () {
     // Lead & Executive Dashboard (Dashboard 2)
     Route::get('/dashboard/lead', [DashboardController::class, 'lead'])
         ->name('dashboard.lead')
-        ->middleware('role:Director|Direktur|HD / Direktur|Division Head|Group Leader|Group Leader Delivery & Operation|Lead Divisi|Team Leader Engineering|Team Leader|Lead Maintenance|Lead Engineer|Managed Service|PMO|Project Manager');
+        ->middleware('role:Director|Direktur|HD / Direktur|Division Head|Kepala Divisi|Head of Division|Head Divisi|Group Leader|Group Leader Delivery & Operation|Lead Divisi|Team Leader Engineering|Team Leader|Lead Maintenance|Lead Engineer|Managed Service|PMO|Project Manager');
+
+    // Head Division Portfolio Reporting (PMO + Managed Service Read-Only)
+    Route::get('/head-division/projects', [DashboardController::class, 'headProjects'])
+        ->name('head.projects.index')
+        ->middleware('role:Director|Direktur|HD / Direktur|Division Head|Kepala Divisi|Head of Division|Head Divisi|Group Leader|Group Leader Delivery & Operation');
     
     // Field Engineer & Technical Staff Dashboard (Dashboard 7)
     Route::get('/dashboard/engineer', [DashboardController::class, 'engineer'])

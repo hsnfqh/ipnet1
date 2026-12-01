@@ -466,6 +466,12 @@ class PmoController extends Controller
 
     public function projectDashboard(Request $request, Project $project)
     {
+        $authUser = auth()->user();
+        if (ScopeHelper::isHeadDivision($authUser) && !ScopeHelper::isPmo($authUser) && !$authUser->hasAnyRole(['Super Admin', 'Admin'])) {
+            return redirect()->route('head.projects.index', ['tab' => 'pmo'])
+                ->with('info', 'Akses Head Division difokuskan pada ringkasan Reporting & Hasil Export PDF proyek.');
+        }
+
         $data = $this->prepareProjectDashboardData($project, $request);
         return view('pmo.project-dashboard', $data);
     }
@@ -630,6 +636,12 @@ class PmoController extends Controller
         } elseif ($lastExport && (time() - ($lastExport['time'] ?? 0) < 10) && ($lastExport['type'] ?? '') === $reportType && !empty($lastExport['doc_number'])) {
             // Jika refresh halaman dalam waktu < 10 detik dengan tipe sama, pertahankan nomor edisi sebelumnya
             $docNumber = $lastExport['doc_number'];
+        } elseif ($request->boolean('readonly') || ScopeHelper::isHeadDivision(auth()->user())) {
+            // Mode baca / preview Head Division: tampilkan nomor dokumen terakhir tanpa mengubah counter di DB
+            $currentCounter = max(1, (int) ($handoverData['pmo_export_counter'] ?? 1));
+            $docNumber = !empty($handoverData['last_pmo_doc_number'])
+                ? $handoverData['last_pmo_doc_number']
+                : ('IPNET/PMO-RPT/' . $currentCounter . '/' . $romanMonth . '/' . $year2);
         } else {
             // Auto-increment nomor seri edisi export untuk proyek ini (dimulai dari 1)
             $currentCounter = (int) ($handoverData['pmo_export_counter'] ?? 0);
@@ -4298,12 +4310,21 @@ class PmoController extends Controller
     /**
      * Susun data proyek khusus Implementasi PMO (TIDAK menarik proyek murni Managed Service)
      */
+    public function getReportingRows(Request $request): array
+    {
+        return $this->buildPmoReportingRows($request);
+    }
+
+    /**
+     * Helper internal penyusun data proyek Implementasi PMO
+     */
     private function buildPmoReportingRows(Request $request): array
     {
         $query = Project::with([
             'pm:id,name,email',
             'division:id,name,code',
-            'tasks:id,project_id,title,status,progress,deadline,start_date,description',
+            'tasks:id,project_id,engineer_id,title,status,progress,deadline,start_date,description',
+            'tasks.engineer:id,name',
             'creator:id,name',
         ])
         ->whereNotIn('name', [
@@ -4429,13 +4450,30 @@ class PmoController extends Controller
                 : ($lastExportNo > 0 ? "IPNET/PMO-RPT/{$lastExportNo}/{$romanMonth}/{$year2}" : null);
             $nextDocNo = "IPNET/PMO-RPT/{$nextExportNo}/{$romanMonth}/{$year2}";
 
-            // Tim Teknis Pelaksana
+            // Tim Teknis Pelaksana & SDM Terlibat
             $divisionName = 'Belum Didelegasikan';
             if (!empty($hd['assigned_teams']) && is_array($hd['assigned_teams'])) {
                 $divisionName = implode(' & ', $hd['assigned_teams']);
             } elseif ($p->division && $p->division_id) {
                 $divisionName = preg_replace('/^Divisi\s+/i', 'Tim ', $p->division->name);
             }
+
+            $assignedEngineers = is_array($hd['assigned_engineers'] ?? null) ? $hd['assigned_engineers'] : [];
+            $taskEngineers = $p->tasks->map(fn($t) => $t->engineer?->name)->filter()->unique()->values()->all();
+            $sdmNames = collect([$p->pm?->name])
+                ->concat(collect($assignedEngineers)->pluck('name'))
+                ->concat($taskEngineers)
+                ->map(fn($n) => trim((string) $n))
+                ->filter()
+                ->unique(fn($n) => strtolower($n))
+                ->values()
+                ->all();
+
+            $startDateFormatted = $p->start_date ? Carbon::parse($p->start_date)->format('d M Y') : '-';
+            $deadlineFormatted  = $p->deadline ? Carbon::parse($p->deadline)->format('d M Y') : '-';
+            $totalDays = ($p->start_date && $p->deadline)
+                ? max(1, (int) Carbon::parse($p->start_date)->diffInDays(Carbon::parse($p->deadline)))
+                : null;
 
             $rows[] = [
                 'project'              => $p,
@@ -4444,15 +4482,20 @@ class PmoController extends Controller
                 'completed_tasks'      => $completedTasks,
                 'health_status'        => $healthStatus,
                 'days_remaining'       => $daysRemaining,
+                'start_date_formatted' => $startDateFormatted,
+                'deadline_formatted'   => $deadlineFormatted,
+                'total_days'           => $totalDays,
                 'contract_value'       => $contractValue,
                 'total_spend'          => $totalSpend,
                 'budget_percent'       => $budgetPercent,
+                'expenses_count'       => $p->expenses_list ? $p->expenses_list->count() : 0,
                 'docs_completed_count' => $docsDone,
                 'docs_total_count'     => $docsTotal,
                 'last_doc_number'      => $lastDocNo,
                 'next_doc_number'      => $nextDocNo,
                 'division_name'        => $divisionName,
-                'assigned_engineers'   => is_array($hd['assigned_engineers'] ?? null) ? $hd['assigned_engineers'] : [],
+                'assigned_engineers'   => $assignedEngineers,
+                'sdm_names'            => $sdmNames,
                 'team_delegated_by_name' => $hd['team_delegated_by_name'] ?? null,
             ];
         }

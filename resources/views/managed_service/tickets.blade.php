@@ -59,6 +59,16 @@
                     </div>
                 </div>
             @endif
+            @if(session('error') || (isset($errors) && $errors->any()))
+                <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 flex items-center justify-between text-[13px] font-semibold shadow-xs">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-7 h-7 rounded-lg bg-rose-100 flex items-center justify-center text-rose-600 flex-shrink-0">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                        </div>
+                        <span>{{ session('error') ?: $errors->first() }}</span>
+                    </div>
+                </div>
+            @endif
 
             <!-- ========================================================== -->
             <!-- SECTION HEADER & FILTER CONTROLS                           -->
@@ -206,12 +216,23 @@
                                                 <span class="text-slate-300">•</span>
                                                 <span class="text-slate-600">{{ $t->contact_email }}</span>
                                             @endif
-                                            @if($t->attachment_path)
+                                            @php
+                                                $ticketAttachments = $t->all_attachments ?? [];
+                                            @endphp
+                                            @if(count($ticketAttachments) === 1)
                                                 <span class="text-slate-300">•</span>
-                                                <a href="{{ asset('storage/' . $t->attachment_path) }}" target="_blank" class="text-blue-600 hover:underline font-bold inline-flex items-center gap-0.5">
+                                                <a href="{{ $ticketAttachments[0]['url'] }}" target="_blank" class="text-blue-600 hover:underline font-bold inline-flex items-center gap-0.5">
                                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
                                                     <span>Lampiran Bukti</span>
                                                 </a>
+                                            @elseif(count($ticketAttachments) > 1)
+                                                <span class="text-slate-300">•</span>
+                                                <button type="button"
+                                                        @click="openDetailModal({{ json_encode($t) }})"
+                                                        class="text-blue-600 hover:underline font-bold inline-flex items-center gap-0.5 cursor-pointer">
+                                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+                                                    <span>Lampiran ({{ count($ticketAttachments) }} File)</span>
+                                                </button>
                                             @endif
                                         </div>
                                     </td>
@@ -341,8 +362,8 @@
     <template x-teleport="body">
         <div x-show="isUpdateModalOpen" 
              x-cloak 
-             class="fixed inset-0 z-50 bg-[#0F172A]/60 backdrop-blur-xs flex items-center justify-center p-4">
-            <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-[#E2E8F0] max-h-[90vh] flex flex-col overflow-hidden" @click.away="isUpdateModalOpen = false">
+             class="fixed inset-0 z-[99999] bg-[#0F172A]/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+            <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-[#E2E8F0] max-h-[90vh] flex flex-col overflow-hidden my-auto" @click.away="isUpdateModalOpen = false">
                 <!-- Fixed Header (Konsisten dengan Catat Log Aktivitas Kerja Baru) -->
                 <div class="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-[#F8FAFC] shrink-0">
                     <h3 class="text-[16px] font-bold text-[#1E293B]" x-text="activeTicket.ticket_number + ' - ' + activeTicket.title"></h3>
@@ -373,11 +394,16 @@
                                 <div><span class="text-[#64748B] block text-[10.5px] uppercase font-bold tracking-wider">Email</span> <span class="text-[#334155] font-medium mt-0.5 block truncate" x-text="activeTicket.contact_email || '-'"></span></div>
                                 <div><span class="text-[#64748B] block text-[10.5px] uppercase font-bold tracking-wider">Telepon</span> <span class="text-[#334155] font-medium mt-0.5 block truncate" x-text="activeTicket.contact_phone || '-'"></span></div>
                             </div>
-                            <div x-show="activeTicket.attachment_path" class="pt-2 border-t border-[#E2E8F0]">
-                                <a :href="'/storage/' + activeTicket.attachment_path" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-[#1E293B] text-[11.5px] font-bold border border-[#CBD5E1] shadow-2xs transition">
-                                    <svg class="w-3.5 h-3.5 text-[#64748B]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
-                                    <span>Lihat File Lampiran Bukti Klien</span>
-                                </a>
+                            <div x-show="(activeTicket.all_attachments && activeTicket.all_attachments.length > 0) || activeTicket.attachment_path" class="pt-2.5 border-t border-[#E2E8F0] space-y-1.5">
+                                <span class="text-[10.5px] font-bold uppercase tracking-wider text-[#64748B] block">Lampiran Bukti</span>
+                                <div class="flex flex-wrap gap-2">
+                                    <template x-for="(att, aIdx) in ((activeTicket.all_attachments && activeTicket.all_attachments.length > 0) ? activeTicket.all_attachments : (activeTicket.attachment_path ? [{ url: '/storage/' + activeTicket.attachment_path, name: 'Lihat File Lampiran', ext: 'FILE' }] : []))" :key="aIdx">
+                                        <a :href="att.url" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-[#1E293B] text-[11.5px] font-bold border border-[#CBD5E1] shadow-2xs transition max-w-full">
+                                            <svg class="w-3.5 h-3.5 text-[#8F0A0D] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+                                            <span class="truncate max-w-[200px]" x-text="att.name || 'Lampiran'"></span>
+                                        </a>
+                                    </template>
+                                </div>
                             </div>
                         </div>
 
@@ -474,7 +500,7 @@
         </div>
     </template>
 
-    {{-- MODAL DETAIL TIKET (POP UP DETAIL LENGKAP & RAPIH SESUAI REQUEST USER) --}}
+    {{-- MODAL DETAIL TIKET (RAPI, KONSISTEN & MENDUKUNG MULTIPLE LAMPIRAN) --}}
     <template x-teleport="body">
         <div x-show="isDetailModalOpen" 
              x-cloak 
@@ -484,112 +510,118 @@
              x-transition:leave="transition ease-in duration-150"
              x-transition:leave-start="opacity-100"
              x-transition:leave-end="opacity-0"
-             class="fixed inset-0 z-50 bg-[#0F172A]/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-            <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-[#E2E8F0] my-auto flex flex-col overflow-hidden max-h-[92vh] animate-fade-in-up" 
+             class="fixed inset-0 z-[99999] bg-[#0F172A]/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+            <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-[#E2E8F0] my-auto flex flex-col overflow-hidden max-h-[90vh]" 
                  @click.away="isDetailModalOpen = false"
                  @keydown.escape.window="isDetailModalOpen = false">
                 
                 <!-- Fixed Header Modal -->
-                <div class="px-6 py-4.5 border-b border-[#E2E8F0] bg-gradient-to-r from-slate-50 via-white to-red-50/30 flex items-center justify-between shrink-0">
-                    <div class="flex items-center gap-3 min-w-0 pr-2">
-                        <div class="w-10 h-10 rounded-xl bg-[#8F0A0D]/10 text-[#8F0A0D] flex items-center justify-center shrink-0 border border-[#8F0A0D]/20 shadow-2xs">
+                <div class="px-6 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-3 shrink-0">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-xl bg-red-50 text-[#8F0A0D] flex items-center justify-center shrink-0 border border-red-200/80 shadow-2xs">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                         </div>
                         <div class="min-w-0">
                             <div class="flex items-center gap-2 flex-wrap">
-                                <span class="font-mono text-xs font-black text-[#8F0A0D] bg-red-50 px-2 py-0.5 rounded border border-red-200" x-text="activeTicket.ticket_number || '#TIKET'"></span>
-                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full"
+                                <span class="font-mono text-[11px] font-black text-[#8F0A0D] bg-red-50 px-2 py-0.5 rounded-md border border-red-200" x-text="activeTicket.ticket_number || '#TIKET'"></span>
+                                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border"
                                       :class="{
-                                          'bg-emerald-50 text-emerald-700 border border-emerald-200': activeTicket.status === 'Resolved',
-                                          'bg-blue-50 text-blue-700 border border-blue-200': activeTicket.status === 'In Progress',
-                                          'bg-amber-50 text-amber-700 border border-amber-200': activeTicket.status === 'Open'
+                                          'bg-emerald-50 text-emerald-700 border-emerald-200': activeTicket.status === 'Resolved',
+                                          'bg-slate-100 text-slate-700 border-slate-300': activeTicket.status === 'Closed',
+                                          'bg-blue-50 text-blue-700 border-blue-200': activeTicket.status === 'In Progress',
+                                          'bg-purple-50 text-purple-700 border-purple-200': activeTicket.status === 'Pending Vendor',
+                                          'bg-amber-50 text-amber-700 border-amber-200': !activeTicket.status || activeTicket.status === 'Open'
                                       }"
-                                      x-text="activeTicket.status"></span>
-                                <span class="text-[10.5px] font-bold px-2 py-0.5 rounded border"
-                                      :class="{
-                                          'bg-red-50 text-red-700 border-red-200': (activeTicket.priority || '').toLowerCase() === 'critical' || (activeTicket.priority || '').toLowerCase() === 'high',
-                                          'bg-amber-50 text-amber-800 border-amber-200': (activeTicket.priority || '').toLowerCase() === 'medium',
-                                          'bg-slate-50 text-slate-700 border-slate-200': (activeTicket.priority || '').toLowerCase() === 'low'
-                                      }"
-                                      x-text="(activeTicket.priority || 'Medium').toUpperCase()"></span>
+                                      x-text="activeTicket.status || 'Open'"></span>
+                                <span class="text-[10.5px] font-extrabold px-2 py-0.5 rounded-md border"
+                                      :class="(() => {
+                                          const p = (activeTicket.priority || '').toLowerCase();
+                                          if (p.includes('critical') || p.includes('p1')) return 'bg-red-50 text-[#8F0A0D] border-red-200';
+                                          if (p.includes('major') || p.includes('high') || p.includes('p2')) return 'bg-orange-50 text-orange-700 border-orange-200';
+                                          if (p.includes('minor') || p.includes('medium') || p.includes('p3')) return 'bg-amber-50 text-amber-800 border-amber-200';
+                                          return 'bg-blue-50 text-blue-700 border-blue-200';
+                                      })()"
+                                      x-text="(activeTicket.priority || 'P3 - Minor').toUpperCase()"></span>
                             </div>
-                            <h3 class="text-[15px] font-bold text-[#1E293B] truncate mt-1" x-text="activeTicket.title"></h3>
+                            <h3 class="text-[15.5px] font-extrabold text-[#1E293B] truncate mt-1" x-text="activeTicket.title"></h3>
                         </div>
                     </div>
-                    <button type="button" @click="isDetailModalOpen = false" class="text-slate-400 hover:text-slate-700 p-2 rounded-xl hover:bg-slate-100 transition cursor-pointer shrink-0" title="Tutup Modal">
+                    <button type="button" @click="isDetailModalOpen = false" class="text-slate-400 hover:text-slate-700 p-2 rounded-xl hover:bg-slate-200/70 transition cursor-pointer shrink-0" title="Tutup Modal">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                     </button>
                 </div>
 
                 <!-- Scrollable Body Content -->
-                <div class="p-6 overflow-y-auto space-y-5 text-[12.5px] custom-scrollbar">
+                <div class="p-5 sm:p-6 overflow-y-auto space-y-4 text-[12.5px] flex-1">
                     
                     <!-- 1. Ringkasan Key Metrics -->
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/90 text-center">
-                            <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Tipe Layanan</span>
-                            <span class="font-extrabold text-[#1E293B] text-[12.5px] mt-0.5 block" x-text="activeTicket.type || 'Corrective (CM)'"></span>
+                        <div class="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-center flex flex-col justify-center">
+                            <span class="text-[10px] font-bold text-[#64748B] uppercase tracking-wider block">Tipe Layanan</span>
+                            <span class="font-extrabold text-[#1E293B] text-[12.5px] mt-1 block truncate" x-text="activeTicket.type || 'Corrective (CM)'"></span>
                         </div>
-                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/90 text-center">
-                            <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Kategori</span>
-                            <span class="font-extrabold text-[#1E293B] text-[12.5px] mt-0.5 block" x-text="activeTicket.category || 'Incident'"></span>
+                        <div class="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-center flex flex-col justify-center">
+                            <span class="text-[10px] font-bold text-[#64748B] uppercase tracking-wider block">Kategori</span>
+                            <span class="font-extrabold text-[#1E293B] text-[12.5px] mt-1 block truncate" x-text="activeTicket.category || 'Incident'"></span>
                         </div>
-                        <div class="p-3 rounded-xl text-center border"
-                             :class="activeTicket.sla_met || activeTicket.sla_met === null ? 'bg-emerald-50/60 border-emerald-200 text-emerald-800' : 'bg-red-50/60 border-red-200 text-red-800'">
+                        <div class="p-3.5 rounded-xl text-center border flex flex-col justify-center"
+                             :class="activeTicket.sla_met || activeTicket.sla_met === null ? 'bg-emerald-50/70 border-emerald-200 text-emerald-800' : 'bg-red-50/70 border-red-200 text-red-800'">
                             <span class="text-[10px] font-bold uppercase tracking-wider block">Kepatuhan SLA</span>
-                            <span class="font-extrabold text-[12.5px] mt-0.5 block" x-text="activeTicket.sla_met || activeTicket.sla_met === null ? '✓ SLA Terpenuhi' : '✕ SLA Breach'"></span>
+                            <span class="font-extrabold text-[12.5px] mt-1 block" x-text="activeTicket.sla_met || activeTicket.sla_met === null ? '✓ SLA Terpenuhi' : '✕ SLA Breach'"></span>
                         </div>
-                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/90 text-center">
-                            <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Durasi MTTR</span>
-                            <span class="font-extrabold text-[#8F0A0D] text-[12.5px] mt-0.5 block" x-text="(activeTicket.duration_hours || '0') + ' Jam'"></span>
+                        <div class="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-center flex flex-col justify-center">
+                            <span class="text-[10px] font-bold text-[#64748B] uppercase tracking-wider block">Durasi MTTR</span>
+                            <span class="font-extrabold text-[#8F0A0D] text-[12.5px] mt-1 block" x-text="(activeTicket.duration_hours || '0') + ' Jam'"></span>
                         </div>
                     </div>
 
                     <!-- 2. Informasi Klien, Proyek & Teknisi -->
-                    <div class="p-4 rounded-xl border border-slate-200 bg-white shadow-2xs space-y-3">
-                        <h4 class="text-[11px] font-bold uppercase text-slate-400 tracking-wider flex items-center gap-1.5 border-b border-slate-100 pb-2">
-                            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                    <div class="p-4 rounded-xl border border-[#E2E8F0] bg-white space-y-3">
+                        <h4 class="text-[11px] font-bold uppercase text-[#64748B] tracking-wider flex items-center gap-1.5 border-b border-slate-100 pb-2">
+                            <svg class="w-3.5 h-3.5 text-[#8F0A0D]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
                             <span>Customer, Proyek &amp; Penugasan</span>
                         </h4>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             <div>
-                                <span class="text-[11px] text-slate-500 block">Customer / Klien:</span>
-                                <span class="font-bold text-slate-800 text-[13px]" x-text="activeTicket.client_name || '-'"></span>
+                                <span class="text-[11px] text-[#64748B] block mb-0.5">Customer / Klien</span>
+                                <span class="font-bold text-[#1E293B] text-[13px] block" x-text="activeTicket.client_name || '-'"></span>
                             </div>
                             <div>
-                                <span class="text-[11px] text-slate-500 block">Proyek Terkait:</span>
-                                <span class="font-bold text-[#8F0A0D] text-[13px]" x-text="activeTicket.project?.name || activeTicket.asset?.project?.name || 'Proyek Standar'"></span>
+                                <span class="text-[11px] text-[#64748B] block mb-0.5">Proyek Terkait</span>
+                                <span class="font-bold text-[#8F0A0D] text-[13px] block" x-text="activeTicket.project?.name || activeTicket.asset?.project?.name || 'Proyek Standar'"></span>
                             </div>
                             <div>
-                                <span class="text-[11px] text-slate-500 block">Pelapor &amp; Kontak:</span>
-                                <span class="font-semibold text-slate-800" x-text="activeTicket.reported_by || '-'"></span>
-                                <span class="text-[11px] text-slate-500 block" x-text="activeTicket.contact_phone || activeTicket.contact_email ? '(' + (activeTicket.contact_phone || '') + ' ' + (activeTicket.contact_email || '') + ')' : ''"></span>
+                                <span class="text-[11px] text-[#64748B] block mb-0.5">Pelapor &amp; Kontak</span>
+                                <span class="font-bold text-[#1E293B] block" x-text="activeTicket.reported_by || '-'"></span>
+                                <span class="text-[11px] text-[#64748B] block mt-0.5 break-all" x-text="[activeTicket.contact_phone, activeTicket.contact_email].filter(Boolean).join(' • ')"></span>
                             </div>
                             <div>
-                                <span class="text-[11px] text-slate-500 block">Teknisi PIC Ditugaskan:</span>
-                                <span class="font-bold text-emerald-700" x-text="activeTicket.assigned_engineer?.name || 'Belum Ditugaskan'"></span>
+                                <span class="text-[11px] text-[#64748B] block mb-0.5">Teknisi PIC Ditugaskan</span>
+                                <span class="block"
+                                      :class="activeTicket.assigned_engineer?.name ? 'font-bold text-emerald-700 text-[13px]' : 'font-semibold text-slate-400 italic text-[12.5px]'"
+                                      x-text="activeTicket.assigned_engineer?.name || 'Belum Ditugaskan'"></span>
                             </div>
                         </div>
                     </div>
 
                     <!-- 3. Perangkat Jaringan (Asset CI) Terkait -->
                     <template x-if="activeTicket.asset">
-                        <div class="p-4 rounded-xl border border-blue-100 bg-blue-50/40 space-y-2">
-                            <h4 class="text-[11px] font-bold uppercase text-blue-900 tracking-wider flex items-center gap-1.5">
+                        <div class="p-4 rounded-xl border border-blue-200/80 bg-blue-50/40 space-y-2.5">
+                            <h4 class="text-[11px] font-bold uppercase text-blue-900 tracking-wider flex items-center gap-1.5 border-b border-blue-100 pb-2">
                                 <svg class="w-3.5 h-3.5 text-blue-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/></svg>
                                 <span>Perangkat / CI Terdampak</span>
                             </h4>
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                                 <div>
-                                    <span class="text-[10.5px] text-slate-500 block">Perangkat &amp; Brand:</span>
+                                    <span class="text-[10.5px] text-slate-500 block">Perangkat &amp; Brand</span>
                                     <span class="font-bold text-slate-800" x-text="(activeTicket.asset?.device_name || activeTicket.asset?.model || '-') + ' (' + (activeTicket.asset?.brand || '-') + ')'"></span>
                                 </div>
                                 <div>
-                                    <span class="text-[10.5px] text-slate-500 block">Serial Number:</span>
+                                    <span class="text-[10.5px] text-slate-500 block">Serial Number</span>
                                     <span class="font-mono font-bold text-slate-700" x-text="activeTicket.asset?.serial_number || '-'"></span>
                                 </div>
                                 <div>
-                                    <span class="text-[10.5px] text-slate-500 block">IP Address &amp; Lokasi:</span>
+                                    <span class="text-[10.5px] text-slate-500 block">IP Address &amp; Lokasi</span>
                                     <span class="font-mono font-bold text-[#8F0A0D]" x-text="activeTicket.asset?.ip_address || '-'"></span>
                                     <span class="text-[11px] text-slate-500 block truncate" x-text="activeTicket.asset?.location_site || '-'"></span>
                                 </div>
@@ -598,48 +630,84 @@
                     </template>
 
                     <!-- 4. Waktu Insiden & SLA Timeline -->
-                    <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2.5">
-                        <h4 class="text-[11px] font-bold uppercase text-slate-500 tracking-wider flex items-center gap-1.5">
-                            <svg class="w-3.5 h-3.5 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <div class="p-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] space-y-2.5">
+                        <h4 class="text-[11px] font-bold uppercase text-[#64748B] tracking-wider flex items-center gap-1.5 border-b border-slate-200/70 pb-2">
+                            <svg class="w-3.5 h-3.5 text-[#64748B]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                             <span>Waktu Penanganan &amp; Timeline SLA</span>
                         </h4>
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                             <div>
-                                <span class="text-[10.5px] text-slate-500 block">Waktu Kejadian / Lapor:</span>
-                                <span class="font-semibold text-slate-800" x-text="activeTicket.incident_date ? new Date(activeTicket.incident_date).toLocaleString('id-ID', {day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute:'2-digit'}) : '-'"></span>
+                                <span class="text-[10.5px] text-[#64748B] block mb-0.5">Waktu Kejadian / Lapor</span>
+                                <span class="font-bold text-[#1E293B]" x-text="activeTicket.incident_date ? new Date(activeTicket.incident_date).toLocaleString('id-ID', {day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute:'2-digit'}) : '-'"></span>
                             </div>
                             <div>
-                                <span class="text-[10.5px] text-slate-500 block">Batas Waktu SLA (Deadline):</span>
-                                <span class="font-semibold text-amber-700" x-text="activeTicket.sla_deadline ? new Date(activeTicket.sla_deadline).toLocaleString('id-ID', {day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute:'2-digit'}) : '-'"></span>
+                                <span class="text-[10.5px] text-[#64748B] block mb-0.5">Batas Waktu SLA (Deadline)</span>
+                                <span class="font-bold text-amber-700" x-text="activeTicket.sla_deadline ? new Date(activeTicket.sla_deadline).toLocaleString('id-ID', {day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute:'2-digit'}) : '-'"></span>
                             </div>
                             <div>
-                                <span class="text-[10.5px] text-slate-500 block">Waktu Resolusi (Resolved At):</span>
-                                <span class="font-semibold text-emerald-700" x-text="activeTicket.resolved_at ? new Date(activeTicket.resolved_at).toLocaleString('id-ID', {day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute:'2-digit'}) : (activeTicket.status === 'Resolved' ? 'Terselesaikan' : 'Masih Berjalan')"></span>
+                                <span class="text-[10.5px] text-[#64748B] block mb-0.5">Waktu Resolusi (Resolved At)</span>
+                                <span class="font-bold text-emerald-700" x-text="activeTicket.resolved_at ? new Date(activeTicket.resolved_at).toLocaleString('id-ID', {day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute:'2-digit'}) : (activeTicket.status === 'Resolved' || activeTicket.status === 'Closed' ? 'Terselesaikan' : 'Masih Berjalan')"></span>
                             </div>
                         </div>
                     </div>
 
                     <!-- 5. Deskripsi Insiden & Keluhan -->
-                    <div>
-                        <span class="text-[11px] font-bold text-slate-600 uppercase tracking-wider block mb-1.5">Deskripsi Masalah / Keluhan:</span>
-                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 leading-relaxed whitespace-pre-line text-xs font-medium"
+                    <div class="p-4 rounded-xl border border-[#E2E8F0] bg-white space-y-2">
+                        <span class="text-[11px] font-bold text-[#64748B] uppercase tracking-wider block">Deskripsi Masalah / Keluhan</span>
+                        <div class="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-slate-700 leading-relaxed whitespace-pre-line text-xs font-medium"
                              x-text="activeTicket.description || 'Tidak ada deskripsi rinci.'"></div>
                     </div>
 
-                    <!-- 6. Root Cause (Penyebab Masalah) -->
+                    <!-- 6. Lampiran Bukti & Dokumen Pendukung -->
+                    <div class="p-4 rounded-xl border border-[#E2E8F0] bg-white space-y-2.5">
+                        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+                            <span class="text-[11px] font-bold text-[#64748B] uppercase tracking-wider flex items-center gap-1.5">
+                                <svg class="w-3.5 h-3.5 text-[#8F0A0D]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+                                <span>Lampiran Bukti &amp; Dokumen Pendukung</span>
+                            </span>
+                            <span class="text-[10.5px] font-bold text-slate-500"
+                                  x-text="(activeTicket.all_attachments || []).length > 0 ? ((activeTicket.all_attachments || []).length + ' File') : ''"></span>
+                        </div>
+                        <template x-if="(activeTicket.all_attachments && activeTicket.all_attachments.length > 0) || activeTicket.attachment_path">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <template x-for="(att, idx) in ((activeTicket.all_attachments && activeTicket.all_attachments.length > 0) ? activeTicket.all_attachments : [{ url: '/storage/' + activeTicket.attachment_path, name: 'Lampiran Bukti Tiket', ext: 'FILE', size: null }])" :key="idx">
+                                    <a :href="att.url"
+                                       target="_blank"
+                                       class="flex items-center justify-between gap-2.5 p-3 rounded-xl border border-slate-200 bg-[#F8FAFC] hover:border-[#8F0A0D] hover:bg-red-50/30 transition group">
+                                        <div class="flex items-center gap-2.5 min-w-0">
+                                            <span class="px-2 py-0.5 rounded text-[10px] font-mono font-extrabold bg-red-50 text-[#8F0A0D] border border-red-200 uppercase shrink-0"
+                                                  x-text="att.ext || 'FILE'"></span>
+                                            <div class="min-w-0">
+                                                <div class="text-xs font-bold text-slate-800 group-hover:text-[#8F0A0D] truncate" x-text="att.name || 'Lampiran Bukti'"></div>
+                                                <div class="text-[10px] text-slate-400" x-show="att.size" x-text="att.size ? (att.size < 1048576 ? Math.round(att.size / 1024) + ' KB' : (att.size / 1048576).toFixed(2) + ' MB') : ''"></div>
+                                            </div>
+                                        </div>
+                                        <span class="text-[11px] font-bold text-[#8F0A0D] shrink-0">Buka &rarr;</span>
+                                    </a>
+                                </template>
+                            </div>
+                        </template>
+                        <template x-if="(!activeTicket.all_attachments || activeTicket.all_attachments.length === 0) && !activeTicket.attachment_path">
+                            <div class="text-xs text-slate-400 italic py-1">
+                                Belum ada file lampiran pendukung pada tiket ini.
+                            </div>
+                        </template>
+                    </div>
+
+                    <!-- 7. Root Cause (Penyebab Masalah) -->
                     <template x-if="activeTicket.root_cause">
-                        <div>
-                            <span class="text-[11px] font-bold text-amber-800 uppercase tracking-wider block mb-1.5">Akar Masalah (Root Cause):</span>
-                            <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/80 text-amber-900 leading-relaxed whitespace-pre-line text-xs"
+                        <div class="p-4 rounded-xl border border-amber-200/80 bg-amber-50/50 space-y-1.5">
+                            <span class="text-[11px] font-bold text-amber-800 uppercase tracking-wider block">Akar Masalah (Root Cause)</span>
+                            <div class="text-amber-900 leading-relaxed whitespace-pre-line text-xs font-medium"
                                  x-text="activeTicket.root_cause"></div>
                         </div>
                     </template>
 
-                    <!-- 7. Resolution Notes (Tindakan Solusi) -->
+                    <!-- 8. Resolution Notes (Tindakan Solusi) -->
                     <template x-if="activeTicket.resolution_notes">
-                        <div>
-                            <span class="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block mb-1.5">Catatan Resolusi / Tindakan Perbaikan:</span>
-                            <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 text-emerald-900 leading-relaxed whitespace-pre-line text-xs"
+                        <div class="p-4 rounded-xl border border-emerald-200/80 bg-emerald-50/50 space-y-1.5">
+                            <span class="text-[11px] font-bold text-emerald-800 uppercase tracking-wider block">Catatan Resolusi / Tindakan Perbaikan</span>
+                            <div class="text-emerald-900 leading-relaxed whitespace-pre-line text-xs font-medium"
                                  x-text="activeTicket.resolution_notes"></div>
                         </div>
                     </template>
@@ -668,7 +736,7 @@
 <script>
     function ticketManager() {
         return {
-            isCreateModalOpen: false,
+            isCreateModalOpen: {{ (isset($errors) && $errors->any()) ? 'true' : 'false' }},
             isUpdateModalOpen: false,
             isDeleteModalOpen: false,
             isDetailModalOpen: false,

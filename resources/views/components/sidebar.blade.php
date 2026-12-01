@@ -36,14 +36,11 @@
             ['key' => 'wh_denah',         'label' => 'Denah Gudang',          'route' => 'warehouse.denah.index'],
         ];
     } elseif ($isExecutiveOrGl) {
-        $isHeadDivision = $user && (
-            str_contains(strtolower($user->name ?? ''), 'susanto') ||
-            $user->hasAnyRole(['Division Head', 'Kepala Divisi', 'Head of Division', 'Head Divisi', 'Group Leader Delivery & Operation'])
-        ) && !$user->hasAnyRole(['Director', 'Direktur', 'HD / Direktur']);
+        $isHeadDivision = \App\Helpers\ScopeHelper::isHeadDivision($user);
 
         $navItems = [
             ['key' => 'dashboard',          'label' => 'Dashboard',         'route' => 'dashboard.lead'],
-            ['key' => 'projects',           'label' => 'Projects',          'route' => 'sales.pipeline.index'],
+            ['key' => 'projects',           'label' => 'Projects',          'route' => $isHeadDivision ? 'head.projects.index' : 'sales.pipeline.index'],
         ];
         if (!$isHeadDivision) {
             $navItems[] = ['key' => 'activities', 'label' => 'Activity Log', 'route' => 'engineer.activity_log.index'];
@@ -388,7 +385,7 @@
                     $isActive = ($currentRoute === $item['route']) && (request('status') === $itemParams['status']);
                 } else {
                     $isActive = (($currentRoute === $item['route']) || 
-                                 ($item['key'] === 'projects' && (in_array($currentRoute, ['sales.pipeline.index', 'sales.pipeline.show', 'sales.pipeline.create', 'projects.show', 'projects.index', 'sales.projects.show', 'pmo.implementations.index']) || str_starts_with($currentRoute, 'sales.handover.'))) ||
+                                 ($item['key'] === 'projects' && (in_array($currentRoute, ['sales.pipeline.index', 'sales.pipeline.show', 'sales.pipeline.create', 'projects.show', 'projects.index', 'sales.projects.show', 'pmo.implementations.index', 'head.projects.index']) || str_starts_with($currentRoute, 'sales.handover.'))) ||
                                  ($item['key'] === 'ms_projects' && in_array($currentRoute, ['ms.projects.index', 'ms.projects.show'])) ||
                                  ($item['key'] === 'ms_assets' && in_array($currentRoute, ['ms.assets.index', 'ms.assets.internal', 'ms.assets.external'])) ||
                                  ($item['key'] === 'ms_reporting' && in_array($currentRoute, ['ms.reporting.index', 'ms.reports.index'])) ||

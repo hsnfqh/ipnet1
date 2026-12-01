@@ -29,6 +29,11 @@ class DashboardController extends Controller
             return redirect()->route('ms.dashboard');
         }
 
+        $isHeadDivision = $user && \App\Helpers\ScopeHelper::isHeadDivision($user);
+        if ($isHeadDivision) {
+            return view('dashboard.lead', $this->getHeadDivisionPortfolioData($request));
+        }
+
         $isSusanto = str_contains(strtolower($user->name ?? ''), 'susanto') || $user->hasAnyRole(['Division Head', 'Head Divisi', 'Group Leader', 'HD / Direktur', 'Group Leader Delivery & Operation', 'Group Leader Commercial & Solution']);
         $isHariyadi = str_contains(strtolower($user->name ?? ''), 'hariyadi') || $user->hasAnyRole(['Director', 'Direktur', 'HD / Direktur']);
         $isExecutive = $isSusanto || $isHariyadi || \App\Helpers\ScopeHelper::isExecutive($user) || \App\Helpers\ScopeHelper::isGroupLeader($user);
@@ -667,6 +672,113 @@ class DashboardController extends Controller
         ];
 
         return view('dashboard.lead', $data);
+    }
+
+    /**
+     * Halaman Menu Projects untuk Susanto / Head Division (Model Reporting PMO & Managed Service).
+     */
+    public function headProjects(Request $request)
+    {
+        $user = auth()->user();
+        if ($user && !\App\Helpers\ScopeHelper::isHeadDivision($user) && $user->hasAnyRole(['Director', 'Direktur', 'HD / Direktur'])) {
+            return redirect()->route('sales.pipeline.index');
+        }
+
+        $data = $this->getHeadDivisionPortfolioData($request);
+        $data['activeTab'] = in_array($request->input('tab'), ['all', 'pmo', 'ms'], true) ? $request->input('tab') : 'all';
+
+        return view('head_division.projects', $data);
+    }
+
+    /**
+     * Susun data portofolio Delivery & Operation (PMO Implementasi + Managed Service) secara Read-Only untuk Head Division.
+     */
+    protected function getHeadDivisionPortfolioData(Request $request): array
+    {
+        $pmoRows = collect(app(PmoController::class)->getReportingRows($request));
+        $msRows  = collect(app(ManagedServiceController::class)->getReportingRows($request));
+
+        $pmoCount = $pmoRows->count();
+        $msCount  = $msRows->count();
+        $totalDeliveryProjects = $pmoCount + $msCount;
+
+        $pmoExpenses = (float) $pmoRows->sum('total_spend');
+        $pmoBudget   = (float) $pmoRows->sum('contract_value');
+        $msExpenses  = (float) $msRows->sum('total_spend');
+        $msBudget    = (float) $msRows->sum('contract_value');
+        $totalExpenses = $pmoExpenses + $msExpenses;
+        $budgetAbsorptionPct = $pmoBudget > 0 ? round(($pmoExpenses / $pmoBudget) * 100, 1) : 0.0;
+
+        $pmoDaysList = $pmoRows->pluck('total_days')->filter(fn($d) => $d !== null);
+        $avgProjectDays = $pmoDaysList->isNotEmpty() ? (int) round($pmoDaysList->avg()) : 0;
+        $pmoDelayedCount = $pmoRows->where('health_status', 'Delayed')->count();
+        $pmoAtRiskCount  = $pmoRows->where('health_status', 'At-Risk')->count();
+        $pmoOnTrackCount = $pmoRows->where('health_status', 'On-Track')->count();
+        $pmoCompletedCount = $pmoRows->where('health_status', 'Completed')->count();
+
+        $nearestDeadlinePmo = $pmoRows
+            ->filter(fn($r) => ($r['days_remaining'] ?? null) !== null && $r['health_status'] !== 'Completed')
+            ->sortBy('days_remaining')
+            ->first();
+
+        $pmoSdmNames = $pmoRows->flatMap(fn($r) => $r['sdm_names'] ?? [])
+            ->map(fn($n) => trim((string) $n))
+            ->filter()
+            ->unique(fn($n) => strtolower($n))
+            ->values();
+
+        $msSdmNames = $msRows->flatMap(fn($r) => $r['sdm_names'] ?? [])
+            ->map(fn($n) => trim((string) $n))
+            ->filter(fn($n) => $n !== '' && $n !== 'Tim Managed Service')
+            ->unique(fn($n) => strtolower($n))
+            ->values();
+
+        $allSdmNames = $pmoSdmNames->concat($msSdmNames)
+            ->unique(fn($n) => strtolower($n))
+            ->values();
+
+        $pmoAvgProgress = $pmoCount > 0 ? round((float) $pmoRows->avg('actual_progress'), 1) : 0.0;
+        $pmoTotalTasks = (int) $pmoRows->sum('total_tasks');
+        $pmoCompletedTasks = (int) $pmoRows->sum('completed_tasks');
+
+        $msAvgPmProgress = $msCount > 0 ? round((float) $msRows->avg('pm_percent'), 1) : 0.0;
+        $msAvgSlaCompliance = $msCount > 0 ? round((float) $msRows->avg('sla_compliance_percent'), 1) : 100.0;
+        $msActiveTicketsTotal = (int) $msRows->sum('active_tickets');
+        $msClosedTicketsTotal = (int) $msRows->sum('closed_tickets');
+
+        return [
+            'isExecutive'           => false,
+            'isHeadDivision'        => true,
+            'isSusanto'             => true,
+            'isHariyadi'            => false,
+            'pendingDraftApprovals' => collect(),
+            'pmoRows'               => $pmoRows,
+            'msRows'                => $msRows,
+            'pmoCount'              => $pmoCount,
+            'msCount'               => $msCount,
+            'totalDeliveryProjects' => $totalDeliveryProjects,
+            'totalExpenses'         => $totalExpenses,
+            'pmoExpenses'           => $pmoExpenses,
+            'pmoBudget'             => $pmoBudget,
+            'msBudget'              => $msBudget,
+            'budgetAbsorptionPct'   => $budgetAbsorptionPct,
+            'avgProjectDays'        => $avgProjectDays,
+            'pmoDelayedCount'       => $pmoDelayedCount,
+            'pmoAtRiskCount'        => $pmoAtRiskCount,
+            'pmoOnTrackCount'       => $pmoOnTrackCount,
+            'pmoCompletedCount'     => $pmoCompletedCount,
+            'nearestDeadlinePmo'    => $nearestDeadlinePmo,
+            'allSdmNames'           => $allSdmNames,
+            'pmoSdmCount'           => $pmoSdmNames->count(),
+            'msSdmCount'            => $msSdmNames->count(),
+            'pmoAvgProgress'        => $pmoAvgProgress,
+            'pmoTotalTasks'         => $pmoTotalTasks,
+            'pmoCompletedTasks'     => $pmoCompletedTasks,
+            'msAvgPmProgress'       => $msAvgPmProgress,
+            'msAvgSlaCompliance'    => $msAvgSlaCompliance,
+            'msActiveTicketsTotal'  => $msActiveTicketsTotal,
+            'msClosedTicketsTotal'  => $msClosedTicketsTotal,
+        ];
     }
 
     public function engineer()

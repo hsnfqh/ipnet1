@@ -185,14 +185,16 @@
                     <div class="max-w-xl">
                         <div class="inline-flex items-center mb-1.5 px-2.5 py-0.5 text-[10.5px] font-bold text-white bg-white/15 backdrop-blur-md rounded-full border border-white/20 tracking-wider uppercase">
                             <span class="w-1.5 h-1.5 mr-1.5 bg-white rounded-full inline-block"></span>
-                            PT IP NETWORK SOLUSINDO &bull; {{ ($isExecutive ?? false) ? 'EXECUTIVE DASHBOARD' : 'DASHBOARD' }}
+                            PT IP NETWORK SOLUSINDO &bull; {{ ($isHeadDivision ?? false) ? 'HEAD DIVISION DASHBOARD' : (($isExecutive ?? false) ? 'EXECUTIVE DASHBOARD' : 'DASHBOARD') }}
                         </div>
 
                         <h1 class="text-[18px] sm:text-[21px] font-extrabold text-white tracking-tight leading-tight">
                             Selamat Datang, {{ auth()->user()->name }}
                         </h1>
                         <p class="mt-0.5 text-[12.5px] text-white/80 leading-relaxed line-clamp-1">
-                            @if($isExecutive ?? false)
+                            @if($isHeadDivision ?? false)
+                                Pantau realisasi expenses, durasi proyek, SDM yang terlibat, serta progres reporting proyek PMO dan Managed Service.
+                            @elseif($isExecutive ?? false)
                                 Pantau ringkasan pipeline sales komersial, perolehan nilai kontrak proyek, dan persetujuan draft.
                             @else
                                 Pantau kapasitas tim teknisi, progres instalasi proyek jaringan, dan jadwal operasional lapangan.
@@ -216,9 +218,28 @@
                         @endif
                     </div>
 
-                    {{-- Quick Action Buttons (Untuk Eksekutif/Direktur/Head: Tanpa tombol tambah baru, fokus review & view) --}}
+                    {{-- Quick Action Buttons --}}
                     <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
-                        @if($isExecutive ?? false)
+                        @if($isHeadDivision ?? false)
+                            <a href="{{ route('head.projects.index', ['tab' => 'pmo']) }}" class="px-3.5 py-2 rounded-xl bg-white text-[#8F0A0D] font-bold text-[12.5px] hover:bg-[#FFF7F6] hover:scale-[1.02] transition-all shadow-sm flex items-center gap-1.5">
+                                <svg class="w-3.5 h-3.5 text-[#8F0A0D]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                                </svg>
+                                <span>Reporting PMO</span>
+                            </a>
+                            <a href="{{ route('head.projects.index', ['tab' => 'ms']) }}" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 hover:scale-[1.02] border border-white/25 text-white font-bold text-[12.5px] transition-all flex items-center gap-1.5 backdrop-blur-sm">
+                                <svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                                </svg>
+                                <span>Reporting Managed Service</span>
+                            </a>
+                            <a href="{{ route('schedules.index') }}" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 hover:scale-[1.02] border border-white/25 text-white font-bold text-[12.5px] transition-all flex items-center gap-1.5 backdrop-blur-sm">
+                                <svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                                </svg>
+                                <span>Jadwal Kerja</span>
+                            </a>
+                        @elseif($isExecutive ?? false)
                             @if(isset($pendingDraftApprovals) && $pendingDraftApprovals->count() > 0)
                                 <a href="{{ route('projects.index', ['status' => 'Draft']) }}" class="px-3.5 py-2 rounded-xl bg-white text-[#8F0A0D] font-bold text-[12.5px] hover:bg-[#FFF7F6] hover:scale-[1.02] transition-all shadow-sm flex items-center gap-1.5">
                                     <span class="w-2 h-2 rounded-full bg-red-600 animate-pulse"></span>
@@ -327,7 +348,120 @@
                 </div>
             @endif
 
-            @if($isExecutive ?? false)
+            @if($isHeadDivision ?? false)
+                {{-- ======================================================== --}}
+                {{-- KONTEN HEAD DIVISION (SUSANTO): 4 PILAR + REPORTING PMO & MS --}}
+                {{-- ======================================================== --}}
+                <div class="anim-fade-up anim-delay-1 space-y-5">
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                        <div>
+                            <p class="text-[#8F0A0D] text-[12px] font-bold inline-flex items-center uppercase tracking-wider">
+                                <span class="ipnet-badge-dot"></span> RINGKASAN DELIVERY &amp; OPERATION
+                            </p>
+                            <h2 class="text-[18px] font-bold text-[#292929] tracking-tight">Expenses, Durasi, SDM &amp; Progres Proyek</h2>
+                        </div>
+                        <a href="{{ route('head.projects.index') }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#8F0A0D] text-xs font-bold text-[#8F0A0D] shadow-2xs transition">
+                            <span>Buka Halaman Reporting Lengkap</span>
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                        </a>
+                    </div>
+
+                    {{-- 4 KPI CARDS (EXPENSES, DURASI PROJECT, SDM YANG IKUT, PROGRESS) --}}
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        {{-- 1. Total Expenditure / Expenses --}}
+                        <div class="ipnet-metric-card border-l-4 border-l-[#8F0A0D] flex flex-col justify-between space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Total Expenditure</span>
+                                <div class="w-8 h-8 rounded-full bg-red-50 text-[#8F0A0D] flex items-center justify-center border border-red-100">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                </div>
+                            </div>
+                            <div class="text-2xl font-black text-slate-900 tracking-tight">
+                                Rp {{ number_format($totalExpenses ?? 0, 0, ',', '.') }}
+                            </div>
+                            <div class="text-[11.5px] text-slate-500 flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                                <span>Serapan Anggaran PMO</span>
+                                <span class="font-extrabold text-slate-800">{{ $budgetAbsorptionPct ?? 0 }}% Terpakai</span>
+                            </div>
+                        </div>
+
+                        {{-- 2. Durasi Project --}}
+                        <div class="ipnet-metric-card border-l-4 border-l-slate-700 flex flex-col justify-between space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Durasi Project</span>
+                                <div class="w-8 h-8 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center border border-slate-200">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                </div>
+                            </div>
+                            <div class="flex items-baseline gap-2 flex-wrap">
+                                <span class="text-2xl font-black text-slate-900">{{ $avgProjectDays ?? 0 }}</span>
+                                <span class="text-xs font-bold text-slate-500">Hari Rata-rata (PMO)</span>
+                            </div>
+                            <div class="text-[11px] text-slate-600 space-y-0.5 pt-1 border-t border-slate-100">
+                                <div class="flex items-center justify-between">
+                                    <span>On-Track: <strong class="text-emerald-700">{{ $pmoOnTrackCount ?? 0 }}</strong> &bull; Selesai: <strong class="text-blue-700">{{ $pmoCompletedCount ?? 0 }}</strong></span>
+                                    <span class="{{ ($pmoDelayedCount ?? 0) > 0 ? 'text-[#8F0A0D] font-bold' : 'text-slate-500' }}">Delayed: {{ $pmoDelayedCount ?? 0 }}</span>
+                                </div>
+                                @if(!empty($nearestDeadlinePmo))
+                                    <div class="text-[10.5px] text-slate-500 truncate" title="{{ $nearestDeadlinePmo['project']->name ?? '' }}">
+                                        Terdekat: <strong>{{ $nearestDeadlinePmo['deadline_formatted'] ?? '-' }}</strong> ({{ Str::limit($nearestDeadlinePmo['project']->name ?? '-', 24) }})
+                                    </div>
+                                @endif
+                            </div>
+                        </div>
+
+                        {{-- 3. SDM yang Ikut --}}
+                        <div class="ipnet-metric-card border-l-4 border-l-emerald-600 flex flex-col justify-between space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">SDM yang Ikut</span>
+                                <div class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-200">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                                </div>
+                            </div>
+                            <div class="flex items-baseline gap-2">
+                                <span class="text-2xl font-black text-slate-900">{{ ($allSdmNames ?? collect())->count() }}</span>
+                                <span class="text-xs font-bold text-slate-500">Personil Terlibat</span>
+                            </div>
+                            <div class="text-[11px] text-slate-600 space-y-0.5 pt-1 border-t border-slate-100">
+                                <div class="flex items-center justify-between">
+                                    <span>PMO Implementasi: <strong class="text-blue-700">{{ $pmoSdmCount ?? 0 }} SDM</strong></span>
+                                    <span>MS: <strong class="text-emerald-700">{{ $msSdmCount ?? 0 }} SDM</strong></span>
+                                </div>
+                                <div class="text-[10.5px] text-slate-500 truncate" title="{{ ($allSdmNames ?? collect())->implode(', ') }}">
+                                    {{ ($allSdmNames ?? collect())->isNotEmpty() ? ($allSdmNames->take(3)->implode(', ') . ($allSdmNames->count() > 3 ? '...' : '')) : 'Belum ada penugasan SDM' }}
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- 4. Progress & View Detail Reporting --}}
+                        <div class="ipnet-metric-card border-l-4 border-l-blue-600 flex flex-col justify-between space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Progress Reporting</span>
+                                <div class="w-8 h-8 rounded-full bg-blue-50 text-blue-700 flex items-center justify-center border border-blue-200">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                </div>
+                            </div>
+                            <div class="flex items-baseline justify-between gap-2">
+                                <div>
+                                    <span class="text-2xl font-black text-slate-900">{{ $pmoAvgProgress ?? 0 }}%</span>
+                                    <span class="text-[11px] font-bold text-blue-700 ml-1">PMO</span>
+                                </div>
+                                <div>
+                                    <span class="text-lg font-black text-emerald-700">{{ $msAvgPmProgress ?? 0 }}%</span>
+                                    <span class="text-[10.5px] font-bold text-emerald-600 ml-0.5">PM MS</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 text-[11px]">
+                                <span class="text-slate-500">{{ $pmoCompletedTasks ?? 0 }}/{{ $pmoTotalTasks ?? 0 }} Tasks &bull; SLA {{ $msAvgSlaCompliance ?? 100 }}%</span>
+                                <a href="{{ route('head.projects.index') }}" class="font-extrabold text-[#8F0A0D] hover:underline shrink-0">View Detail &rarr;</a>
+                            </div>
+                        </div>
+                    </div>
+
+                    @include('head_division.partials.reporting_sections', ['defaultTab' => 'all'])
+                </div>
+
+            @elseif($isExecutive ?? false)
                 {{-- ======================================================== --}}
                 {{-- KONTEN EKSEKUTIF (HARIYADI & SUSANTO): HANYA KONEK KE SALES --}}
                 {{-- ======================================================== --}}
@@ -1007,7 +1141,7 @@
 @push('scripts')
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-    @if(!($isExecutive ?? false))
+    @if(!($isExecutive ?? false) && !($isHeadDivision ?? false))
     // Global data references untuk filter load chart engineer
     const engineerMonthData = @json($engineerLoadMonthData ?? []);
     const engineerWeekData  = @json($engineerLoadWeekData ?? []);

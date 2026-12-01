@@ -40,6 +40,22 @@ class ScopeHelper
     }
 
     /**
+     * Apakah user adalah Kepala Divisi / Head Division (Susanto / GL Delivery & Operation), bukan Director?
+     */
+    public static function isHeadDivision($user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        $isHead = str_contains(strtolower($user->name ?? ''), 'susanto')
+            || $user->hasAnyRole(['Division Head', 'Kepala Divisi', 'Head of Division', 'Head Divisi', 'Group Leader', 'Group Leader Delivery & Operation']);
+        $isDirector = $user->hasAnyRole(['Director', 'Direktur', 'HD / Direktur']);
+
+        return $isHead && !$isDirector;
+    }
+
+    /**
      * Apakah user memiliki akses ke seluruh tim (Global: Director, Division Head, Group Leader, PMO, Project Manager)?
      */
     public static function isGlobal($user): bool
