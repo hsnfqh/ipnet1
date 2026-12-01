@@ -55,9 +55,9 @@
         } else {
             $navItems[] = ['key' => 'inventory', 'label' => 'Inventory', 'route' => 'inventory.index'];
             $navItems[] = ['key' => 'warehouse', 'label' => 'Warehouse', 'route' => 'warehouse.dashboard'];
+            $navItems[] = ['key' => 'vendors',   'label' => 'Vendors',   'route' => 'vendors.index'];
         }
         $navItems = array_merge($navItems, [
-            ['key' => 'vendors',            'label' => 'Vendors',           'route' => 'vendors.index'],
             ['key' => 'users',              'label' => 'Team & Users',      'route' => 'users.index'],
             // ['key' => 'digital_signatures', 'label' => 'Digital Signature', 'route' => 'digital_signatures.index'],
             // ['key' => 'timesheets',         'label' => 'Timesheet',         'route' => 'timesheets.index'],
