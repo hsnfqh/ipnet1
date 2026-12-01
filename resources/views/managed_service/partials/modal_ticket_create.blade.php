@@ -7,58 +7,7 @@
         
         <div class="bg-white rounded-2xl w-[780px] max-w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-[#E2E8F0] my-auto"
              @click.away="isCreateModalOpen = false"
-             x-data="{
-                 selectedCategory: '{{ old('category', 'Jaringan & Internet') }}',
-                 selectedPriority: '{{ old('priority', 'Critical') }}',
-                 queuedFiles: [],
-                 fileError: '',
-                 maxFiles: 10,
-                 maxFileSize: 10 * 1024 * 1024,
-                 allowedExts: ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx', 'zip'],
-                 formatFileSize(bytes) {
-                     if (!bytes) return '';
-                     if (bytes < 1024) return bytes + ' B';
-                     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
-                     return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
-                 },
-                 syncInputFiles() {
-                     try {
-                         if (!this.$refs.ticketFilesInput || typeof DataTransfer === 'undefined') return;
-                         const dt = new DataTransfer();
-                         this.queuedFiles.forEach(f => dt.items.add(f));
-                         this.$refs.ticketFilesInput.files = dt.files;
-                     } catch (e) {}
-                 },
-                 addFiles(fileList) {
-                     this.fileError = '';
-                     const incoming = Array.from(fileList || []);
-                     for (const file of incoming) {
-                         const ext = (file.name.split('.').pop() || '').toLowerCase();
-                         if (!this.allowedExts.includes(ext)) {
-                             this.fileError = 'Format file \"' + file.name + '\" tidak didukung. Gunakan JPG, PNG, PDF, DOC/DOCX, atau ZIP.';
-                             continue;
-                         }
-                         if (file.size > this.maxFileSize) {
-                             this.fileError = 'Ukuran file \"' + file.name + '\" melebihi batas maksimal 10MB.';
-                             continue;
-                         }
-                         if (this.queuedFiles.length >= this.maxFiles) {
-                             this.fileError = 'Maksimal ' + this.maxFiles + ' file lampiran per tiket.';
-                             break;
-                         }
-                         const duplicate = this.queuedFiles.some(f => f.name === file.name && f.size === file.size);
-                         if (!duplicate) {
-                             this.queuedFiles.push(file);
-                         }
-                     }
-                     this.syncInputFiles();
-                 },
-                 removeFile(index) {
-                     this.fileError = '';
-                     this.queuedFiles.splice(index, 1);
-                     this.syncInputFiles();
-                 }
-             }">
+             x-data="createTicketModalState(@js(old('category', 'Jaringan & Internet')), @js(old('priority', 'Critical')))">
             
             {{-- Header --}}
             <div class="flex items-center justify-between border-b border-[#E2E8F0] px-5 sm:px-6 py-4 shrink-0 bg-white">
@@ -81,7 +30,7 @@
                   class="flex flex-col flex-1 min-h-0 overflow-hidden">
                 @csrf
 
-                <div class="p-5 sm:p-6 overflow-y-auto space-y-6 text-[12.5px] flex-1">
+                <div class="p-5 sm:p-6 overflow-y-auto space-y-6 text-[12.5px] flex-1 min-h-0">
                     @if(isset($errors) && $errors->any())
                         <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs space-y-1">
                             <div class="font-extrabold">Gagal menyimpan tiket. Periksa kembali isian berikut:</div>
@@ -418,3 +367,67 @@
         </div>
     </div>
 </template>
+
+@once
+<script>
+    window.createTicketModalState = window.createTicketModalState || function (initCategory, initPriority) {
+        return {
+            selectedCategory: initCategory || 'Jaringan & Internet',
+            selectedPriority: initPriority || 'Critical',
+            queuedFiles: [],
+            fileError: '',
+            maxFiles: 10,
+            maxFileSize: 10 * 1024 * 1024,
+            allowedExts: ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx', 'zip'],
+            formatFileSize(bytes) {
+                if (!bytes) return '';
+                if (bytes < 1024) return bytes + ' B';
+                if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+                return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+            },
+            syncInputFiles() {
+                try {
+                    if (!this.$refs.ticketFilesInput || typeof DataTransfer === 'undefined') return;
+                    const dt = new DataTransfer();
+                    this.queuedFiles.forEach(function (f) {
+                        dt.items.add(f);
+                    });
+                    this.$refs.ticketFilesInput.files = dt.files;
+                } catch (e) {}
+            },
+            addFiles(fileList) {
+                this.fileError = '';
+                const incoming = Array.from(fileList || []);
+                for (let i = 0; i < incoming.length; i++) {
+                    const file = incoming[i];
+                    const ext = (file.name.split('.').pop() || '').toLowerCase();
+                    if (!this.allowedExts.includes(ext)) {
+                        this.fileError = 'Format file "' + file.name + '" tidak didukung. Gunakan JPG, PNG, PDF, DOC/DOCX, atau ZIP.';
+                        continue;
+                    }
+                    if (file.size > this.maxFileSize) {
+                        this.fileError = 'Ukuran file "' + file.name + '" melebihi batas maksimal 10MB.';
+                        continue;
+                    }
+                    if (this.queuedFiles.length >= this.maxFiles) {
+                        this.fileError = 'Maksimal ' + this.maxFiles + ' file lampiran per tiket.';
+                        break;
+                    }
+                    const duplicate = this.queuedFiles.some(function (f) {
+                        return f.name === file.name && f.size === file.size;
+                    });
+                    if (!duplicate) {
+                        this.queuedFiles.push(file);
+                    }
+                }
+                this.syncInputFiles();
+            },
+            removeFile(index) {
+                this.fileError = '';
+                this.queuedFiles.splice(index, 1);
+                this.syncInputFiles();
+            }
+        };
+    };
+</script>
+@endonce
