@@ -48,11 +48,13 @@
         if (!$isHeadDivision) {
             $navItems[] = ['key' => 'activities', 'label' => 'Activity Log', 'route' => 'engineer.activity_log.index'];
         }
+        $navItems[] = ['key' => 'schedules', 'label' => 'Work Schedule', 'route' => 'schedules.index'];
+        $navItems[] = ['key' => 'clients',   'label' => 'Clients',       'route' => 'clients.index'];
+        if (!$isHeadDivision) {
+            $navItems[] = ['key' => 'inventory', 'label' => 'Inventory', 'route' => 'inventory.index'];
+            $navItems[] = ['key' => 'warehouse', 'label' => 'Warehouse', 'route' => 'warehouse.dashboard'];
+        }
         $navItems = array_merge($navItems, [
-            ['key' => 'schedules',          'label' => 'Work Schedule',     'route' => 'schedules.index'],
-            ['key' => 'clients',            'label' => 'Clients',           'route' => 'clients.index'],
-            ['key' => 'inventory',          'label' => 'Inventory',         'route' => 'inventory.index'],
-            ['key' => 'warehouse',          'label' => 'Warehouse',         'route' => 'warehouse.dashboard'],
             ['key' => 'vendors',            'label' => 'Vendors',           'route' => 'vendors.index'],
             ['key' => 'users',              'label' => 'Team & Users',      'route' => 'users.index'],
             // ['key' => 'digital_signatures', 'label' => 'Digital Signature', 'route' => 'digital_signatures.index'],
