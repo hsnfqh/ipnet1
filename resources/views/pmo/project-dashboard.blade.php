@@ -309,6 +309,15 @@
                                 @else
                                     <span class="font-bold text-amber-700 truncate block">Belum Ditetapkan</span>
                                 @endif
+                                @if(count($assignedEngineers) > 0)
+                                    <span class="text-[10px] text-emerald-700 font-semibold truncate block" title="Engineer: {{ collect($assignedEngineers)->pluck('name')->implode(', ') }}">
+                                        Engineer: {{ collect($assignedEngineers)->pluck('name')->implode(', ') }}
+                                    </span>
+                                @else
+                                    <span class="text-[10px] text-amber-600 font-medium truncate block">
+                                        Menunggu penunjukan Lead Engineer
+                                    </span>
+                                @endif
                             </div>
                         </div>
                         <button type="button" 
@@ -810,23 +819,47 @@
                                         </div>
                                     </td>
                                 </tr>
+                                <tr>
+                                    <td class="py-2.5 px-4 font-bold text-slate-800 border-r border-slate-200 align-top">Resource / Engineer Lapangan</td>
+                                    <td class="py-2.5 px-4">
+                                        @if(count($assignedEngineers) > 0)
+                                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                                <div class="flex items-center gap-1.5 flex-wrap">
+                                                    @foreach($assignedEngineers as $aeng)
+                                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-bold text-slate-800 text-[11px] shadow-2xs">
+                                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                                                            <span>{{ $aeng['name'] ?? 'Engineer' }}</span>
+                                                            @if(!empty($aeng['position']))
+                                                                <span class="text-[10px] text-slate-400 font-normal">({{ $aeng['position'] }})</span>
+                                                            @endif
+                                                        </span>
+                                                    @endforeach
+                                                </div>
+                                                <span class="text-[10.5px] text-slate-500 font-medium">
+                                                    Ditetapkan oleh Lead: <strong class="text-slate-700">{{ $teamDelegatedByName ?: 'Lead Engineer' }}</strong>
+                                                </span>
+                                            </div>
+                                            @if(!empty($leadNotes))
+                                                <p class="text-[11px] text-slate-500 mt-1.5 italic">Catatan Lead: "{{ $leadNotes }}"</p>
+                                            @endif
+                                        @else
+                                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 text-[11px] font-semibold">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                                    <span>Menunggu penunjukan engineer pelaksana oleh Lead Engineer</span>
+                                                </span>
+                                                @if($isLeadUser)
+                                                    <button type="button" @click="showAssignTeamModal = true" class="text-[#8F0A0D] hover:underline text-[11px] font-bold cursor-pointer">
+                                                        + Tugaskan Engineer Sekarang
+                                                    </button>
+                                                @endif
+                                            </div>
+                                        @endif
+                                    </td>
+                                </tr>
                             </tbody>
                         </table>
                     </div>
-
-                    {{-- Personil Tim Lapangan Chips (Dihilangkan/Hide sesuai permintaan) --}}
-                    @if(false && count($assignedEngineers) > 0)
-                        <div class="p-2.5 bg-slate-50/80 rounded-xl border border-slate-200/80 flex items-center gap-2 flex-wrap text-xs">
-                            <span class="text-[10.5px] font-bold text-slate-500 uppercase tracking-wider">Personil Tim Lapangan:</span>
-                            @foreach($assignedEngineers as $aeng)
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-bold text-slate-800 text-[11px]">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                    <span>{{ $aeng['name'] ?? 'Engineer' }}</span>
-                                    <span class="text-[10px] text-slate-400 font-normal">({{ $aeng['position'] ?? 'Teknisi' }})</span>
-                                </span>
-                            @endforeach
-                        </div>
-                    @endif
 
                     {{-- Schedule WBS Table (Waterfall vs Hybrid Adaptive) --}}
                     <div class="overflow-x-auto overflow-y-auto max-h-[500px] rounded-xl border border-slate-200 relative shadow-2xs">

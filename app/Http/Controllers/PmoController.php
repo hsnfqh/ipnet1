@@ -2730,6 +2730,8 @@ class PmoController extends Controller
                 'project_type'                  => $p->project_type ?: 'One-Time Project',
                 'has_ms'                        => $hasMs,
                 'customer_pic'                  => $customerPic,
+                'assigned_engineers'            => is_array($p->handover_data) ? ($p->handover_data['assigned_engineers'] ?? []) : [],
+                'team_delegated_by_name'        => is_array($p->handover_data) ? ($p->handover_data['team_delegated_by_name'] ?? null) : null,
             ];
         });
 
@@ -3156,10 +3158,26 @@ class PmoController extends Controller
     }
 
     /**
-     * Delegasi Personil Tim Lapangan oleh Lead / PMO (Resource Allocation)
+     * Delegasi Personil Tim Lapangan oleh Lead Engineer (Resource Allocation)
      */
     public function assignTeam(Request $request, Project $project)
     {
+        $authUser = auth()->user();
+        $canAssignResource = $authUser && (
+            ScopeHelper::isTeamLeader($authUser) ||
+            ScopeHelper::isGroupLeader($authUser) ||
+            $authUser->hasAnyRole(['Director', 'Direktur', 'HD / Direktur', 'Super Admin', 'Admin'])
+        );
+        if (!$canAssignResource) {
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Akses ditolak: Hanya Lead Engineer yang berhak menetapkan resource engineer pelaksana proyek.'
+                ], 403);
+            }
+            return back()->with('error', 'Akses ditolak: Hanya Lead Engineer yang berhak menetapkan resource engineer pelaksana proyek.');
+        }
+
         $validated = $request->validate([
             'engineer_ids'   => 'required|array|min:1',
             'engineer_ids.*' => 'exists:users,id',
@@ -3169,7 +3187,7 @@ class PmoController extends Controller
 
         $engineers = User::whereIn('id', $validated['engineer_ids'])->with('division')->get();
         $assignedList = [];
-        $leadName = auth()->user() ? auth()->user()->name : 'Lead Engineer';
+        $leadName = $authUser ? $authUser->name : 'Lead Engineer';
         $rolesInput = $request->input('roles', []);
 
         foreach ($engineers as $eng) {
@@ -3199,6 +3217,25 @@ class PmoController extends Controller
         }
 
         $handoverData = is_array($project->handover_data) ? $project->handover_data : [];
+
+        // Jika dipanggil dari Dashboard Lead per-divisi pada proyek lintas tim, pertahankan personil divisi lain yang sudah ditetapkan sebelumnya
+        if ($request->boolean('scope_by_division') && $authUser && $authUser->division_id && !ScopeHelper::isGlobal($authUser)) {
+            $existingAssigned = is_array($handoverData['assigned_engineers'] ?? null) ? $handoverData['assigned_engineers'] : [];
+            $selectedIds = array_map('intval', $validated['engineer_ids']);
+            $ownDivEngIds = User::where('division_id', $authUser->division_id)->pluck('id')->map(fn($id) => (int) $id)->toArray();
+            $mergedById = [];
+            foreach ($existingAssigned as $item) {
+                $itemId = (int) ($item['id'] ?? 0);
+                if ($itemId > 0 && !in_array($itemId, $ownDivEngIds, true) && !in_array($itemId, $selectedIds, true)) {
+                    $mergedById[$itemId] = $item;
+                }
+            }
+            foreach ($assignedList as $item) {
+                $mergedById[(int) $item['id']] = $item;
+            }
+            $assignedList = array_values($mergedById);
+        }
+
         $handoverData['assigned_engineers'] = $assignedList;
         $handoverData['team_delegation_notes'] = $validated['notes'] ?? null;
         $handoverData['team_delegated_at'] = now()->format('d M Y H:i');
@@ -4415,6 +4452,8 @@ class PmoController extends Controller
                 'last_doc_number'      => $lastDocNo,
                 'next_doc_number'      => $nextDocNo,
                 'division_name'        => $divisionName,
+                'assigned_engineers'   => is_array($hd['assigned_engineers'] ?? null) ? $hd['assigned_engineers'] : [],
+                'team_delegated_by_name' => $hd['team_delegated_by_name'] ?? null,
             ];
         }
 

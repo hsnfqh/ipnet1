@@ -267,6 +267,11 @@
                 @else
                     Tim Engineering IPNET
                 @endif
+                @if(!empty($assignedEngineers) && count($assignedEngineers) > 0)
+                    <div style="font-size: 6.3pt; color: #475569; margin-top: 2px;">
+                        Engineer: {{ collect($assignedEngineers)->pluck('name')->implode(', ') }}
+                    </div>
+                @endif
             </td>
         </tr>
         <tr>

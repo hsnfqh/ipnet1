@@ -203,6 +203,18 @@
                                                 <span class="inline-block text-[10.5px] font-normal text-[#64748B] bg-[#F1F5F9] px-2 py-0.5 rounded border border-[#E2E8F0]"
                                                       x-text="project.division"></span>
                                             </template>
+                                            <template x-if="project.assigned_engineers && project.assigned_engineers.length > 0">
+                                                <span class="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200"
+                                                      :title="'Engineer: ' + project.assigned_engineers.map(e => e.name).join(', ')">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                                                    <span class="truncate max-w-[200px]" x-text="project.assigned_engineers.map(e => e.name).join(', ')"></span>
+                                                </span>
+                                            </template>
+                                            <template x-if="!project.assigned_engineers || project.assigned_engineers.length === 0">
+                                                <span class="inline-flex items-center gap-1 text-[10px] font-medium text-amber-700 bg-amber-50/80 px-2 py-0.5 rounded border border-amber-200">
+                                                    <span>Menunggu Lead Engineer</span>
+                                                </span>
+                                            </template>
                                         </div>
                                     </td>
 
@@ -2385,12 +2397,14 @@
             get filteredProjects() {
                 return this.projects.filter(p => {
                     const s = (this.search || '').toLowerCase();
+                    const engNames = Array.isArray(p.assigned_engineers) ? p.assigned_engineers.map(e => e.name || '').join(' ').toLowerCase() : '';
                     const matchSearch = !s ||
                                         (p.name || '').toLowerCase().includes(s) ||
                                         (p.so_code || '').toLowerCase().includes(s) ||
                                         (p.client || '').toLowerCase().includes(s) ||
                                         (p.sales_name || '').toLowerCase().includes(s) ||
                                         (p.location || '').toLowerCase().includes(s) ||
+                                        engNames.includes(s) ||
                                         (p.pm || '').toLowerCase().includes(s);
                     const matchDiv = this.selectedDivision === 'all' || String(p.division_id) === String(this.selectedDivision) || (String(p.division_id) === '4' && (this.selectedDivision === '1' || this.selectedDivision === '2'));
                     const matchPm  = this.selectedPm === 'all' || String(p.pm_id) === String(this.selectedPm);

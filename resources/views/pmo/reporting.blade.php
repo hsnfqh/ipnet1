@@ -232,6 +232,17 @@
                                                     <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9.5px] font-semibold bg-slate-50 text-slate-600 border border-slate-200">
                                                         {{ $row['division_name'] }}
                                                     </span>
+                                                    @if(!empty($row['assigned_engineers']) && count($row['assigned_engineers']) > 0)
+                                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9.5px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                                              title="Engineer: {{ collect($row['assigned_engineers'])->pluck('name')->implode(', ') }}">
+                                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                                                            <span class="truncate max-w-[180px]">{{ collect($row['assigned_engineers'])->pluck('name')->implode(', ') }}</span>
+                                                        </span>
+                                                    @else
+                                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[9.5px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                                                            Menunggu Lead Engineer
+                                                        </span>
+                                                    @endif
                                                 </div>
                                             </div>
                                         </td>

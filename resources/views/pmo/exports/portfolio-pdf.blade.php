@@ -206,6 +206,11 @@
                     <td>
                         <strong>{{ $p->pm ? $p->pm->name : '-' }}</strong>
                         <div style="font-size: 5.9pt; color: #475569;">{{ $item['division_name'] }}</div>
+                        @if(!empty($item['assigned_engineers']) && count($item['assigned_engineers']) > 0)
+                            <div style="font-size: 5.7pt; color: #137333; margin-top: 1px;">
+                                Eng: {{ collect($item['assigned_engineers'])->pluck('name')->implode(', ') }}
+                            </div>
+                        @endif
                     </td>
                     <td class="text-center">
                         {{ $p->deadline ? \Carbon\Carbon::parse($p->deadline)->format('d M Y') : '-' }}

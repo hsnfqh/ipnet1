@@ -403,7 +403,14 @@ class DashboardController extends Controller
                 }
                 if ($divisionId) {
                     $q->orWhere('division_id', $divisionId)
+                      ->orWhere('division_id', 4) // Proyek lintas tim (Network & Security)
                       ->orWhereNull('division_id'); // Lintas Divisi
+                    $divName = $user->division?->name ?? '';
+                    if (stripos($divName, 'network') !== false) {
+                        $q->orWhere('handover_data', 'like', '%Tim Network%');
+                    } elseif (stripos($divName, 'security') !== false) {
+                        $q->orWhere('handover_data', 'like', '%Tim Security%');
+                    }
                 }
                 $q->orWhere('created_by', $user->id);
                 if (!empty($teamIds)) {
