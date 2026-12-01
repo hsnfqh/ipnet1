@@ -94,7 +94,7 @@
         $navItems = [
             ['key' => 'dashboard',          'label' => 'Dashboard',         'route' => 'pmo.dashboard'],
             ['key' => 'projects',           'label' => 'Projects',          'route' => 'pmo.implementations.index'],
-            ['key' => 'tasks',               'label' => 'Team Tasks',        'route' => 'tasks.index'],
+            // ['key' => 'tasks',               'label' => 'Team Tasks',        'route' => 'tasks.index'],
             ['key' => 'activities',          'label' => 'Activity Log',      'route' => 'engineer.activity_log.index'],
             ['key' => 'schedules',           'label' => 'Work Schedule',     'route' => 'schedules.index'],
             // ['key' => 'digital_signatures',  'label' => 'Digital Signature', 'route' => 'digital_signatures.index'],
