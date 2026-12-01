@@ -36,10 +36,19 @@
             ['key' => 'wh_denah',         'label' => 'Denah Gudang',          'route' => 'warehouse.denah.index'],
         ];
     } elseif ($isExecutiveOrGl) {
+        $isHeadDivision = $user && (
+            str_contains(strtolower($user->name ?? ''), 'susanto') ||
+            $user->hasAnyRole(['Division Head', 'Kepala Divisi', 'Head of Division', 'Head Divisi', 'Group Leader Delivery & Operation'])
+        ) && !$user->hasAnyRole(['Director', 'Direktur', 'HD / Direktur']);
+
         $navItems = [
             ['key' => 'dashboard',          'label' => 'Dashboard',         'route' => 'dashboard.lead'],
             ['key' => 'projects',           'label' => 'Projects',          'route' => 'sales.pipeline.index'],
-            ['key' => 'activities',         'label' => 'Activity Log',      'route' => 'engineer.activity_log.index'],
+        ];
+        if (!$isHeadDivision) {
+            $navItems[] = ['key' => 'activities', 'label' => 'Activity Log', 'route' => 'engineer.activity_log.index'];
+        }
+        $navItems = array_merge($navItems, [
             ['key' => 'schedules',          'label' => 'Work Schedule',     'route' => 'schedules.index'],
             ['key' => 'clients',            'label' => 'Clients',           'route' => 'clients.index'],
             ['key' => 'inventory',          'label' => 'Inventory',         'route' => 'inventory.index'],
@@ -48,7 +57,7 @@
             ['key' => 'users',              'label' => 'Team & Users',      'route' => 'users.index'],
             // ['key' => 'digital_signatures', 'label' => 'Digital Signature', 'route' => 'digital_signatures.index'],
             // ['key' => 'timesheets',         'label' => 'Timesheet',         'route' => 'timesheets.index'],
-        ];
+        ]);
     } elseif ($isAdminSupport) {
         $navItems = [
             ['key' => 'dashboard',          'label' => 'Dashboard',             'route' => 'admin_support.dashboard'],
