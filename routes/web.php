@@ -1276,6 +1276,8 @@ Route::middleware(['auth'])->group(function () {
     Route::prefix('pmo')->middleware('role:Director|Direktur|HD / Direktur|Division Head|Group Leader|Group Leader Delivery & Operation|PMO|Project Manager|Lead Divisi|Team Leader Engineering|Team Leader|Lead Maintenance|Lead Engineer|Super Admin|Admin')->group(function () {
         Route::get('/dashboard', [PmoController::class, 'dashboard'])->name('pmo.dashboard');
         Route::get('/implementations', [PmoController::class, 'implementations'])->name('pmo.implementations.index');
+        Route::get('/reporting', [PmoController::class, 'reporting'])->name('pmo.reporting.index');
+        Route::get('/reporting/export-pdf', [PmoController::class, 'exportPortfolioPdf'])->name('pmo.reporting.export_portfolio_pdf');
         Route::get('/ppatk', function () {
             $project = \App\Models\Project::where('name', 'like', '%PPAT%')
                 ->orWhere('name', 'like', '%Peremajaan Router%')

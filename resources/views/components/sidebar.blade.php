@@ -94,6 +94,7 @@
         $navItems = [
             ['key' => 'dashboard',          'label' => 'Dashboard',         'route' => 'pmo.dashboard'],
             ['key' => 'projects',           'label' => 'Projects',          'route' => 'pmo.implementations.index'],
+            ['key' => 'pmo_reporting',      'label' => 'Reporting',         'route' => 'pmo.reporting.index'],
             // ['key' => 'tasks',               'label' => 'Team Tasks',        'route' => 'tasks.index'],
             ['key' => 'activities',          'label' => 'Activity Log',      'route' => 'engineer.activity_log.index'],
             ['key' => 'schedules',           'label' => 'Work Schedule',     'route' => 'schedules.index'],
@@ -378,6 +379,7 @@
                                  ($item['key'] === 'ms_projects' && in_array($currentRoute, ['ms.projects.index', 'ms.projects.show'])) ||
                                  ($item['key'] === 'ms_assets' && in_array($currentRoute, ['ms.assets.index', 'ms.assets.internal', 'ms.assets.external'])) ||
                                  ($item['key'] === 'ms_reporting' && in_array($currentRoute, ['ms.reporting.index', 'ms.reports.index'])) ||
+                                 ($item['key'] === 'pmo_reporting' && in_array($currentRoute, ['pmo.reporting.index'])) ||
                                  ($item['key'] === 'ms_monitoring' && (in_array($currentRoute, ['ms.monitoring.index', 'ms.monitoring.pm', 'ms.monitoring.cm']) || $childActive)) ||
                                  ($item['key'] === 'settings' && str_starts_with($currentRoute, 'settings.')) ||
                                  ($item['key'] === 'digital_signatures' && str_starts_with($currentRoute, 'digital_signatures.'))) && (!request()->has('status') || request('status') === '');
@@ -633,6 +635,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
                     </svg>
                     @break
+                    @case('pmo_reporting')
                     @case('ms_reporting')
                     @case('wh_reports')
                     <svg style="width:17px; height:17px; flex-shrink:0;" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">

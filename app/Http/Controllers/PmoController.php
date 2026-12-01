@@ -4257,4 +4257,274 @@ class PmoController extends Controller
         return redirect()->route('pmo.implementations.index')
             ->with('success', "Proyek '{$project->name}' berhasil diperbarui!");
     }
+
+    /**
+     * Susun data proyek khusus Implementasi PMO (TIDAK menarik proyek murni Managed Service)
+     */
+    private function buildPmoReportingRows(Request $request): array
+    {
+        $query = Project::with([
+            'pm:id,name,email',
+            'division:id,name,code',
+            'tasks:id,project_id,title,status,progress,deadline,start_date,description',
+            'creator:id,name',
+        ])
+        ->whereNotIn('name', [
+            'DAY OFF', 'Day Off', 'Day Off / Cuti', 'CUTI', 'Cuti',
+            'SLA aa', 'SLA a', 'Layanan SLA & Maintenance Support', 'Cisco Training', 'Internal / Umum'
+        ])
+        ->where('client', '!=', 'Internal / Umum')
+        ->where('name', 'not like', '%SLA a%')
+        ->where('name', 'not like', '%Training%')
+        ->where('name', 'not like', '%Meeting%')
+        ->where('name', 'not like', '%- On Going Project%')
+        ->where('name', 'not like', '%- Closed Project%')
+        // Pastikan HANYA proyek implementasi PMO — TIDAK menarik proyek murni Managed Service
+        ->where('name', 'not like', 'Managed Service%')
+        ->where(function($q) {
+            $q->whereNull('handover_target')
+              ->orWhere('handover_target', '!=', 'managed_service')
+              ->orWhere('handover_target', 'both')
+              ->orWhere('name', 'like', '%PPAT%')
+              ->orWhere('client', 'like', '%PPAT%')
+              ->orWhere('name', 'like', '%Peremajaan Router%');
+        })
+        ->where(function($q) {
+            $q->whereNull('project_type')
+              ->orWhere('project_type', 'not like', '%Managed Service%')
+              ->orWhere('handover_target', 'both')
+              ->orWhere('name', 'like', '%PPAT%')
+              ->orWhere('client', 'like', '%PPAT%')
+              ->orWhere('name', 'like', '%Peremajaan Router%');
+        })
+        ->where(function($q) {
+            $q->where('sales_name', 'like', '%Nabylla%')
+              ->orWhere('sales_name', 'like', '%Raiza%')
+              ->orWhereNotNull('sales_name')
+              ->orWhere('sales_stage', 'Closed Won')
+              ->orWhere('status', 'In Progress')
+              ->orWhereNotNull('ms_handover_status');
+        })
+        ->where(function($q) {
+            $q->whereIn('stage', ['Deliver', 'Operate', 'Completed'])
+              ->orWhereIn('handover_status', ['Submitted', 'Conditional', 'Approved'])
+              ->orWhereNotNull('ms_handover_status')
+              ->orWhere('sales_stage', 'Closed Won')
+              ->orWhereIn('status', ['In Progress', 'On Progress', 'Active']);
+        });
+
+        if ($request->filled('search')) {
+            $s = trim((string) $request->input('search'));
+            $query->where(function($q) use ($s) {
+                $q->where('name', 'like', "%{$s}%")
+                  ->orWhere('client', 'like', "%{$s}%")
+                  ->orWhere('so_number', 'like', "%{$s}%")
+                  ->orWhere('po_spk_number', 'like', "%{$s}%")
+                  ->orWhere('sales_name', 'like', "%{$s}%")
+                  ->orWhere('location', 'like', "%{$s}%")
+                  ->orWhereHas('pm', fn($pmq) => $pmq->where('name', 'like', "%{$s}%"));
+            });
+        }
+
+        $projects = $query->orderBy('created_at', 'desc')->get();
+
+        $romans = [1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV', 5 => 'V', 6 => 'VI', 7 => 'VII', 8 => 'VIII', 9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII'];
+        $romanMonth = $romans[(int) now()->format('n')] ?? 'XI';
+        $year2 = now()->format('y');
+
+        $rows = [];
+        foreach ($projects as $p) {
+            $hd = is_array($p->handover_data) ? $p->handover_data : [];
+            $totalTasks = $p->tasks->count();
+            $completedTasks = $p->tasks->whereIn('status', ['Completed', 'Done'])->count();
+
+            // Progres Aktual Kurva S / WBS
+            $actualProgress = null;
+            if (!empty($hd['s_curve_weekly']) && is_array($hd['s_curve_weekly'])) {
+                foreach ($hd['s_curve_weekly'] as $wNum => $wRec) {
+                    if ((int) $wNum > 0 && isset($wRec['actual']) && $wRec['actual'] !== null && $wRec['actual'] !== '') {
+                        $actualProgress = (float) $wRec['actual'];
+                    }
+                }
+            }
+            if ($actualProgress === null) {
+                if ($p->progress !== null && (float) $p->progress > 0) {
+                    $actualProgress = (float) $p->progress;
+                } elseif ($totalTasks > 0) {
+                    $actualProgress = round(($completedTasks / $totalTasks) * 100, 1);
+                } else {
+                    $actualProgress = 0.0;
+                }
+            }
+            $actualProgress = min(100.0, max(0.0, round($actualProgress, 1)));
+
+            // Status Kesehatan Jadwal
+            $daysRemaining = $p->deadline ? (int) round(Carbon::now()->diffInDays(Carbon::parse($p->deadline), false)) : null;
+            $stLower = strtolower((string) ($p->status ?? ''));
+            if ($stLower === 'completed' || $actualProgress >= 100) {
+                $healthStatus = 'Completed';
+            } elseif ($p->deadline && Carbon::parse($p->deadline)->isPast() && $actualProgress < 100) {
+                $healthStatus = 'Delayed';
+            } elseif ($daysRemaining !== null && $daysRemaining <= 7 && $actualProgress < 70) {
+                $healthStatus = 'At-Risk';
+            } else {
+                $healthStatus = 'On-Track';
+            }
+
+            // Anggaran & Realisasi Expenses
+            $contractValue = (float) ($p->contract_value ?: ($p->quotation_amount ?: 0));
+            $totalSpend = (float) ($p->expenses_list ? $p->expenses_list->sum('amount') : 0);
+            $budgetPercent = $contractValue > 0 ? round(($totalSpend / $contractValue) * 100, 1) : 0.0;
+
+            // Dokumen Serah Terima
+            $checklist = isset($hd['checklist']) && is_array($hd['checklist']) ? $hd['checklist'] : (is_array($p->documents_checklist) ? $p->documents_checklist : []);
+            $docsDone = 0;
+            foreach ($checklist as $val) {
+                if ($val === true) $docsDone++;
+            }
+            $docsTotal = 14;
+
+            // Nomor Dokumen PDF Terakhir & Berikutnya
+            $lastExportNo = (int) ($hd['pmo_export_counter'] ?? 0);
+            $nextExportNo = $lastExportNo + 1;
+            $lastDocNo = !empty($hd['last_pmo_doc_number'])
+                ? $hd['last_pmo_doc_number']
+                : ($lastExportNo > 0 ? "IPNET/PMO-RPT/{$lastExportNo}/{$romanMonth}/{$year2}" : null);
+            $nextDocNo = "IPNET/PMO-RPT/{$nextExportNo}/{$romanMonth}/{$year2}";
+
+            // Tim Teknis Pelaksana
+            $divisionName = 'Belum Didelegasikan';
+            if (!empty($hd['assigned_teams']) && is_array($hd['assigned_teams'])) {
+                $divisionName = implode(' & ', $hd['assigned_teams']);
+            } elseif ($p->division && $p->division_id) {
+                $divisionName = preg_replace('/^Divisi\s+/i', 'Tim ', $p->division->name);
+            }
+
+            $rows[] = [
+                'project'              => $p,
+                'actual_progress'      => $actualProgress,
+                'total_tasks'          => $totalTasks,
+                'completed_tasks'      => $completedTasks,
+                'health_status'        => $healthStatus,
+                'days_remaining'       => $daysRemaining,
+                'contract_value'       => $contractValue,
+                'total_spend'          => $totalSpend,
+                'budget_percent'       => $budgetPercent,
+                'docs_completed_count' => $docsDone,
+                'docs_total_count'     => $docsTotal,
+                'last_doc_number'      => $lastDocNo,
+                'next_doc_number'      => $nextDocNo,
+                'division_name'        => $divisionName,
+            ];
+        }
+
+        // Filter Kesehatan Jadwal jika dipilih
+        $healthFilter = $request->input('health', 'all');
+        if ($healthFilter && $healthFilter !== 'all') {
+            $rows = array_values(array_filter($rows, fn($r) => $r['health_status'] === $healthFilter));
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Halaman Menu Reporting PMO (Khusus Proyek Implementasi PMO)
+     */
+    public function reporting(Request $request)
+    {
+        $perPage = (int) $request->input('per_page', 10);
+        if (!in_array($perPage, [5, 10, 25, 50])) {
+            $perPage = 10;
+        }
+
+        $allRows = collect($this->buildPmoReportingRows($request));
+        $page = max(1, (int) $request->input('page', 1));
+        $items = $allRows->slice(($page - 1) * $perPage, $perPage)->values();
+
+        $projects = new \Illuminate\Pagination\LengthAwarePaginator(
+            $items,
+            $allRows->count(),
+            $perPage,
+            $page,
+            ['path' => $request->url(), 'query' => $request->query()]
+        );
+
+        return view('pmo.reporting', compact('projects', 'perPage'));
+    }
+
+    /**
+     * Export PDF Rekapitulasi Portofolio Proyek Implementasi PMO
+     */
+    public function exportPortfolioPdf(Request $request)
+    {
+        @ini_set('memory_limit', '512M');
+        @set_time_limit(120);
+
+        try {
+            $fontDir = storage_path('fonts');
+            if (!file_exists($fontDir)) {
+                @mkdir($fontDir, 0775, true);
+            }
+
+            $rows = $this->buildPmoReportingRows($request);
+            $totalProjectsCount = count($rows);
+
+            $sumProgress = 0.0;
+            $totalBudget = 0.0;
+            $totalSpend = 0.0;
+            $onTrackCount = 0;
+            $atRiskCount = 0;
+            $delayedCount = 0;
+            $completedCount = 0;
+
+            foreach ($rows as $r) {
+                $sumProgress += (float) $r['actual_progress'];
+                $totalBudget += (float) $r['contract_value'];
+                $totalSpend  += (float) $r['total_spend'];
+                match ($r['health_status']) {
+                    'Completed' => $completedCount++,
+                    'Delayed'   => $delayedCount++,
+                    'At-Risk'   => $atRiskCount++,
+                    default     => $onTrackCount++,
+                };
+            }
+
+            $avgProgress = $totalProjectsCount > 0 ? round($sumProgress / $totalProjectsCount, 1) : 0.0;
+            $budgetPercent = $totalBudget > 0 ? round(($totalSpend / $totalBudget) * 100, 1) : 0.0;
+
+            $romans = [1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV', 5 => 'V', 6 => 'VI', 7 => 'VII', 8 => 'VIII', 9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII'];
+            $romanMonth = $romans[(int) now()->format('n')] ?? 'XI';
+            $docNumber = 'IPNET/PMO-PORT/' . now()->format('Y') . '/' . $romanMonth . '/' . now()->format('dHi');
+
+            $logoPath = public_path('images/ipnet_small.png');
+            if (!file_exists($logoPath)) {
+                $logoPath = public_path('images/ipnet1.png');
+            }
+            if (!file_exists($logoPath)) {
+                $logoPath = public_path('images/ipnet.png');
+            }
+            $logoBase64 = file_exists($logoPath) ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath)) : '';
+
+            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pmo.exports.portfolio-pdf', [
+                'rows'               => $rows,
+                'totalProjectsCount' => $totalProjectsCount,
+                'avgProgress'        => $avgProgress,
+                'totalBudget'        => $totalBudget,
+                'totalSpend'         => $totalSpend,
+                'budgetPercent'      => $budgetPercent,
+                'onTrackCount'       => $onTrackCount,
+                'atRiskCount'        => $atRiskCount,
+                'delayedCount'       => $delayedCount,
+                'completedCount'     => $completedCount,
+                'docNumber'          => $docNumber,
+                'logoBase64'         => $logoBase64,
+                'printedBy'          => auth()->user()->name ?? 'Project Manager (PMO)',
+                'printedAt'          => now()->translatedFormat('d F Y H:i') . ' WIB',
+            ])->setPaper('a4', 'landscape');
+
+            return $pdf->stream('Laporan_Portofolio_PMO_' . now()->format('Ymd') . '.pdf');
+        } catch (\Throwable $e) {
+            return redirect()->route('pmo.reporting.index')->with('error', 'Gagal menghasilkan PDF Portofolio PMO: ' . $e->getMessage());
+        }
+    }
 }
