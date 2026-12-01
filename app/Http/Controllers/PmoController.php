@@ -2180,19 +2180,24 @@ class PmoController extends Controller
     }
 
     /**
-     * PM Memperbarui Nama Klien & PIC Klien Proyek
+     * PM Memperbarui Nama Klien, PIC Klien & Lokasi Proyek
      */
     public function updateClient(Request $request, Project $project)
     {
         $validated = $request->validate([
             'client'       => 'required|string|max:255',
             'customer_pic' => 'nullable|string|max:255',
+            'location'     => 'nullable|string|max:255',
         ]);
 
         $project->client = trim($validated['client']);
         $pic = !empty($validated['customer_pic']) ? trim($validated['customer_pic']) : null;
         $project->customer_pic_technical = $pic;
         $project->customer_pic_business  = $pic;
+
+        if ($request->has('location')) {
+            $project->location = !empty($validated['location']) ? trim($validated['location']) : null;
+        }
 
         $hd = is_array($project->handover_data) ? $project->handover_data : [];
         if ($pic !== null) {
@@ -2203,7 +2208,7 @@ class PmoController extends Controller
         $project->handover_data = $hd;
         $project->save();
 
-        return back()->with('success', 'Informasi Klien & PIC berhasil diperbarui!');
+        return back()->with('success', 'Informasi Klien, PIC & Lokasi berhasil diperbarui!');
     }
 
     /**
@@ -3908,6 +3913,7 @@ class PmoController extends Controller
             'client'            => 'required|string|max:255',
             'sales_name'        => 'nullable|string|max:255',
             'customer_pic'      => 'nullable|string|max:255',
+            'location'          => 'nullable|string|max:255',
             'division_id'       => 'nullable|string',
             'custom_team_name'  => 'nullable|string|max:100',
             'teams'             => 'nullable|array',
@@ -4033,6 +4039,7 @@ class PmoController extends Controller
         $project = Project::create([
             'name'                        => $validated['name'],
             'client'                      => $validated['client'],
+            'location'                    => !empty($validated['location']) ? trim($validated['location']) : null,
             'customer_pic_technical'      => $customerPic,
             'customer_pic_business'       => $customerPic,
             'division_id'                 => $divisionId,
@@ -4154,6 +4161,7 @@ class PmoController extends Controller
             'client'         => 'required|string|max:255',
             'sales_name'     => 'nullable|string|max:255',
             'customer_pic'   => 'nullable|string|max:255',
+            'location'       => 'nullable|string|max:255',
             'pm_id'          => 'nullable|exists:users,id',
             'so_number'      => 'nullable|string|max:100',
             'po_spk_number'  => 'nullable|string|max:100',
@@ -4177,6 +4185,9 @@ class PmoController extends Controller
 
         $project->name = $validated['name'];
         $project->client = $validated['client'];
+        if (array_key_exists('location', $validated)) {
+            $project->location = !empty($validated['location']) ? trim($validated['location']) : null;
+        }
         $project->customer_pic_technical = $customerPic;
         $project->customer_pic_business = $customerPic;
         if (isset($validated['sales_name'])) {

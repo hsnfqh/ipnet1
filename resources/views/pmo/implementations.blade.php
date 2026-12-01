@@ -1604,6 +1604,17 @@
                         </div>
                     </div>
 
+                    {{-- Baris 2b: Lokasi Proyek / Site --}}
+                    <div class="space-y-1">
+                        <label class="block text-xs font-bold text-slate-800">
+                            Lokasi Proyek / Site Implementasi
+                        </label>
+                        <input type="text" 
+                               name="location" 
+                               placeholder="Contoh: Gedung PPATK Jakarta / Bandara IGNR Denpasar, Bali"
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 outline-none transition">
+                    </div>
+
                     {{-- Baris 3: Sales PIC & Project Manager --}}
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div class="space-y-1">
@@ -1948,6 +1959,18 @@
                                        placeholder="Nama PIC (contoh: Pak Bambang - 0812xxx)"
                                        class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 outline-none transition">
                             </div>
+                        </div>
+
+                        {{-- Baris 2b: Lokasi Proyek / Site --}}
+                        <div class="space-y-1">
+                            <label class="block text-xs font-bold text-slate-800">
+                                Lokasi Proyek / Site Implementasi
+                            </label>
+                            <input type="text" 
+                                   name="location" 
+                                   x-model="editProject.location"
+                                   placeholder="Contoh: Gedung PPATK Jakarta / Bandara IGNR Denpasar, Bali"
+                                   class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 outline-none transition">
                         </div>
 
                         {{-- Baris 3: Account Executive / Sales PIC & Project Manager --}}
@@ -2367,6 +2390,7 @@
                                         (p.so_code || '').toLowerCase().includes(s) ||
                                         (p.client || '').toLowerCase().includes(s) ||
                                         (p.sales_name || '').toLowerCase().includes(s) ||
+                                        (p.location || '').toLowerCase().includes(s) ||
                                         (p.pm || '').toLowerCase().includes(s);
                     const matchDiv = this.selectedDivision === 'all' || String(p.division_id) === String(this.selectedDivision) || (String(p.division_id) === '4' && (this.selectedDivision === '1' || this.selectedDivision === '2'));
                     const matchPm  = this.selectedPm === 'all' || String(p.pm_id) === String(this.selectedPm);
@@ -2829,6 +2853,7 @@
                     name: p.name || '',
                     client: p.client || '',
                     customer_pic: (p.customer_pic && p.customer_pic !== '-') ? p.customer_pic : '',
+                    location: (p.location && p.location !== '-') ? p.location : '',
                     sales_name: (p.sales_name && p.sales_name !== '-') ? p.sales_name : '',
                     pm_id: p.pm_id || '',
                     so_number: p.so_number || p.so_code || '',

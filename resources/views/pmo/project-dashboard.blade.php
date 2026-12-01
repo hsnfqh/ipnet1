@@ -244,7 +244,7 @@
                                 </svg>
                             </div>
                             <div class="min-w-0">
-                                <span class="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider block">Klien Proyek</span>
+                                <span class="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider block">Klien &amp; Lokasi</span>
                                 <span class="font-bold text-slate-800 truncate block" title="{{ $project->client ?: 'Client IPNET' }}">{{ $project->client ?: 'Client IPNET' }}</span>
                                 @php
                                     $picDisplay = $project->customer_pic_technical ?: ($project->customer_pic_business ?: ($project->handover_data['customer_pic'] ?? null));
@@ -252,11 +252,14 @@
                                 @if($picDisplay)
                                     <span class="text-[10px] text-slate-500 font-medium truncate block" title="{{ $picDisplay }}">PIC: {{ $picDisplay }}</span>
                                 @endif
+                                @if(!empty($project->location))
+                                    <span class="text-[10px] text-slate-500 font-medium truncate block" title="Lokasi: {{ $project->location }}">Lokasi: {{ $project->location }}</span>
+                                @endif
                             </div>
                         </div>
                         <button type="button" 
                                 @click="showClientModal = true" 
-                                title="Ubah Klien & PIC"
+                                title="Ubah Klien, PIC & Lokasi"
                                 class="w-7 h-7 rounded-lg text-slate-500 hover:text-[#8F0A0D] bg-white hover:bg-red-50 border border-slate-200 hover:border-red-200 transition shrink-0 flex items-center justify-center cursor-pointer shadow-xs">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
@@ -777,22 +780,26 @@
                                     <td class="py-2 px-4 font-medium text-slate-900">{{ $customerPic ?? ($project->customer_pic_technical ?: ($project->customer_pic_business ?: ($handoverData['customer_pic'] ?? '-'))) }}</td>
                                 </tr>
                                 <tr>
+                                    <td class="py-2 px-4 font-bold text-slate-800 border-r border-slate-200">Location / Site</td>
+                                    <td class="py-2 px-4 font-medium text-slate-900">{{ $project->location ?: '-' }}</td>
+                                </tr>
+                                <tr class="bg-slate-50/70">
                                     <td class="py-2 px-4 font-bold text-slate-800 border-r border-slate-200">Contract/SPK/PO Number</td>
                                     <td class="py-2 px-4 font-mono font-bold text-slate-900">{{ $contractSpkNumber ?? ($project->po_spk_number ?: ($handoverData['contract_spk_number'] ?? '-')) }}</td>
                                 </tr>
-                                <tr class="bg-slate-50/70">
+                                <tr>
                                     <td class="py-2 px-4 font-bold text-slate-800 border-r border-slate-200">Start Date ( by Contract/SPK/PO)</td>
                                     <td class="py-2 px-4 font-medium text-slate-900">{{ $startDate->format('d-M-y') }}</td>
                                 </tr>
-                                <tr>
+                                <tr class="bg-slate-50/70">
                                     <td class="py-2 px-4 font-bold text-slate-800 border-r border-slate-200">Finish Date ( by Contract/SPK/PO)</td>
                                     <td class="py-2 px-4 font-medium text-slate-900">{{ $deadlineDate->format('d-M-y') }}</td>
                                 </tr>
-                                <tr class="bg-slate-50/70">
+                                <tr>
                                     <td class="py-2 px-4 font-bold text-slate-800 border-r border-slate-200">Planned Execution (WBS Start - Finish)</td>
                                     <td class="py-2 px-4 font-semibold text-slate-900">{{ $wbsStartDate->format('d-M-y') }} s/d {{ $wbsEndDate->format('d-M-y') }} ({{ $totalWeeks }} Minggu)</td>
                                 </tr>
-                                <tr>
+                                <tr class="bg-slate-50/70">
                                     <td class="py-2 px-4 font-bold text-slate-800 border-r border-slate-200">Estimate Project Duration</td>
                                     <td class="py-2 px-4 font-bold text-[#8F0A0D]">
                                         <div class="flex items-center justify-between">
@@ -2087,8 +2094,8 @@
                         </svg>
                     </div>
                     <div>
-                        <h3 class="text-sm font-bold text-slate-900">Ubah Data Klien & PIC</h3>
-                        <p class="text-xs text-slate-400 mt-0.5">Informasi perusahaan dan PIC klien untuk diskusi PM</p>
+                        <h3 class="text-sm font-bold text-slate-900">Ubah Data Klien, PIC &amp; Lokasi</h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Informasi perusahaan, lokasi site, dan PIC klien untuk diskusi PM</p>
                     </div>
                 </div>
                 <button type="button" @click="showClientModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">
@@ -2116,6 +2123,14 @@
                                placeholder="Contoh: Bpk. Wayan Koster (Head of ICT Bandara IGNR Denpasar - 081238991122)"
                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:border-[#8F0A0D] outline-none">
                         <span class="text-[10.5px] text-slate-400 mt-1 block">PIC dari pihak klien yang mendampingi dan berdiskusi langsung dengan Project Manager.</span>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Lokasi Proyek / Site Implementasi</label>
+                        <input type="text" 
+                               name="location" 
+                               value="{{ $project->location }}" 
+                               placeholder="Contoh: Gedung PPATK Jakarta / Bandara IGNR Denpasar, Bali"
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:border-[#8F0A0D] outline-none">
                     </div>
                 </div>
 
