@@ -780,6 +780,24 @@ class ManagedServiceController extends Controller
     }
 
     /**
+     * Cek apakah user login adalah Head Division / Susanto yang hanya memiliki akses baca (read-only) pada modul Asset.
+     */
+    protected function isReadOnlyAssetViewer($user = null): bool
+    {
+        $user = $user ?: auth()->user();
+        if (!$user) {
+            return false;
+        }
+
+        $isHeadDiv = str_contains(strtolower($user->name ?? ''), 'susanto')
+            || $user->hasAnyRole(['Division Head', 'Kepala Divisi', 'Head of Division', 'Head Divisi', 'Group Leader', 'Group Leader Delivery & Operation']);
+        $isDirector = $user->hasAnyRole(['Director', 'Direktur', 'HD / Direktur']);
+        $isMsEditor = $user->hasAnyRole(['Lead Maintenance', 'Maintenance', 'Managed Service', 'Field Support', 'Field Support (EOS)', 'Super Admin', 'Admin']);
+
+        return $isHeadDiv && !$isDirector && !$isMsEditor;
+    }
+
+    /**
      * Internal Assets (Aset & Peralatan Kerja Milik Perusahaan Terhubung dengan Warehouse IPNET)
      */
     public function internalAssets(Request $request)
@@ -826,8 +844,9 @@ class ManagedServiceController extends Controller
         $categories = \App\Models\WarehouseItem::getCategories();
         $statuses = \App\Models\WarehouseItem::getStatuses();
         $modelStockCounts = \App\Models\WarehouseItem::groupBy('name')->selectRaw('name, count(*) as count')->pluck('count', 'name');
+        $isReadOnlyAsset = $this->isReadOnlyAssetViewer();
 
-        return view('managed_service.internal_assets', compact('assets', 'perPage', 'itemTypes', 'categories', 'statuses', 'modelStockCounts'));
+        return view('managed_service.internal_assets', compact('assets', 'perPage', 'itemTypes', 'categories', 'statuses', 'modelStockCounts', 'isReadOnlyAsset'));
     }
 
     /**
@@ -848,6 +867,7 @@ class ManagedServiceController extends Controller
         }
 
         $this->ensureTablesExist();
+        $isReadOnlyAsset = $this->isReadOnlyAssetViewer();
         $perPage = (int) $request->input('per_page', 10);
         if (!in_array($perPage, [5, 10, 25, 50])) {
             $perPage = 10;
@@ -861,7 +881,7 @@ class ManagedServiceController extends Controller
             $totalCustomerAssets = 0;
             $totalCustomerUnitsAll = 0;
             $selectedProject = null;
-            return view('managed_service.assets', compact('assets', 'clients', 'projects', 'perPage', 'totalCustomerUnits', 'totalCustomerAssets', 'totalCustomerUnitsAll', 'selectedProject'));
+            return view('managed_service.assets', compact('assets', 'clients', 'projects', 'perPage', 'totalCustomerUnits', 'totalCustomerAssets', 'totalCustomerUnitsAll', 'selectedProject', 'isReadOnlyAsset'));
         }
 
         $query = ManagedServiceAsset::query();
@@ -987,12 +1007,17 @@ class ManagedServiceController extends Controller
             'totalCustomerUnits',
             'totalCustomerAssets',
             'totalCustomerUnitsAll',
-            'selectedProject'
+            'selectedProject',
+            'isReadOnlyAsset'
         ));
     }
 
     public function storeAsset(Request $request)
     {
+        if ($this->isReadOnlyAssetViewer()) {
+            abort(403, 'Akses hanya lihat (Read-Only): Head Division tidak diperbolehkan menambah data aset.');
+        }
+
         // Mendukung pendaftaran batch / multiple perangkat sekaligus untuk 1 client/project
         if ($request->has('devices') && is_array($request->devices) && !empty($request->devices)) {
             $clientName = trim($request->input('client_name', ''));
@@ -1171,6 +1196,10 @@ class ManagedServiceController extends Controller
 
     public function updateAsset(Request $request, $id)
     {
+        if ($this->isReadOnlyAssetViewer()) {
+            abort(403, 'Akses hanya lihat (Read-Only): Head Division tidak diperbolehkan mengubah data aset.');
+        }
+
         $asset = ManagedServiceAsset::find($id);
         if (!$asset) {
             return redirect()->back()->with('info', 'Aset tidak ditemukan atau sudah dihapus.');
@@ -1281,6 +1310,10 @@ class ManagedServiceController extends Controller
 
     public function destroyAsset($id)
     {
+        if ($this->isReadOnlyAssetViewer()) {
+            abort(403, 'Akses hanya lihat (Read-Only): Head Division tidak diperbolehkan menghapus data aset.');
+        }
+
         $asset = ManagedServiceAsset::find($id);
         if (!$asset) {
             return redirect()->back()->with('info', 'Aset sudah tidak ada atau telah dihapus sebelumnya.');

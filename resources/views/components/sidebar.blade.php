@@ -50,7 +50,9 @@
         }
         $navItems[] = ['key' => 'schedules', 'label' => 'Work Schedule', 'route' => 'schedules.index'];
         $navItems[] = ['key' => 'clients',   'label' => 'Clients',       'route' => 'clients.index'];
-        if (!$isHeadDivision) {
+        if ($isHeadDivision) {
+            $navItems[] = ['key' => 'ms_assets', 'label' => 'Asset', 'route' => 'ms.assets.internal'];
+        } else {
             $navItems[] = ['key' => 'inventory', 'label' => 'Inventory', 'route' => 'inventory.index'];
             $navItems[] = ['key' => 'warehouse', 'label' => 'Warehouse', 'route' => 'warehouse.dashboard'];
         }

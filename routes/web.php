@@ -1498,7 +1498,7 @@ Route::middleware(['auth'])->group(function () {
     })->where('any', '.*');
 
     // Modul 4: MANAGED SERVICE (SERVICE DELIVERY - OPERATE & MAINTAIN)
-    Route::prefix('managed-service')->middleware('role:Director|Direktur|HD / Direktur|Division Head|Group Leader|Group Leader Delivery & Operation|Group Leader Commercial & Solution|Lead Maintenance|Maintenance|PMO|Project Manager|Lead Engineer|Lead Divisi|Team Leader Engineering|Team Leader|Field Support (EOS)|Field Support|Managed Service|Field Engineer|Engineer')->group(function () {
+    Route::prefix('managed-service')->middleware('role:Director|Direktur|HD / Direktur|Division Head|Kepala Divisi|Head of Division|Head Divisi|Group Leader|Group Leader Delivery & Operation|Group Leader Commercial & Solution|Lead Maintenance|Maintenance|PMO|Project Manager|Lead Engineer|Lead Divisi|Team Leader Engineering|Team Leader|Field Support (EOS)|Field Support|Managed Service|Field Engineer|Engineer')->group(function () {
         Route::get('/', [\App\Http\Controllers\ManagedServiceController::class, 'dashboard'])->name('ms.dashboard');
         Route::get('/dashboard', [\App\Http\Controllers\ManagedServiceController::class, 'dashboard'])->name('ms.dashboard.alias');
 
