@@ -18,17 +18,33 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 class ScheduleController extends Controller
 {
     /**
+     * Cek apakah user login adalah Susanto / Head Division (Kepala Divisi Delivery & Operation).
+     */
+    protected function isHeadDivisionUser($user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+
+        return (
+            str_contains(strtolower($user->name ?? ''), 'susanto') ||
+            $user->hasAnyRole(['Division Head', 'Kepala Divisi', 'Head of Division', 'Head Divisi', 'Group Leader', 'Group Leader Delivery & Operation'])
+        ) && !$user->hasAnyRole(['Director', 'Direktur', 'HD / Direktur']);
+    }
+
+    /**
      * Display a listing of the schedules.
      */
     public function index()
     {
         $user         = auth()->user();
         $isMaintenance = ScopeHelper::isMaintenance($user);
-        $isSusanto    = str_contains(strtolower($user->name ?? ''), 'susanto') || $user->hasAnyRole(['Division Head', 'Head Divisi', 'Group Leader', 'HD / Direktur', 'Group Leader Delivery & Operation', 'Group Leader Commercial & Solution']);
+        $isHeadDivision = $this->isHeadDivisionUser($user);
         $isHariyadi   = str_contains(strtolower($user->name ?? ''), 'hariyadi') || $user->hasAnyRole(['Director', 'Direktur', 'HD / Direktur']);
-        $isExecutive  = $isSusanto || $isHariyadi || ScopeHelper::isExecutive($user) || ScopeHelper::isGroupLeader($user);
+        $isDirectorExecutive = !$isHeadDivision && ($isHariyadi || ScopeHelper::isExecutive($user) || ScopeHelper::isGroupLeader($user));
+        $isExecutive  = $isHeadDivision || $isDirectorExecutive;
         $isArchitect  = $user->hasAnyRole(['Solution Architect', 'Solutions Architect', 'SA']);
-        $isCommercial = $isExecutive || $user->hasAnyRole(['Sales', 'Account Manager', 'BusDev', 'BDM', 'Business Development', 'CRO', 'Customer Relation Officer']);
+        $isCommercial = $isDirectorExecutive || $user->hasAnyRole(['Sales', 'Account Manager', 'BusDev', 'BDM', 'Business Development', 'CRO', 'Customer Relation Officer']);
         $isCommercialOrSolution = $isArchitect || $isCommercial || $user->hasAnyRole(['Solution Architect', 'Solutions Architect', 'SA', 'Presales', 'Pre-Sales', 'Sales', 'Account Manager', 'BDM', 'BusDev', 'Business Development', 'CRO', 'Customer Relation Officer']);
         $isLead       = ((ScopeHelper::isManagerial($user) || $isCommercial || $isMaintenance) && !$isArchitect);
         $canManageSchedule = !$isExecutive && (ScopeHelper::canManageSchedules($user) || $isArchitect || $isCommercialOrSolution || $isMaintenance);
@@ -175,8 +191,8 @@ class ScheduleController extends Controller
 
         $schedulesQuery = Schedule::with($withRelations)
             ->where('title', 'not like', '%Implementasi Teknis%');
-        if ($isExecutive) {
-            // Executive (Hariyadi & Susanto): Hanya terhubung ke jadwal Presales, Sales, BD/BDM, dan PMO
+        if ($isDirectorExecutive) {
+            // Executive Komersial / Direktur (Hariyadi): Hanya terhubung ke jadwal Presales, Sales, BD/BDM, dan PMO
             // Putus total dari jadwal maintenance/troubleshooting lapangan yang melibatkan tim engineer delivery
             $deliveryEngineerIds = User::where(function($q) {
                 $q->whereHas('roles', fn($r) => $r->whereIn('name', [
@@ -332,7 +348,13 @@ class ScheduleController extends Controller
 
         $divisionId = $user->division_id;
         $isGlobal = ScopeHelper::isGlobal($user);
-        if ($isExecutive) {
+        if ($isHeadDivision) {
+            // Head Division (Susanto): Melihat seluruh proyek & ketersediaan semua personel lintas tim
+            $projects = Project::whereNotIn('name', ['DAY OFF', 'Day Off', 'Day Off / Cuti', 'CUTI', 'Cuti'])
+                ->orderBy('name')
+                ->get();
+            $rawEngineers = User::active()->with('roles')->orderBy('name')->get();
+        } elseif ($isDirectorExecutive) {
             $projects = Project::whereNotIn('name', ['DAY OFF', 'Day Off', 'Day Off / Cuti', 'CUTI', 'Cuti'])
                 ->where('client', '!=', 'Internal / Umum')
                 ->where('name', 'not like', '%Preventive Maintenance%')
@@ -420,176 +442,21 @@ class ScheduleController extends Controller
         // Tasks kegiatan resmi tim engineer (dengan deadline) untuk ditampilkan di kalender Work Schedule
         if ($isArchitect || $isCommercial) {
             $tasks = collect([]);
+        } elseif ($isHeadDivision) {
+            $tasks = $this->buildMaintenanceCalendarTasks($schedules)
+                ->concat($this->buildProjectDeadlineTasks(null, $hasTaskUser, $withTaskRelations))
+                ->values();
         } elseif ($isMaintenance) {
-            // Tarikan data dari PM (Preventive Maintenance cycles & tickets Managed Service)
-            $pmTasks = collect([]);
-            if (Schema::hasTable('managed_service_pm_cycles')) {
-                $pmCycles = \App\Models\ManagedServicePmCycle::with(['project.creator', 'assignedEngineer', 'picMs', 'leadEngineer'])
-                    ->where(function($q) {
-                        $q->whereNotNull('scheduled_date')
-                          ->orWhereNotNull('actual_date');
-                    })
-                    ->get();
-
-                foreach ($pmCycles as $cycle) {
-                    $proj = $cycle->project;
-                    if (!$proj || in_array($proj->name, \App\Http\Controllers\ManagedServiceController::getDummyProjectNames()) || stripos($proj->name, 'Network & Security') !== false) continue;
-
-                    $targetDate = $cycle->scheduled_date ?: $cycle->actual_date;
-                    $targetDateStr = $targetDate ? ($targetDate instanceof \Carbon\Carbon ? $targetDate->format('Y-m-d') : substr((string)$targetDate, 0, 10)) : null;
-                    if (!$targetDateStr) continue;
-
-                    $cleanCycleLabel = preg_replace('/^PM\s+/i', '', trim((string)$cycle->cycle_label));
-                    $cleanCycleTitle = 'PM ' . $cleanCycleLabel . ': ' . $proj->name;
-
-                    // Hindari duplikasi jika agenda siklus PM ini sudah ada di daftar $schedules
-                    $existsInSchedules = $schedules->contains(function($s) use ($proj, $targetDateStr, $cleanCycleLabel) {
-                        $sDate = $s['date'] ?? '';
-                        if ($sDate !== $targetDateStr) return false;
-                        $sProjId = $s['project']['id'] ?? ($s['project_id'] ?? null);
-                        if ($sProjId && (int)$sProjId === (int)$proj->id) {
-                            $sTitle = (string)($s['title'] ?? '');
-                            if (stripos($sTitle, 'PM ' . $cleanCycleLabel) !== false || stripos($sTitle, $cleanCycleLabel) !== false) {
-                                return true;
-                            }
-                        }
-                        return false;
-                    });
-                    if ($existsInSchedules) {
-                        continue;
-                    }
-
-                    // Siapa yang buat / PIC inisiator PM:
-                    $creator = $cycle->picMs ?: ($cycle->leadEngineer ?: ($proj->creator ?: null));
-                    $creatorName = $creator ? $creator->name : ($proj->sales_name ?: 'Koordinator MS / PMO');
-
-                    // Teknisi yang ditugaskan (3 personel tim maintenance: Doris, Mario, Eris):
-                    $assignedEng = $cycle->assignedEngineer;
-                    $assignedList = [];
-                    if (!empty($cycle->assigned_engineers) && is_array($cycle->assigned_engineers)) {
-                        $assignedList = $cycle->assigned_engineers;
-                    } elseif ($assignedEng) {
-                        $assignedList = [['id' => $assignedEng->id, 'name' => $assignedEng->name, 'position' => $assignedEng->position ?? '']];
-                    }
-
-                    $assignedIds = !empty($assignedList) ? array_column($assignedList, 'id') : ($cycle->assigned_engineer_id ? [$cycle->assigned_engineer_id] : []);
-
-                    $pmTasks->push([
-                        'id'            => 'pm_' . $cycle->id,
-                        'title'         => $cleanCycleTitle,
-                        'cycle_label'   => 'PM ' . $cleanCycleLabel,
-                        'cycle_number'  => $cycle->cycle_number,
-                        'deadline'      => $targetDateStr,
-                        'deadline_time' => '09:00',
-                        'priority'      => 'High',
-                        'status'        => $cycle->activity_status ?: 'Scheduled',
-                        'engineer_id'   => $cycle->assigned_engineer_id,
-                        'engineer_ids'  => $assignedIds,
-                        'engineers'     => $assignedList,
-                        'project_id'    => $proj->id,
-                        'project'       => [
-                            'id'       => $proj->id,
-                            'name'     => $proj->name,
-                            'client'   => $proj->client,
-                            'location' => $proj->location ?: $proj->client,
-                        ],
-                        'engineer'      => $assignedEng ? ['id' => $assignedEng->id, 'name' => $assignedEng->name, 'position' => $assignedEng->position ?? ''] : null,
-                        'creator'       => $creator ? ['id' => $creator->id, 'name' => $creatorName] : ['id' => 0, 'name' => $creatorName],
-                        'creator_name'  => $creatorName,
-                        'description'   => "Jadwal Kunjungan Preventive Maintenance (PM {$cleanCycleLabel}) proyek '{$proj->name}' ({$proj->client}). Inisiator/Dibuat oleh: {$creatorName}. Target Realisasi: {$targetDateStr}. " . ($cycle->activity_notes ?: 'Pemeriksaan rutin perangkat, backup konfigurasi & uji performa jaringan.'),
-                        'is_pm'         => true,
-                    ]);
-                }
-            }
-
-            if (Schema::hasTable('managed_service_tickets')) {
-                $tickets = \App\Models\ManagedServiceTicket::with(['project', 'assignedEngineer'])
-                    ->whereNotNull('created_at')
-                    ->whereIn('status', ['Open', 'In Progress', 'Pending Vendor'])
-                    ->get();
-                foreach ($tickets as $t) {
-                    $tDate = $t->scheduled_date ?: ($t->target_date ?: $t->created_at->format('Y-m-d'));
-                    $tDateStr = $tDate instanceof \Carbon\Carbon ? $tDate->format('Y-m-d') : substr((string)$tDate, 0, 10);
-                    $pmTasks->push([
-                        'id'            => 'ticket_' . $t->id,
-                        'title'         => 'Tiket CM #' . $t->ticket_number . ': ' . ($t->subject ?: $t->title),
-                        'deadline'      => $tDateStr,
-                        'deadline_time' => '10:00',
-                        'priority'      => $t->severity ?: 'High',
-                        'status'        => $t->status,
-                        'engineer_id'   => $t->assigned_engineer_id,
-                        'engineer_ids'  => $t->assigned_engineer_id ? [$t->assigned_engineer_id] : [],
-                        'engineers'     => $t->assignedEngineer ? [['id' => $t->assignedEngineer->id, 'name' => $t->assignedEngineer->name, 'position' => $t->assignedEngineer->position ?? '']] : [],
-                        'project_id'    => $t->project_id,
-                        'project'       => $t->project ? ['id' => $t->project->id, 'name' => $t->project->name, 'client' => $t->project->client, 'location' => $t->project->location ?: $t->project->client] : null,
-                        'engineer'      => $t->assignedEngineer ? ['id' => $t->assignedEngineer->id, 'name' => $t->assignedEngineer->name] : null,
-                        'creator'       => ['id' => 0, 'name' => 'Helpdesk / Pelanggan'],
-                        'creator_name'  => 'Helpdesk / Pelanggan',
-                        'description'   => "Tiket Corrective Maintenance #{$t->ticket_number}. Masalah: " . ($t->description ?: ''),
-                        'is_pm'         => false,
-                    ]);
-                }
-            }
-
-            $tasks = $pmTasks;
+            $tasks = $this->buildMaintenanceCalendarTasks($schedules);
         } else {
-            $existingScheduleTitles = Schedule::pluck('title')->map(fn($t) => strtolower(trim($t)))->toArray();
-            $tasks = Task::with($withTaskRelations)
-                ->where('title', 'not like', '%Implementasi Teknis%')
-                ->where('title', 'not like', '%Preventive Maintenance%')
-                ->when(Schema::hasColumn('tasks', 'category'), fn($q) => $q->where('category', '!=', 'Preventive Maintenance'))
-                ->when($scopeIds !== null, function($query) use ($scopeIds, $hasTaskUser) {
-                    return $query->where(function($q) use ($scopeIds, $hasTaskUser) {
-                        if (count($scopeIds) === 1) {
-                            $q->where('engineer_id', $scopeIds[0]);
-                            if ($hasTaskUser) {
-                                $q->orWhereHas('engineers', fn($sq) => $sq->where('users.id', $scopeIds[0]));
-                            }
-                        } else {
-                            $q->whereIn('engineer_id', $scopeIds);
-                            if ($hasTaskUser) {
-                                $q->orWhereHas('engineers', fn($sq) => $sq->whereIn('users.id', $scopeIds));
-                            }
-                        }
-                    });
-                })
-                ->whereNotNull('deadline')
-                ->get()
-                ->filter(function($task) use ($existingScheduleTitles) {
-                    return !in_array(strtolower(trim($task->title)), $existingScheduleTitles)
-                        && !str_contains(strtolower($task->title ?? ''), 'implementasi teknis');
-                })
-                ->values()
-                ->map(function($task) use ($hasTaskUser) {
-                    $engineerIds = $hasTaskUser && $task->relationLoaded('engineers') && $task->engineers->isNotEmpty()
-                        ? $task->engineers->pluck('id')->toArray()
-                        : ($task->engineer_id ? [$task->engineer_id] : []);
-                    $engineersList = $hasTaskUser && $task->relationLoaded('engineers') && $task->engineers->isNotEmpty()
-                        ? $task->engineers->map(fn($e) => ['id' => $e->id, 'name' => $e->name, 'position' => $e->position ?? ''])->toArray()
-                        : ($task->engineer ? [['id' => $task->engineer->id, 'name' => $task->engineer->name, 'position' => $task->engineer->position ?? '']] : []);
-
-                    return [
-                        'id'            => $task->id,
-                        'title'         => $task->title,
-                        'deadline'      => $task->deadline ? $task->deadline->format('Y-m-d') : null,
-                        'deadline_time' => $task->deadline_time ? substr($task->deadline_time, 0, 5) : '',
-                        'priority'      => $task->priority,
-                        'status'        => $task->status,
-                        'engineer_id'   => $task->engineer_id,
-                        'engineer_ids'  => $engineerIds,
-                        'engineers'     => $engineersList,
-                        'project_id'    => $task->project_id,
-                        'project'       => $task->project ? ['id' => $task->project->id, 'name' => $task->project->name] : null,
-                        'engineer'      => $task->engineer ? ['id' => $task->engineer->id, 'name' => $task->engineer->name, 'position' => $task->engineer->position ?? ''] : null,
-                    ];
-                });
+            $tasks = $this->buildProjectDeadlineTasks($scopeIds, $hasTaskUser, $withTaskRelations);
         }
 
         $calendarProjects = collect([]);
 
         $isMaintenance = ScopeHelper::isMaintenance($user);
         $msTickets = collect([]);
-        if (!$isExecutive && ($isMaintenance || ScopeHelper::isGlobal($user))) {
+        if ($isHeadDivision || (!$isExecutive && ($isMaintenance || ScopeHelper::isGlobal($user)))) {
             $msTickets = \App\Models\ManagedServiceTicket::with(['assignedEngineer', 'asset', 'project'])
                 ->whereIn('status', ['Open', 'In Progress', 'Pending Vendor'])
                 ->latest()
@@ -656,7 +523,186 @@ class ScheduleController extends Controller
             return 4;
         })->values();
 
-        return view('schedules.index', compact('schedules', 'projects', 'engineers', 'meetingEngineers', 'allUsers', 'tasks', 'calendarProjects', 'isLead', 'canManageSchedule', 'isArchitect', 'isMaintenance', 'msTickets', 'isCommercial', 'isCommercialOrSolution', 'isExecutive'));
+        return view('schedules.index', compact('schedules', 'projects', 'engineers', 'meetingEngineers', 'allUsers', 'tasks', 'calendarProjects', 'isLead', 'canManageSchedule', 'isArchitect', 'isMaintenance', 'msTickets', 'isCommercial', 'isCommercialOrSolution', 'isExecutive', 'isHeadDivision'));
+    }
+
+    /**
+     * Ambil daftar agenda Preventive Maintenance (PM Cycles) & Tiket Corrective Maintenance (CM) untuk kalender.
+     */
+    protected function buildMaintenanceCalendarTasks($schedules)
+    {
+        $pmTasks = collect([]);
+        if (Schema::hasTable('managed_service_pm_cycles')) {
+            $pmCycles = \App\Models\ManagedServicePmCycle::with(['project.creator', 'assignedEngineer', 'picMs', 'leadEngineer'])
+                ->where(function($q) {
+                    $q->whereNotNull('scheduled_date')
+                      ->orWhereNotNull('actual_date');
+                })
+                ->get();
+
+            foreach ($pmCycles as $cycle) {
+                $proj = $cycle->project;
+                if (!$proj || in_array($proj->name, \App\Http\Controllers\ManagedServiceController::getDummyProjectNames()) || stripos($proj->name, 'Network & Security') !== false) {
+                    continue;
+                }
+
+                $targetDate = $cycle->scheduled_date ?: $cycle->actual_date;
+                $targetDateStr = $targetDate ? ($targetDate instanceof \Carbon\Carbon ? $targetDate->format('Y-m-d') : substr((string)$targetDate, 0, 10)) : null;
+                if (!$targetDateStr) {
+                    continue;
+                }
+
+                $cleanCycleLabel = preg_replace('/^PM\s+/i', '', trim((string)$cycle->cycle_label));
+                $cleanCycleTitle = 'PM ' . $cleanCycleLabel . ': ' . $proj->name;
+
+                // Hindari duplikasi jika agenda siklus PM ini sudah ada di daftar $schedules
+                $existsInSchedules = $schedules->contains(function($s) use ($proj, $targetDateStr, $cleanCycleLabel) {
+                    $sDate = $s['date'] ?? '';
+                    if ($sDate !== $targetDateStr) {
+                        return false;
+                    }
+                    $sProjId = $s['project']['id'] ?? ($s['project_id'] ?? null);
+                    if ($sProjId && (int)$sProjId === (int)$proj->id) {
+                        $sTitle = (string)($s['title'] ?? '');
+                        if (stripos($sTitle, 'PM ' . $cleanCycleLabel) !== false || stripos($sTitle, $cleanCycleLabel) !== false) {
+                            return true;
+                        }
+                    }
+                    return false;
+                });
+                if ($existsInSchedules) {
+                    continue;
+                }
+
+                $creator = $cycle->picMs ?: ($cycle->leadEngineer ?: ($proj->creator ?: null));
+                $creatorName = $creator ? $creator->name : ($proj->sales_name ?: 'Koordinator MS / PMO');
+
+                $assignedEng = $cycle->assignedEngineer;
+                $assignedList = [];
+                if (!empty($cycle->assigned_engineers) && is_array($cycle->assigned_engineers)) {
+                    $assignedList = $cycle->assigned_engineers;
+                } elseif ($assignedEng) {
+                    $assignedList = [['id' => $assignedEng->id, 'name' => $assignedEng->name, 'position' => $assignedEng->position ?? '']];
+                }
+
+                $assignedIds = !empty($assignedList) ? array_column($assignedList, 'id') : ($cycle->assigned_engineer_id ? [$cycle->assigned_engineer_id] : []);
+
+                $pmTasks->push([
+                    'id'            => 'pm_' . $cycle->id,
+                    'title'         => $cleanCycleTitle,
+                    'cycle_label'   => 'PM ' . $cleanCycleLabel,
+                    'cycle_number'  => $cycle->cycle_number,
+                    'deadline'      => $targetDateStr,
+                    'deadline_time' => '09:00',
+                    'priority'      => 'High',
+                    'status'        => $cycle->activity_status ?: 'Scheduled',
+                    'engineer_id'   => $cycle->assigned_engineer_id,
+                    'engineer_ids'  => $assignedIds,
+                    'engineers'     => $assignedList,
+                    'project_id'    => $proj->id,
+                    'project'       => [
+                        'id'       => $proj->id,
+                        'name'     => $proj->name,
+                        'client'   => $proj->client,
+                        'location' => $proj->location ?: $proj->client,
+                    ],
+                    'engineer'      => $assignedEng ? ['id' => $assignedEng->id, 'name' => $assignedEng->name, 'position' => $assignedEng->position ?? ''] : null,
+                    'creator'       => $creator ? ['id' => $creator->id, 'name' => $creatorName] : ['id' => 0, 'name' => $creatorName],
+                    'creator_name'  => $creatorName,
+                    'description'   => "Jadwal Kunjungan Preventive Maintenance (PM {$cleanCycleLabel}) proyek '{$proj->name}' ({$proj->client}). Inisiator/Dibuat oleh: {$creatorName}. Target Realisasi: {$targetDateStr}. " . ($cycle->activity_notes ?: 'Pemeriksaan rutin perangkat, backup konfigurasi & uji performa jaringan.'),
+                    'is_pm'         => true,
+                ]);
+            }
+        }
+
+        if (Schema::hasTable('managed_service_tickets')) {
+            $tickets = \App\Models\ManagedServiceTicket::with(['project', 'assignedEngineer'])
+                ->whereNotNull('created_at')
+                ->whereIn('status', ['Open', 'In Progress', 'Pending Vendor'])
+                ->get();
+            foreach ($tickets as $t) {
+                $tDate = $t->scheduled_date ?: ($t->target_date ?: $t->created_at->format('Y-m-d'));
+                $tDateStr = $tDate instanceof \Carbon\Carbon ? $tDate->format('Y-m-d') : substr((string)$tDate, 0, 10);
+                $pmTasks->push([
+                    'id'            => 'ticket_' . $t->id,
+                    'title'         => 'Tiket CM #' . $t->ticket_number . ': ' . ($t->subject ?: $t->title),
+                    'deadline'      => $tDateStr,
+                    'deadline_time' => '10:00',
+                    'priority'      => $t->severity ?: 'High',
+                    'status'        => $t->status,
+                    'engineer_id'   => $t->assigned_engineer_id,
+                    'engineer_ids'  => $t->assigned_engineer_id ? [$t->assigned_engineer_id] : [],
+                    'engineers'     => $t->assignedEngineer ? [['id' => $t->assignedEngineer->id, 'name' => $t->assignedEngineer->name, 'position' => $t->assignedEngineer->position ?? '']] : [],
+                    'project_id'    => $t->project_id,
+                    'project'       => $t->project ? ['id' => $t->project->id, 'name' => $t->project->name, 'client' => $t->project->client, 'location' => $t->project->location ?: $t->project->client] : null,
+                    'engineer'      => $t->assignedEngineer ? ['id' => $t->assignedEngineer->id, 'name' => $t->assignedEngineer->name] : null,
+                    'creator'       => ['id' => 0, 'name' => 'Helpdesk / Pelanggan'],
+                    'creator_name'  => 'Helpdesk / Pelanggan',
+                    'description'   => "Tiket Corrective Maintenance #{$t->ticket_number}. Masalah: " . ($t->description ?: ''),
+                    'is_pm'         => false,
+                ]);
+            }
+        }
+
+        return $pmTasks;
+    }
+
+    /**
+     * Ambil daftar Task proyek bertarget deadline yang belum duplikat di jadwal untuk kalender.
+     */
+    protected function buildProjectDeadlineTasks(?array $scopeIds, bool $hasTaskUser, array $withTaskRelations)
+    {
+        $existingScheduleTitles = Schedule::pluck('title')->map(fn($t) => strtolower(trim($t)))->toArray();
+
+        return Task::with($withTaskRelations)
+            ->where('title', 'not like', '%Implementasi Teknis%')
+            ->where('title', 'not like', '%Preventive Maintenance%')
+            ->when(Schema::hasColumn('tasks', 'category'), fn($q) => $q->where('category', '!=', 'Preventive Maintenance'))
+            ->when($scopeIds !== null, function($query) use ($scopeIds, $hasTaskUser) {
+                return $query->where(function($q) use ($scopeIds, $hasTaskUser) {
+                    if (count($scopeIds) === 1) {
+                        $q->where('engineer_id', $scopeIds[0]);
+                        if ($hasTaskUser) {
+                            $q->orWhereHas('engineers', fn($sq) => $sq->where('users.id', $scopeIds[0]));
+                        }
+                    } else {
+                        $q->whereIn('engineer_id', $scopeIds);
+                        if ($hasTaskUser) {
+                            $q->orWhereHas('engineers', fn($sq) => $sq->whereIn('users.id', $scopeIds));
+                        }
+                    }
+                });
+            })
+            ->whereNotNull('deadline')
+            ->get()
+            ->filter(function($task) use ($existingScheduleTitles) {
+                return !in_array(strtolower(trim($task->title)), $existingScheduleTitles)
+                    && !str_contains(strtolower($task->title ?? ''), 'implementasi teknis');
+            })
+            ->values()
+            ->map(function($task) use ($hasTaskUser) {
+                $engineerIds = $hasTaskUser && $task->relationLoaded('engineers') && $task->engineers->isNotEmpty()
+                    ? $task->engineers->pluck('id')->toArray()
+                    : ($task->engineer_id ? [$task->engineer_id] : []);
+                $engineersList = $hasTaskUser && $task->relationLoaded('engineers') && $task->engineers->isNotEmpty()
+                    ? $task->engineers->map(fn($e) => ['id' => $e->id, 'name' => $e->name, 'position' => $e->position ?? ''])->toArray()
+                    : ($task->engineer ? [['id' => $task->engineer->id, 'name' => $task->engineer->name, 'position' => $task->engineer->position ?? '']] : []);
+
+                return [
+                    'id'            => $task->id,
+                    'title'         => $task->title,
+                    'deadline'      => $task->deadline ? $task->deadline->format('Y-m-d') : null,
+                    'deadline_time' => $task->deadline_time ? substr($task->deadline_time, 0, 5) : '',
+                    'priority'      => $task->priority,
+                    'status'        => $task->status,
+                    'engineer_id'   => $task->engineer_id,
+                    'engineer_ids'  => $engineerIds,
+                    'engineers'     => $engineersList,
+                    'project_id'    => $task->project_id,
+                    'project'       => $task->project ? ['id' => $task->project->id, 'name' => $task->project->name] : null,
+                    'engineer'      => $task->engineer ? ['id' => $task->engineer->id, 'name' => $task->engineer->name, 'position' => $task->engineer->position ?? ''] : null,
+                ];
+            });
     }
 
     /**

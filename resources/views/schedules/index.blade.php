@@ -2851,9 +2851,11 @@
 
                 get filteredSchedules() {
                     if (!this.engineerFilter) return this.schedules;
+                    var self = this;
                     return this.schedules.filter(function(s) {
-                        return String(s.engineer_id) === String(this.engineerFilter);
-                    }.bind(this));
+                        var engIds = s.engineer_ids || (s.engineers ? s.engineers.map(function(e){ return e.id; }) : [s.engineer_id]);
+                        return engIds.some(function(id) { return String(id) === String(self.engineerFilter); });
+                    });
                 },
 
                 get currentDateStr() {
@@ -3005,16 +3007,32 @@
                             var sDateStr = (s.date || '').split('T')[0];
                             return engIds.some(function(id){ return String(id) === String(eng.id); }) && dates.indexOf(sDateStr) !== -1;
                         });
+                        var seenScheduleTitles = {};
+                        engSchedules.forEach(function(s) {
+                            var sDateStr = (s.date || '').split('T')[0];
+                            var sTitle = String(s.title || '').trim().toLowerCase();
+                            if (sTitle && sDateStr) seenScheduleTitles[sTitle + '|' + sDateStr] = true;
+                        });
+                        var engTasks = (!this.isCommercial && Array.isArray(this.tasks)) ? this.tasks.filter(function(t) {
+                            var engIds = t.engineer_ids || (t.engineers ? t.engineers.map(function(e){ return e.id; }) : [t.engineer_id]);
+                            var tDateStr = (t.deadline ? String(t.deadline).split('T')[0].split(' ')[0] : '');
+                            if (!tDateStr || dates.indexOf(tDateStr) === -1) return false;
+                            if (!engIds.some(function(id){ return String(id) === String(eng.id); })) return false;
+                            var tTitle = String(t.title || '').trim().toLowerCase();
+                            return !(tTitle && seenScheduleTitles[tTitle + '|' + tDateStr]);
+                        }) : [];
+
+                        var totalCount = engSchedules.length + engTasks.length;
                         var dayOffCount = engSchedules.filter(function(s){ return s.category === 'Day Off'; }).length;
-                        var meetingCount = engSchedules.length - dayOffCount;
+                        var meetingCount = totalCount - dayOffCount;
                         var isDayOff = dayOffCount > 0 && meetingCount === 0;
-                        var isAvailable = engSchedules.length === 0;
-                        var statusLabel = isAvailable ? 'Tersedia' : (isDayOff ? 'Day Off' : engSchedules.length + ' jadwal');
+                        var isAvailable = totalCount === 0;
+                        var statusLabel = isAvailable ? 'Tersedia' : (isDayOff ? 'Day Off' : totalCount + ' jadwal');
 
                         return { 
                             id: eng.id, 
                             name: eng.name, 
-                            scheduleCount: engSchedules.length, 
+                            scheduleCount: totalCount, 
                             available: isAvailable,
                             isDayOff: isDayOff,
                             statusLabel: statusLabel
