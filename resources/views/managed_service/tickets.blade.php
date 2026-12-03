@@ -366,8 +366,8 @@
             <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-[#E2E8F0] max-h-[90vh] flex flex-col overflow-hidden my-auto" @click.away="isUpdateModalOpen = false">
                 <!-- Fixed Header (Konsisten dengan Catat Log Aktivitas Kerja Baru) -->
                 <div class="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-[#F8FAFC] shrink-0">
-                    <h3 class="text-[16px] font-bold text-[#1E293B]" x-text="activeTicket.ticket_number + ' - ' + activeTicket.title"></h3>
-                    <button type="button" @click="isUpdateModalOpen = false" class="text-[#64748B] hover:text-[#1E293B] p-1.5 rounded-lg hover:bg-[#E2E8F0] transition cursor-pointer" title="Tutup">
+                    <h3 class="text-[16px] font-bold text-[#1E293B] truncate pr-3" x-text="(activeTicket.ticket_number || '') + (activeTicket.title ? ' - ' + activeTicket.title : '')"></h3>
+                    <button type="button" @click="isUpdateModalOpen = false" class="text-[#64748B] hover:text-[#1E293B] p-1.5 rounded-lg hover:bg-[#E2E8F0] transition cursor-pointer shrink-0" title="Tutup">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                     </button>
                 </div>
@@ -377,7 +377,7 @@
                     @csrf
                     @method('PUT')
 
-                    <div class="p-5 sm:p-6 overflow-y-auto space-y-3.5 text-[12.5px] flex-1">
+                    <div class="p-5 sm:p-6 overflow-y-auto space-y-3.5 text-[12.5px] flex-1 min-h-0">
                         <!-- Info Panel Klien / Pelapor (Clean & Consistent IPNET Theme) -->
                         <div x-show="activeTicket.reported_by || activeTicket.contact_email || activeTicket.source === 'External Portal'" 
                              class="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2.5 shadow-2xs">
@@ -405,6 +405,13 @@
                                     </template>
                                 </div>
                             </div>
+                        </div>
+
+                        <div>
+                            <label class="block font-bold text-[#475569] uppercase tracking-wider text-[11px] mb-1.5">Judul / Subjek Tiket <span class="text-[#8F0A0D]">*</span></label>
+                            <input type="text" name="title" x-model="activeTicket.title" required maxlength="255"
+                                   placeholder="Masukkan judul atau ringkasan kendala..."
+                                   class="w-full px-3.5 py-2.5 bg-white border border-[#CBD5E1] rounded-xl text-[12.5px] font-semibold text-[#1E293B] focus:outline-none focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 transition">
                         </div>
 
                         <div>

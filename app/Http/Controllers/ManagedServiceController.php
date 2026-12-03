@@ -1412,6 +1412,8 @@ class ManagedServiceController extends Controller
             'description'   => 'nullable|string',
             'type'          => 'nullable|string',
             'category'      => 'nullable|string|max:255',
+            'categories'    => 'nullable|array',
+            'categories.*'  => 'string|max:100',
             'priority'      => 'required|string',
             'created_at'    => 'nullable|date',
             'incident_date' => 'nullable',
@@ -1431,6 +1433,19 @@ class ManagedServiceController extends Controller
         if (empty($validated['type'])) {
             $validated['type'] = 'Incident';
         }
+
+        if (!empty($validated['categories']) && is_array($validated['categories'])) {
+            $cleanCategories = array_values(array_unique(array_filter(array_map(
+                fn($c) => trim((string) $c),
+                $validated['categories']
+            ))));
+            $validated['category'] = !empty($cleanCategories)
+                ? Str::limit(implode(', ', $cleanCategories), 255, '')
+                : ($validated['category'] ?? null);
+        } elseif (!empty($validated['category'])) {
+            $validated['category'] = Str::limit(trim((string) $validated['category']), 255, '');
+        }
+        unset($validated['categories']);
 
         // Standardisasi Tingkat Urgensi (Severity)
         $rawPriority = $validated['priority'];
@@ -1549,11 +1564,16 @@ class ManagedServiceController extends Controller
         }
 
         $validated = $request->validate([
+            'title'            => 'sometimes|required|string|max:255',
             'status'           => 'required|string|in:Open,In Progress,Pending Vendor,Resolved,Closed',
             'assigned_to'      => 'nullable|exists:users,id',
             'resolution_notes' => 'nullable|string',
             'root_cause'       => 'nullable|string|max:255',
         ]);
+
+        if (array_key_exists('title', $validated)) {
+            $validated['title'] = trim($validated['title']);
+        }
 
         if (in_array($validated['status'], ['Resolved', 'Closed']) && !$ticket->resolved_at) {
             $validated['resolved_at'] = now();
@@ -1568,7 +1588,7 @@ class ManagedServiceController extends Controller
         $ticket->update($validated);
         self::syncTicketToTaskAndSchedule($ticket);
 
-        return redirect()->route('ms.tickets.index')->with('success', 'Status tiket ' . $ticket->ticket_number . ' diperbarui.');
+        return redirect()->route('ms.tickets.index')->with('success', 'Data tiket ' . $ticket->ticket_number . ' berhasil diperbarui.');
     }
 
     public function destroyTicket($id)
@@ -1638,22 +1658,25 @@ class ManagedServiceController extends Controller
         $deadlineTime = $ticket->sla_deadline ? $ticket->sla_deadline->format('H:i:00') : '10:00:00';
         $assignedUserId = $ticket->assigned_to ?: ($ticket->created_by ?: (auth()->id() ?: 1));
 
-        $task = Task::updateOrCreate(
-            [
-                'title' => $taskTitle,
-            ],
-            [
-                'project_id'    => $proj->id,
-                'engineer_id'   => $assignedUserId,
-                'priority'      => $taskPriority,
-                'status'        => $taskStatus,
-                'progress'      => $taskStatus === 'Completed' ? 100 : ($taskStatus === 'Waiting Review' ? 90 : ($taskStatus === 'In Progress' ? 50 : 0)),
-                'deadline'      => $deadlineDate . ' ' . $deadlineTime,
-                'deadline_time' => $deadlineTime,
-                'description'   => "Nomor Tiket: {$ticket->ticket_number}\nPelapor: " . ($ticket->reported_by ?: '-') . " (" . ($ticket->contact_phone ?: '-') . ")\nPerangkat: " . ($ticket->asset ? $ticket->asset->device_name . ' (' . $ticket->asset->serial_number . ')' : '-') . "\n\nDeskripsi Masalah:\n" . ($ticket->description ?: '-'),
-                'created_by'    => $ticket->created_by ?: (auth()->id() ?: 1),
-            ]
-        );
+        $existingTask = Task::where('title', 'like', "[{$ticket->ticket_number}]%")->first();
+        $taskPayload = [
+            'title'         => $taskTitle,
+            'project_id'    => $proj->id,
+            'engineer_id'   => $assignedUserId,
+            'priority'      => $taskPriority,
+            'status'        => $taskStatus,
+            'progress'      => $taskStatus === 'Completed' ? 100 : ($taskStatus === 'Waiting Review' ? 90 : ($taskStatus === 'In Progress' ? 50 : 0)),
+            'deadline'      => $deadlineDate . ' ' . $deadlineTime,
+            'deadline_time' => $deadlineTime,
+            'description'   => "Nomor Tiket: {$ticket->ticket_number}\nPelapor: " . ($ticket->reported_by ?: '-') . " (" . ($ticket->contact_phone ?: '-') . ")\nPerangkat: " . ($ticket->asset ? $ticket->asset->device_name . ' (' . $ticket->asset->serial_number . ')' : '-') . "\n\nDeskripsi Masalah:\n" . ($ticket->description ?: '-'),
+            'created_by'    => $ticket->created_by ?: (auth()->id() ?: 1),
+        ];
+        if ($existingTask) {
+            $existingTask->update($taskPayload);
+            $task = $existingTask;
+        } else {
+            $task = Task::create($taskPayload);
+        }
 
         if ($assignedUserId && Schema::hasTable('task_user')) {
             $task->engineers()->sync([$assignedUserId]);
@@ -1662,21 +1685,24 @@ class ManagedServiceController extends Controller
         // Sinkronisasi ke Schedule (Jadwal Kerja)
         $scheduleDate = $deadlineDate ?: ($ticket->created_at ? $ticket->created_at->format('Y-m-d') : now()->format('Y-m-d'));
         $scheduleStartTime = $deadlineTime ?: '09:00:00';
-        $schedule = Schedule::updateOrCreate(
-            [
-                'title'      => $taskTitle,
-            ],
-            [
-                'date'        => $scheduleDate,
-                'start_time'  => $scheduleStartTime,
-                'end_time'    => date('H:i:s', strtotime($scheduleStartTime . ' +3 hours')),
-                'category'    => 'Corrective Maintenance',
-                'status'      => $taskStatus === 'Completed' ? 'Completed' : ($taskStatus === 'In Progress' ? 'In Progress' : 'Pending'),
-                'description' => "Penanganan Tiket Corrective Maintenance {$ticket->ticket_number} - {$ticket->client_name}\nStatus: {$ticket->status}",
-                'project_id'  => $proj->id,
-                'engineer_id' => $assignedUserId,
-            ]
-        );
+        $existingSchedule = Schedule::where('title', 'like', "[{$ticket->ticket_number}]%")->first();
+        $schedulePayload = [
+            'title'       => $taskTitle,
+            'date'        => $scheduleDate,
+            'start_time'  => $scheduleStartTime,
+            'end_time'    => date('H:i:s', strtotime($scheduleStartTime . ' +3 hours')),
+            'category'    => 'Corrective Maintenance',
+            'status'      => $taskStatus === 'Completed' ? 'Completed' : ($taskStatus === 'In Progress' ? 'In Progress' : 'Pending'),
+            'description' => "Penanganan Tiket Corrective Maintenance {$ticket->ticket_number} - {$ticket->client_name}\nStatus: {$ticket->status}",
+            'project_id'  => $proj->id,
+            'engineer_id' => $assignedUserId,
+        ];
+        if ($existingSchedule) {
+            $existingSchedule->update($schedulePayload);
+            $schedule = $existingSchedule;
+        } else {
+            $schedule = Schedule::create($schedulePayload);
+        }
 
         if ($assignedUserId && Schema::hasTable('schedule_user')) {
             $schedule->engineers()->sync([(int) $assignedUserId]);

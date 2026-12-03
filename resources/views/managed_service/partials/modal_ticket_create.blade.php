@@ -5,9 +5,12 @@
          class="fixed inset-0 z-[99999] bg-[#0F172A]/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
          @keydown.escape.window="isCreateModalOpen = false">
         
+        @php
+            $initTicketCategories = old('categories', old('category') ? array_map('trim', explode(',', (string) old('category'))) : ['Jaringan & Internet']);
+        @endphp
         <div class="bg-white rounded-2xl w-[780px] max-w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-[#E2E8F0] my-auto"
              @click.away="isCreateModalOpen = false"
-             x-data="createTicketModalState(@js(old('category', 'Jaringan & Internet')), @js(old('priority', 'Critical')))">
+             x-data="createTicketModalState(@js($initTicketCategories), @js(old('priority', 'Critical')))">
             
             {{-- Header --}}
             <div class="flex items-center justify-between border-b border-[#E2E8F0] px-5 sm:px-6 py-4 shrink-0 bg-white">
@@ -27,6 +30,7 @@
             <form action="{{ route('ms.tickets.store') }}" 
                   method="POST" 
                   enctype="multipart/form-data"
+                  @submit="if (!selectedCategories || selectedCategories.length === 0) { $event.preventDefault(); categoryError = 'Pilih minimal 1 kategori layanan terdampak.'; $refs.categorySection?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }"
                   class="flex flex-col flex-1 min-h-0 overflow-hidden">
                 @csrf
 
@@ -136,11 +140,18 @@
                         </div>
 
                         <div class="space-y-4">
-                            {{-- Kategori Layanan --}}
-                            <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-2">
-                                    Kategori Layanan Terdampak <span class="text-[#8F0A0D]">*</span>
-                                </label>
+                            {{-- Kategori Layanan (Bisa pilih lebih dari satu) --}}
+                            <div x-ref="categorySection">
+                                <div class="flex items-center justify-between mb-2">
+                                    <label class="block text-xs font-bold text-slate-700">
+                                        Kategori Layanan Terdampak <span class="text-[#8F0A0D]">*</span>
+                                        <span class="text-slate-400 font-normal">(Bisa pilih lebih dari 1)</span>
+                                    </label>
+                                    <span x-show="selectedCategories.length > 0"
+                                          class="text-[11px] font-bold text-[#8F0A0D]"
+                                          x-text="selectedCategories.length + ' dipilih'"></span>
+                                </div>
+                                <input type="hidden" name="category" :value="selectedCategories.join(', ')">
                                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                                     @php
                                         $ticketCategories = [
@@ -155,16 +166,20 @@
 
                                     @foreach($ticketCategories as $cat)
                                         <label class="relative flex flex-col p-3 rounded-xl border cursor-pointer transition-all duration-150 select-none"
-                                               :class="selectedCategory === '{{ $cat['val'] }}' ? 'border-[#8F0A0D] bg-[#FEF2F2] ring-2 ring-[#8F0A0D]/20 shadow-2xs' : 'border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300'">
-                                            <input type="radio" name="category" value="{{ $cat['val'] }}" x-model="selectedCategory" class="sr-only" required>
-                                            <div class="flex items-center justify-between mb-1">
+                                               :class="selectedCategories.includes(@js($cat['val'])) ? 'border-[#8F0A0D] bg-[#FEF2F2] ring-2 ring-[#8F0A0D]/20 shadow-2xs' : 'border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300'">
+                                            <input type="checkbox" name="categories[]" value="{{ $cat['val'] }}" x-model="selectedCategories" @change="categoryError = ''" class="hidden">
+                                            <div class="flex items-center justify-between gap-2 mb-1">
                                                 <span class="text-xs font-bold text-slate-900 leading-tight">{{ $cat['label'] }}</span>
-                                                <span class="w-2 h-2 rounded-full" :class="selectedCategory === '{{ $cat['val'] }}' ? 'bg-[#8F0A0D]' : 'bg-slate-200'"></span>
+                                                <span class="w-4 h-4 rounded-md border flex items-center justify-center shrink-0 transition"
+                                                      :class="selectedCategories.includes(@js($cat['val'])) ? 'bg-[#8F0A0D] border-[#8F0A0D] text-white' : 'bg-white border-slate-300 text-transparent'">
+                                                    <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                                </span>
                                             </div>
                                             <span class="text-[11px] text-slate-500 leading-tight mt-0.5">{{ $cat['desc'] }}</span>
                                         </label>
                                     @endforeach
                                 </div>
+                                <p x-show="categoryError" x-text="categoryError" class="mt-2 text-[11.5px] font-semibold text-rose-600"></p>
                             </div>
 
                             {{-- Tingkat Urgensi Severity (LOW, MEDIUM, HIGH, CRITICAL) --}}
@@ -370,9 +385,19 @@
 
 @once
 <script>
-    window.createTicketModalState = window.createTicketModalState || function (initCategory, initPriority) {
+    window.createTicketModalState = window.createTicketModalState || function (initCategories, initPriority) {
+        let normalizedCats = [];
+        if (Array.isArray(initCategories)) {
+            normalizedCats = initCategories.map(function (c) { return String(c || '').trim(); }).filter(Boolean);
+        } else if (typeof initCategories === 'string' && initCategories.trim() !== '') {
+            normalizedCats = initCategories.split(',').map(function (c) { return c.trim(); }).filter(Boolean);
+        }
+        if (normalizedCats.length === 0) {
+            normalizedCats = ['Jaringan & Internet'];
+        }
         return {
-            selectedCategory: initCategory || 'Jaringan & Internet',
+            selectedCategories: normalizedCats,
+            categoryError: '',
             selectedPriority: initPriority || 'Critical',
             queuedFiles: [],
             fileError: '',
