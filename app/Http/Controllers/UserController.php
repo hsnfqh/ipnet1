@@ -44,6 +44,8 @@ class UserController extends Controller
         }
 
         $canManage = $authUser ? ScopeHelper::canManageUser($authUser, $user) : false;
+        $rawStatus = trim((string) ($user->status ?? ''));
+        $normalizedStatus = strcasecmp($rawStatus, 'Active') === 0 ? 'Active' : 'Inactive';
 
         return [
             'id'                        => $user->id,
@@ -51,7 +53,7 @@ class UserController extends Controller
             'email'                     => $user->email,
             'phone'                     => $user->phone,
             'position'                  => $user->position,
-            'status'                    => $user->status,
+            'status'                    => $normalizedStatus,
             'level'                     => $user->level,
             'division_id'               => $user->division_id,
             'division_name'             => $user->division?->name ?? '-',

@@ -171,7 +171,7 @@
                 <div class="ipnet-card p-5 flex items-center justify-between">
                     <div>
                         <p class="text-[11.5px] font-bold text-[#64748B] uppercase tracking-wider">Pengguna Aktif</p>
-                        <h3 class="text-[22px] font-extrabold text-[#16A34A] mt-1" x-text="users.filter(u => u.status === 'Active').length">0</h3>
+                        <h3 class="text-[22px] font-extrabold text-[#16A34A] mt-1" x-text="users.filter(u => (u.status || '').trim().toLowerCase() === 'active').length">0</h3>
                         <p class="text-[11.5px] text-[#94A3B8] mt-0.5">Status akun aktif</p>
                     </div>
                     <div class="w-11 h-11 rounded-2xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-center justify-center text-[#16A34A] shadow-xs">
@@ -872,7 +872,12 @@
 
                         // 2. Filter Status (Active / Inactive)
                         if (statF !== 'Semua') {
-                            if ((u.status || '').toLowerCase() !== statF.toLowerCase()) {
+                            const userStatus = (u.status || '').trim().toLowerCase();
+                            const isActive = userStatus === 'active';
+                            if (statF === 'Active' && !isActive) {
+                                return false;
+                            }
+                            if (statF === 'Inactive' && isActive) {
                                 return false;
                             }
                         }
@@ -1100,7 +1105,9 @@
 
                             if (this.editing) {
                                 const index = this.users.findIndex(u => u.id === this.form.id);
-                                this.users[index] = data;
+                                if (index !== -1) {
+                                    this.users[index] = data;
+                                }
                             } else {
                                 this.users.push(data);
                             }
@@ -1157,16 +1164,23 @@
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
+                                'Accept': 'application/json',
                                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
                             }
                         });
 
+                        const data = await response.json();
+
                         if (response.ok) {
-                            const data = await response.json();
+                            const updatedUser = data.user || data;
                             const index = this.users.findIndex(u => u.id === user.id);
-                            this.users[index] = data;
-                            this.users = JSON.parse(JSON.stringify(this.users));
-                            this.showToast(`Status user berhasil diubah menjadi ${data.status}!`);
+                            if (index !== -1 && updatedUser && updatedUser.id) {
+                                this.users[index] = updatedUser;
+                                this.users = JSON.parse(JSON.stringify(this.users));
+                            }
+                            this.showToast(data.message || `Status user berhasil diubah menjadi ${data.status}!`);
+                        } else {
+                            this.showToast('Gagal: ' + (data.error || data.message || 'Terjadi kesalahan'));
                         }
                     } catch (error) {
                         console.error('Error toggling user status:', error);
@@ -1321,7 +1335,7 @@
                 },
 
                 getRoleBadge(user) {
-                    const role = (typeof user === 'object' && user !== null) ? user.role_name : user;
+                    const role = String(((typeof user === 'object' && user !== null) ? user.role_name : user) || '');
                     const pos = (typeof user === 'object' && user !== null && user.position) ? user.position : '';
                     const level = (typeof user === 'object' && user !== null) ? user.level : null;
 
@@ -1389,10 +1403,11 @@
                         'Active': { bg: '#F0FDF4', fg: '#16A34A', border: '#BBF7D0', dot: '#16A34A' },
                         'Inactive': { bg: '#F1F5F9', fg: '#64748B', border: '#E2E8F0', dot: '#94A3B8' }
                     };
-                    const s = styles[status] || styles['Inactive'];
+                    const normalizedStatus = (status || '').trim().toLowerCase() === 'active' ? 'Active' : 'Inactive';
+                    const s = styles[normalizedStatus];
                     return `<span style="background: ${s.bg}; color: ${s.fg}; border: 1px solid ${s.border}; font-size: 11.5px; font-weight: 700; padding: 3px 9px 3px 7px; border-radius: 9999px; white-space: nowrap; display: inline-flex; align-items: center; gap: 5px;">
                                 <span style="width: 6px; height: 6px; border-radius: 50%; background: ${s.dot}; flex-shrink: 0;"></span>
-                                ${status}
+                                ${normalizedStatus}
                             </span>`;
                 },
 
