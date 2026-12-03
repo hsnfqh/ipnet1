@@ -102,26 +102,39 @@
             font-size: 6.7pt;
             color: #1E293B;
             margin-top: 2px;
-            margin-bottom: 5px;
-            line-height: 1.25;
+            margin-bottom: 10px;
+            line-height: 1.3;
         }
 
-        /* ── Judul Section Formal ── */
+        /* ── Spasi Antar Point Section (A, B) ── */
+        .section-spacer {
+            height: 13px;
+            line-height: 13px;
+            font-size: 1px;
+            clear: both;
+        }
+
+        /* ── Judul Section Formal (Standar PMO) ── */
         .section-title {
-            font-size: 7.6pt;
+            font-size: 7.8pt;
             font-weight: bold;
             color: #000000;
             text-transform: uppercase;
-            margin-top: 5px;
-            margin-bottom: 2px;
+            margin-top: 0;
+            margin-bottom: 6px;
             letter-spacing: 0.2px;
+            background-color: #F1F5F9;
+            padding: 3px 6px;
+            border-left: 3px solid #8F0A0D;
+            clear: both;
         }
 
         /* ── Tabel Standar Resmi (Sesuai Activity Log #EBF3FB) ── */
         .report-table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 4px;
+            margin-top: 0;
+            margin-bottom: 6px;
             table-layout: fixed;
             page-break-inside: auto;
         }
@@ -333,6 +346,8 @@
         </tbody>
     </table>
 
+    <div class="section-spacer"></div>
+
     {{-- B. DAFTAR KLIEN & RINCIAN KINERJA SLA TIAP PROYEK --}}
     <div class="section-title">B. STATUS LAYANAN CUSTOMER &amp; KINERJA SLA TIAP PROYEK</div>
     <table class="report-table">
@@ -408,7 +423,8 @@
         </tbody>
     </table>
 
-    {{-- C. LEMBAR PENGESAHAN DOKUMEN (3 PIHAK FORMAL PERSIS ACTIVITY LOG) --}}
+    {{-- C. LEMBAR PENGESAHAN DOKUMEN (DI-HIDE SESUAI INSTRUKSI) --}}
+    @if(false)
     <div class="section-title">C. LEMBAR PENGESAHAN OPERASIONAL PORTOFOLIO</div>
     <table class="sig-table">
         <thead>
@@ -438,6 +454,7 @@
             </tr>
         </tbody>
     </table>
+    @endif
 
 </body>
 </html>

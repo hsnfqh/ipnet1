@@ -127,22 +127,35 @@
             margin-top: 1px;
         }
 
-        /* ── Intro & Judul Section Formal ── */
+        /* ── Spasi Antar Point Section (A, B, C, D) ── */
+        .section-spacer {
+            height: 13px;
+            line-height: 13px;
+            font-size: 1px;
+            clear: both;
+        }
+
+        /* ── Intro & Judul Section Formal (Standar PMO) ── */
         .section-title {
-            font-size: 7.6pt;
+            font-size: 7.8pt;
             font-weight: bold;
             color: #000000;
             text-transform: uppercase;
-            margin-top: 6px;
-            margin-bottom: 3px;
+            margin-top: 0;
+            margin-bottom: 6px;
             letter-spacing: 0.2px;
+            background-color: #F1F5F9;
+            padding: 3px 6px;
+            border-left: 3px solid #8F0A0D;
+            clear: both;
         }
 
         /* ── Tabel Standar Resmi (Header #EBF3FB, Border Hitam Bersih) ── */
         .report-table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 5px;
+            margin-top: 0;
+            margin-bottom: 6px;
             table-layout: fixed;
             page-break-inside: auto;
         }
@@ -311,6 +324,8 @@
         </tbody>
     </table>
 
+    <div class="section-spacer"></div>
+
     {{-- B. RINGKASAN REKAPITULASI ASET PERANGKAT --}}
     <div class="section-title">B. REKAPITULASI INVENTARIS &amp; KESIAPAN PERANGKAT</div>
     <table class="report-table">
@@ -335,6 +350,8 @@
             </tr>
         </tbody>
     </table>
+
+    <div class="section-spacer"></div>
 
     {{-- C. DAFTAR LENGKAP SPESIFIKASI & STATUS PERANGKAT CUSTOMER --}}
     <div class="section-title">C. DAFTAR SPESIFIKASI &amp; STATUS PERANGKAT CUSTOMER</div>
@@ -420,6 +437,8 @@
         </tbody>
     </table>
 
+    <div class="section-spacer"></div>
+
     {{-- D. CATATAN OPERASIONAL & KETENTUAN PEMELIHARAAN --}}
     <div class="section-title">D. KETENTUAN OPERASIONAL &amp; PEMELIHARAAN (SLA &amp; MAINTENANCE)</div>
     <table class="report-table">
@@ -435,7 +454,8 @@
         </tbody>
     </table>
 
-    {{-- E. LEMBAR PENGESAHAN DOKUMEN (3 PIHAK FORMAL) --}}
+    {{-- E. LEMBAR PENGESAHAN DOKUMEN (DI-HIDE SESUAI INSTRUKSI) --}}
+    @if(false)
     <div class="section-title">E. LEMBAR PENGESAHAN DOKUMEN (VERIFIKASI &amp; PERSETUJUAN)</div>
     <table class="sig-table">
         <thead>
@@ -465,6 +485,7 @@
             </tr>
         </tbody>
     </table>
+    @endif
 
 </body>
 </html>
