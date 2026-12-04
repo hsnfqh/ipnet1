@@ -503,6 +503,7 @@
         </tr>
     </table>
 
+    @if(empty($hideExpenseDetails))
     <div class="section-spacer"></div>
 
     {{-- SECTION D2: TABEL RINCIAN PENGELUARAN --}}
@@ -547,6 +548,7 @@
             </tr>
         </tbody>
     </table>
+    @endif
     @endif
 
 </body>

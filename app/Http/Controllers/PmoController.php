@@ -533,12 +533,17 @@ class PmoController extends Controller
             $showExpenses = !$request->boolean('hide_expenses');
         }
 
+        $authUser = auth()->user();
+        $isHeadDivisionViewer = ScopeHelper::isHeadDivision($authUser) && !ScopeHelper::isPmo($authUser);
+        $hideExpenseDetails = $isHeadDivisionViewer || $request->boolean('hide_expense_details');
+
         $data = $this->prepareProjectDashboardData($project, $request);
-        $data['reportType']   = $reportType;
-        $data['showWeekly']   = $showWeekly;
-        $data['showScurve']   = $showScurve;
-        $data['showExpenses'] = $showExpenses;
-        $data['hideExpenses'] = !$showExpenses;
+        $data['reportType']         = $reportType;
+        $data['showWeekly']         = $showWeekly;
+        $data['showScurve']         = $showScurve;
+        $data['showExpenses']       = $showExpenses;
+        $data['hideExpenses']       = !$showExpenses;
+        $data['hideExpenseDetails'] = $hideExpenseDetails;
 
         // Judul, Subtitle & Pengantar Dokumen
         if ($showWeekly && !$showScurve && !$showExpenses) {
@@ -555,7 +560,9 @@ class PmoController extends Controller
             $prefix      = 'Laporan-Expenses-Biaya';
             $docTitle    = 'LAPORAN ANGGARAN & REALISASI BIAYA PROYEK';
             $docSubtitle = 'PROJECT BUDGET & OPERATIONAL EXPENSES REALIZATION';
-            $docIntro    = 'Dokumen resmi rekapitulasi anggaran dan rincian pengeluaran operasional proyek PT IP Network Solusindo. Mencakup alokasi budget, realisasi pengeluaran, dan daftar transaksi biaya operasional.';
+            $docIntro    = $hideExpenseDetails
+                ? 'Dokumen resmi rekapitulasi anggaran dan realisasi pengeluaran biaya proyek PT IP Network Solusindo.'
+                : 'Dokumen resmi rekapitulasi anggaran dan rincian pengeluaran operasional proyek PT IP Network Solusindo. Mencakup alokasi budget, realisasi pengeluaran, dan daftar transaksi biaya operasional.';
         } elseif (!$showExpenses) {
             $prefix      = 'Laporan-Kemajuan-Proyek-Klien';
             $docTitle    = 'LAPORAN KEMAJUAN PROYEK (KLIEN)';
@@ -565,7 +572,9 @@ class PmoController extends Controller
             $prefix      = 'Laporan-Lengkap-Proyek';
             $docTitle    = 'LAPORAN LENGKAP PENGENDALIAN & KEMAJUAN PROYEK';
             $docSubtitle = 'S-CURVE PROGRESS, WBS DELIVERABLES & EXPENSES REALIZATION';
-            $docIntro    = 'Dokumen resmi laporan pengendalian menyeluruh teknis dan keuangan proyek PT IP Network Solusindo. Mencakup visualisasi Kurva S, capaian mingguan deliverable WBS, serta rekapitulasi dan rincian pengeluaran biaya proyek.';
+            $docIntro    = $hideExpenseDetails
+                ? 'Dokumen resmi laporan pengendalian menyeluruh teknis dan keuangan proyek PT IP Network Solusindo. Mencakup visualisasi Kurva S, capaian mingguan deliverable WBS, serta rekapitulasi anggaran dan realisasi pengeluaran proyek.'
+                : 'Dokumen resmi laporan pengendalian menyeluruh teknis dan keuangan proyek PT IP Network Solusindo. Mencakup visualisasi Kurva S, capaian mingguan deliverable WBS, serta rekapitulasi dan rincian pengeluaran biaya proyek.';
         }
 
         $data['docTitle']    = $docTitle;
