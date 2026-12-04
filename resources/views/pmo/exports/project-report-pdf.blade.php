@@ -135,6 +135,44 @@
         .keep-together {
             page-break-inside: avoid;
         }
+        .split-layout-table {
+            width: 100%;
+            border-collapse: collapse;
+            border: none;
+            margin-top: 0;
+            margin-bottom: 6px;
+        }
+        .split-layout-table > tbody > tr > td.split-col-left {
+            width: 48%;
+            vertical-align: top;
+            border: none;
+            padding: 0 6px 0 0;
+        }
+        .split-layout-table > tbody > tr > td.split-col-right {
+            width: 52%;
+            vertical-align: top;
+            border: none;
+            padding: 0 0 0 6px;
+        }
+        .wbs-compact-table th {
+            font-size: 5.9pt;
+            padding: 2.5px 2px;
+        }
+        .wbs-compact-table td {
+            font-size: 5.9pt;
+            padding: 2px 2.5px;
+            line-height: 1.18;
+        }
+        .wbs-compact-table .badge {
+            font-size: 5.3pt;
+            padding: 1px 3px;
+            white-space: nowrap;
+        }
+        .split-section-title {
+            font-size: 6.7pt;
+            padding: 3px 5px;
+            margin-bottom: 4px;
+        }
 
         /* ── Status Badges ── */
         .badge {
@@ -249,8 +287,22 @@
             <td>{{ $projectTimelineText }}</td>
             <td class="label-cell">Status &amp; Kesehatan</td>
             <td>
-                <span class="badge {{ $healthStatus === 'healthy' ? 'badge-success' : ($healthStatus === 'warning' ? 'badge-warning' : 'badge-danger') }}">
-                    {{ $healthStatusText }}
+                @php
+                    $spStatus = strtolower((string) ($summaryProgress['status'] ?? ''));
+                    $hsLower  = strtolower((string) ($healthStatus ?? ''));
+                    if ($spStatus === 'red' || $hsLower === 'delayed') {
+                        $healthBadgeClass = 'badge-danger';
+                        $healthBadgeLabel = 'RED — AWAS';
+                    } elseif ($spStatus === 'yellow' || $hsLower === 'at-risk' || $hsLower === 'warning') {
+                        $healthBadgeClass = 'badge-warning';
+                        $healthBadgeLabel = 'YELLOW — PERHATIAN';
+                    } else {
+                        $healthBadgeClass = 'badge-success';
+                        $healthBadgeLabel = 'GREEN — AMAN';
+                    }
+                @endphp
+                <span class="badge {{ $healthBadgeClass }}">
+                    {{ $healthBadgeLabel }}
                 </span>
                 ({{ $project->status ?: 'In Progress' }})
             </td>
@@ -288,36 +340,108 @@
     <div class="section-spacer"></div>
     {{-- SECTION B: RINGKASAN PROGRESS & KURVA S --}}
     <div class="section-title">{{ chr($secAscii++) }}. KURVA S &amp; PROGRES KUMULATIF MINGGUAN (ACTUAL CUMULATIVE)</div>
-    
-    {{-- Ringkasan Metrik (3 Kolom Bersih, Tanpa Deviasi) --}}
-    <table class="report-table" style="margin-bottom: 4px;">
+
+    {{-- Ringkasan Metrik (2 Kolom Bersih: Target Plan & Realisasi Aktual) --}}
+    <table class="report-table" style="margin-bottom: 6px;">
         <tr style="background-color: #F8FAFC;">
-            <td class="text-center" style="width: 33.3%;">
+            <td class="text-center" style="width: 50%;">
                 <span style="font-size: 6pt; color: #64748B; text-transform: uppercase; font-weight: bold; display: block;">Target Plan Kumulatif</span>
                 <span style="font-size: 10pt; font-weight: bold; color: #1E3A8A;">
                     {{ number_format($totalWeeklyWeightCum[$currentWeek] ?? end($totalWeeklyWeightCum) ?? 0, 2) }}%
                 </span>
             </td>
-            <td class="text-center" style="width: 33.3%;">
+            <td class="text-center" style="width: 50%;">
                 <span style="font-size: 6pt; color: #64748B; text-transform: uppercase; font-weight: bold; display: block;">Realisasi Aktual Kumulatif</span>
                 <span style="font-size: 10pt; font-weight: bold; color: #047857;">
                     {{ number_format($actualEV, 2) }}%
                 </span>
             </td>
-            <td class="text-center" style="width: 33.4%;">
-                <span style="font-size: 6pt; color: #64748B; text-transform: uppercase; font-weight: bold; display: block;">Posisi Minggu Proyek</span>
-                <span style="font-size: 10pt; font-weight: bold; color: #334155;">
-                    Minggu {{ $currentWeek }} dari {{ $totalWeeks }} Minggu
-                </span>
-            </td>
         </tr>
     </table>
 
-    {{-- GRAFIK VISUAL KURVA S (GENERATED HIGH-RES PNG UNTUK 100% RELIABILITAS TAMPIL DI PDF) --}}
+    @php
+        $totBobot = 0.0;
+        foreach ($weeklyWeightMatrix as $wRow) {
+            $totBobot += (float) ($wRow['weight'] ?? 0);
+        }
+    @endphp
+
+    @if(!empty($showWeekly))
+    {{-- TAMPILAN 2 KOLOM: KIRI = GRAFIK KURVA S, KANAN = SECTION C (WBS RINGKAS 5 KOLOM) --}}
+    <table class="split-layout-table">
+        <tbody>
+            <tr>
+                <td class="split-col-left">
+                    <div class="section-title split-section-title">GRAFIK KURVA S (PLAN VS ACTUAL)</div>
+                    @if(!empty($sCurveChartBase64))
+                        <div style="border: 1px solid #CBD5E1; background-color: #FAFCFF; border-radius: 3px; padding: 3px; text-align: center;">
+                            <img src="{{ $sCurveChartBase64 }}" style="width: 100%; height: auto; display: block;" alt="Kurva S Proyek">
+                        </div>
+                    @else
+                        <div style="border: 1px solid #CBD5E1; background-color: #F8FAFC; padding: 18px 8px; text-align: center; color: #64748B; font-size: 6.5pt;">
+                            Grafik Kurva S belum tersedia.
+                        </div>
+                    @endif
+                </td>
+                <td class="split-col-right">
+                    <div class="section-title split-section-title">{{ chr($secAscii++) }}. RINCIAN JADWAL KERJA &amp; BOBOT DELIVERABLE (WBS SCHEDULE)</div>
+                    <table class="report-table wbs-compact-table" style="margin-bottom: 0;">
+                        <thead>
+                            <tr>
+                                <th style="width: 6%;">No</th>
+                                <th style="width: 41%; text-align: left;">Nama Task / Deliverable WBS</th>
+                                <th style="width: 15%;">Bobot (%)</th>
+                                <th style="width: 17%;">Progres (%)</th>
+                                <th style="width: 21%;">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($weeklyWeightMatrix as $idx => $row)
+                                @php
+                                    $t = $project->tasks->firstWhere('id', $row['id']) ?? $project->tasks->firstWhere('title', $row['title']);
+                                    $prog = $t ? (float)($t->progress ?: ($t->status === 'Completed' || $t->status === 'Done' ? 100 : 0)) : 0;
+                                @endphp
+                                <tr>
+                                    <td class="text-center">{{ $idx + 1 }}</td>
+                                    <td class="font-bold text-left" style="color: #0F172A;">{{ $row['title'] }}</td>
+                                    <td class="text-right font-bold" style="color: #1E3A8A;">{{ number_format($row['weight'], 2) }}%</td>
+                                    <td class="text-right font-bold" style="color: {{ $prog >= 100 ? '#047857' : ($prog > 0 ? '#1E3A8A' : '#64748B') }};">
+                                        {{ number_format($prog, 1) }}%
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge {{ $prog >= 100 ? 'badge-success' : ($prog > 0 ? 'badge-info' : 'badge-warning') }}">
+                                            {{ $prog >= 100 ? 'Completed' : ($prog > 0 ? 'In Progress' : 'Not Started') }}
+                                        </span>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="5" class="text-center" style="padding: 6px; color: #64748B;">Belum ada task WBS yang didaftarkan.</td>
+                                </tr>
+                            @endforelse
+                            <tr style="background-color: #F1F5F9; font-weight: bold;">
+                                <td colspan="2" class="text-center font-bold">TOTAL ({{ count($weeklyWeightMatrix) }} TASKS)</td>
+                                <td class="text-right font-bold" style="color: #1E3A8A;">{{ number_format($totBobot, 2) }}%</td>
+                                <td class="text-right font-bold" style="color: #047857;">{{ number_format($actualEV, 2) }}% EV</td>
+                                <td class="text-center font-bold">
+                                    <span class="badge {{ $actualEV >= 100 ? 'badge-success' : 'badge-info' }}">
+                                        {{ $actualEV >= 100 ? '100% Selesai' : number_format($actualEV, 1) . '% On Going' }}
+                                    </span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+    @else
+    {{-- GRAFIK VISUAL KURVA S FULL-WIDTH (MODE KURVA S SAJA) --}}
     @if(!empty($sCurveChartBase64))
         <div style="border: 1px solid #CBD5E1; background-color: #FAFCFF; border-radius: 3px; padding: 3px; margin-bottom: 5px; text-align: center;">
             <img src="{{ $sCurveChartBase64 }}" style="width: 100%; height: auto; max-height: 145px; display: block;" alt="Kurva S Proyek">
         </div>
+    @endif
     @endif
 
     {{-- MATRIKS MINGGUAN KURVA S (Tanpa Baris Deviasi) --}}
@@ -364,53 +488,34 @@
     </table>
     @endif
 
-    @if(!empty($showWeekly))
+    @if(!empty($showWeekly) && empty($showScurve))
     <div class="section-spacer"></div>
-    {{-- SECTION C: TABEL WBS DELIVERABLES SCHEDULE --}}
+    {{-- SECTION WBS DELIVERABLES SCHEDULE (SAAT MODE WEEKLY PROGRESS SAJA) --}}
     <div class="section-title">{{ chr($secAscii++) }}. RINCIAN JADWAL KERJA &amp; BOBOT DELIVERABLE (WBS SCHEDULE)</div>
     <table class="report-table">
         <thead>
             <tr>
-                <th style="width: 4%;">No</th>
-                <th style="width: 28%; text-align: left;">Nama Task / Deliverable WBS</th>
-                <th style="width: 7%;">Durasi</th>
-                <th style="width: 7%;">Start</th>
-                <th style="width: 7%;">Finish</th>
-                <th style="width: 6%;">Week</th>
-                <th style="width: 10%;">Bobot (%)</th>
-                <th style="width: 9%;">Daily (%)</th>
-                <th style="width: 10%;">Progres (%)</th>
-                <th style="width: 12%;">Status</th>
+                <th style="width: 6%;">No</th>
+                <th style="width: 48%; text-align: left;">Nama Task / Deliverable WBS</th>
+                <th style="width: 14%;">Bobot (%)</th>
+                <th style="width: 14%;">Progres (%)</th>
+                <th style="width: 18%;">Status</th>
             </tr>
         </thead>
         <tbody>
             @php
-                $totDur = 0;
                 $totBobot = 0.0;
-                $sampleDailyWeight = null;
             @endphp
             @forelse($weeklyWeightMatrix as $idx => $row)
                 @php
-                    $totDur += $row['duration'];
                     $totBobot += $row['weight'];
                     $t = $project->tasks->firstWhere('id', $row['id']) ?? $project->tasks->firstWhere('title', $row['title']);
                     $prog = $t ? (float)($t->progress ?: ($t->status === 'Completed' || $t->status === 'Done' ? 100 : 0)) : 0;
-                    $dWeight = isset($row['daily_weight']) && $row['daily_weight'] !== null
-                        ? (float) $row['daily_weight']
-                        : 1.03;
-                    if ($sampleDailyWeight === null && $dWeight > 0) {
-                        $sampleDailyWeight = $dWeight;
-                    }
                 @endphp
                 <tr>
                     <td class="text-center">{{ $idx + 1 }}</td>
                     <td class="font-bold text-left" style="color: #0F172A;">{{ $row['title'] }}</td>
-                    <td class="text-center">{{ $row['duration'] }} Hari</td>
-                    <td class="text-center">Day {{ $row['starting_day'] }}</td>
-                    <td class="text-center">Day {{ $row['finish_day'] }}</td>
-                    <td class="text-center font-bold">W{{ $row['week'] ?? ceil($row['finish_day'] / 7) }}</td>
                     <td class="text-right font-bold" style="color: #1E3A8A;">{{ number_format($row['weight'], 2) }}%</td>
-                    <td class="text-right">{{ number_format($dWeight, 2) }}%</td>
                     <td class="text-right font-bold" style="color: {{ $prog >= 100 ? '#047857' : ($prog > 0 ? '#1E3A8A' : '#64748B') }};">
                         {{ number_format($prog, 1) }}%
                     </td>
@@ -422,15 +527,12 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="10" class="text-center" style="padding: 6px; color: #64748B;">Belum ada task WBS yang didaftarkan.</td>
+                    <td colspan="5" class="text-center" style="padding: 6px; color: #64748B;">Belum ada task WBS yang didaftarkan.</td>
                 </tr>
             @endforelse
             <tr style="background-color: #F1F5F9; font-weight: bold;">
                 <td colspan="2" class="text-center font-bold">TOTAL REKAPITULASI SCHEDULE ({{ count($weeklyWeightMatrix) }} TASKS)</td>
-                <td class="text-center font-bold">{{ $totDur }} Hari</td>
-                <td class="text-center" colspan="3">Day 0 s/d Day {{ $totalProjectDays ?? $totDur }} ({{ $totalWeeks }} Minggu)</td>
                 <td class="text-right font-bold" style="color: #1E3A8A;">{{ number_format($totBobot, 2) }}%</td>
-                <td class="text-right font-bold">{{ number_format($sampleDailyWeight ?? 1.03, 2) }}%</td>
                 <td class="text-right font-bold" style="color: #047857;">{{ number_format($actualEV, 2) }}% EV</td>
                 <td class="text-center font-bold">
                     <span class="badge {{ $actualEV >= 100 ? 'badge-success' : 'badge-info' }}">

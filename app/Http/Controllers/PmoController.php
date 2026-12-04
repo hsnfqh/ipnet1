@@ -683,7 +683,8 @@ class PmoController extends Controller
                 $data['actualCumulativePerWeek'] ?? [],
                 (int) ($data['totalWeeks'] ?? 12),
                 (int) ($data['currentWeek'] ?? 1),
-                (float) ($data['actualEV'] ?? 0)
+                (float) ($data['actualEV'] ?? 0),
+                (bool) ($showScurve && $showWeekly)
             );
         } else {
             $data['sCurveChartBase64'] = '';
@@ -713,15 +714,16 @@ class PmoController extends Controller
         array $actualCumulativePerWeek,
         int $totalWeeks,
         int $currentWeek,
-        float $actualEV
+        float $actualEV,
+        bool $compact = false
     ): string {
         if (!extension_loaded('gd') || !function_exists('imagecreatetruecolor')) {
             return '';
         }
 
         $maxWeeks = max(1, min($totalWeeks, 14));
-        $w = 1000;
-        $h = 260;
+        $w = $compact ? 640 : 1000;
+        $h = $compact ? 340 : 260;
 
         $im = @imagecreatetruecolor($w, $h);
         if (!$im) {
@@ -750,13 +752,13 @@ class PmoController extends Controller
         imagerectangle($im, 0, 0, $w - 1, $h - 1, $cBorder);
 
         // Geometry
-        $plotLeft   = 70;
-        $plotRight  = 40;
-        $plotTop    = 42;
-        $plotBottom = 40;
-        $plotWidth  = $w - $plotLeft - $plotRight; // 890
-        $plotHeight = $h - $plotTop - $plotBottom; // 178
-        $yZero      = $h - $plotBottom;            // 220
+        $plotLeft   = $compact ? 58 : 70;
+        $plotRight  = $compact ? 24 : 40;
+        $plotTop    = $compact ? 46 : 42;
+        $plotBottom = $compact ? 38 : 40;
+        $plotWidth  = $w - $plotLeft - $plotRight;
+        $plotHeight = $h - $plotTop - $plotBottom;
+        $yZero      = $h - $plotBottom;
         $stepX      = $plotWidth / $maxWeeks;
 
         // Font discovery
@@ -787,18 +789,18 @@ class PmoController extends Controller
 
         // 1. Legend
         $legY = 24;
-        $legX1 = $w - 430;
+        $legX1 = $compact ? 58 : ($w - 430);
         imagesetthickness($im, 3);
         imageline($im, $legX1, $legY - 4, $legX1 + 30, $legY - 4, $cPlanLine);
         imagefilledellipse($im, $legX1 + 15, $legY - 4, 10, 10, $cPlanLine);
         imagefilledellipse($im, $legX1 + 15, $legY - 4, 6, 6, $cWhite);
-        $drawText(10, $legX1 + 40, $legY, $cPlanLight, 'Plan Kumulatif (%)');
+        $drawText($compact ? 9.5 : 10, $legX1 + 38, $legY, $cPlanLight, 'Plan Kumulatif (%)');
 
-        $legX2 = $w - 220;
+        $legX2 = $compact ? 335 : ($w - 220);
         imageline($im, $legX2, $legY - 4, $legX2 + 30, $legY - 4, $cActualLine);
         imagefilledellipse($im, $legX2 + 15, $legY - 4, 10, 10, $cActualLine);
         imagefilledellipse($im, $legX2 + 15, $legY - 4, 6, 6, $cWhite);
-        $drawText(10, $legX2 + 40, $legY, $cActualLine, 'Actual Kumulatif (%)');
+        $drawText($compact ? 9.5 : 10, $legX2 + 38, $legY, $cActualLine, 'Actual Kumulatif (%)');
 
         // 2. Horizontal Gridlines & Y-Axis Labels
         imagesetthickness($im, 1);
