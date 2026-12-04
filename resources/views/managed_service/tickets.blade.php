@@ -147,12 +147,12 @@
                         <thead>
                             <tr class="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[10.5px] font-extrabold tracking-wider text-[#64748B] uppercase">
                                 <th class="py-3.5 px-3 lg:w-[20%]">NO. TIKET &amp; KLIEN</th>
-                                <th class="py-3.5 px-3 lg:w-[26%]">JUDUL &amp; RINGKASAN MASALAH</th>
+                                <th class="py-3.5 px-3 lg:w-[28%]">JUDUL &amp; RINGKASAN MASALAH</th>
                                 <th class="py-3.5 px-2.5 lg:w-[11%] text-center">TIPE &amp; SUMBER</th>
                                 <th class="py-3.5 px-3 lg:w-[13%]">TEKNISI PIC</th>
                                 <th class="py-3.5 px-2 lg:w-[9%] text-center">SLA DEADLINE</th>
                                 <th class="py-3.5 px-2 lg:w-[9%] text-center">STATUS</th>
-                                <th class="py-3.5 px-3 lg:w-[12%] text-right">AKSI</th>
+                                <th class="py-3.5 px-3 lg:w-[10%] text-right">AKSI</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-[#F1F5F9] text-[13px]">
@@ -299,38 +299,40 @@
                                         @endif
                                     </td>
                                     <td class="py-3.5 px-3 align-top text-right">
-                                        <div class="flex flex-col items-stretch gap-1.5 w-full max-w-[106px] ml-auto">
-                                            {{-- Tombol View / Detail Tiket Pop Up --}}
+                                        <div class="flex items-center justify-end gap-1.5">
+                                            {{-- View Detail --}}
                                             <button type="button"
-                                                    @click="openDetailModal({{ json_encode($t) }})" 
+                                                    @click="openDetailModal({{ json_encode($t) }})"
                                                     title="Lihat Detail Lengkap Tiket"
-                                                    class="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1 bg-blue-50/90 border border-blue-200 rounded-lg text-[11px] font-bold text-blue-700 hover:bg-blue-100 hover:border-blue-300 hover:text-blue-900 transition shadow-2xs cursor-pointer">
-                                                <svg class="w-3.5 h-3.5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                    aria-label="Lihat Detail Tiket"
+                                                    class="p-1.5 rounded-lg text-blue-600 bg-blue-50/80 border border-blue-200 hover:bg-blue-100 hover:border-blue-300 hover:text-blue-800 transition cursor-pointer">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
                                                     <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
                                                 </svg>
-                                                <span>View</span>
                                             </button>
 
-                                            <div class="flex items-center gap-1">
-                                                <button @click="openUpdateModal({{ json_encode($t) }})" 
-                                                        title="Update Status / Resolusi"
-                                                        class="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1 bg-white border border-[#CBD5E1] rounded-lg text-[11px] font-bold text-[#1E293B] hover:bg-[#F8FAFC] hover:border-[#8F0A0D] hover:text-[#8F0A0D] transition shadow-xs cursor-pointer">
-                                                    <svg class="w-3 h-3 text-[#64748B] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
-                                                    </svg>
-                                                    <span>Update</span>
-                                                </button>
+                                            {{-- Update Tiket --}}
+                                            <button type="button"
+                                                    @click="openUpdateModal({{ json_encode($t) }})"
+                                                    title="Update Status / Resolusi"
+                                                    aria-label="Update Tiket"
+                                                    class="p-1.5 rounded-lg text-[#64748B] bg-white border border-[#CBD5E1] hover:text-[#1E293B] hover:border-[#8F0A0D] hover:bg-[#F8FAFC] transition cursor-pointer">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                                                </svg>
+                                            </button>
 
-                                                <button type="button" 
-                                                        @click="confirmDelete({{ json_encode($t) }})"
-                                                        title="Hapus Tiket"
-                                                        class="p-1 bg-white border border-[#CBD5E1] rounded-lg text-[#64748B] hover:text-red-600 hover:border-red-300 hover:bg-red-50 transition shadow-xs cursor-pointer shrink-0">
-                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                                                    </svg>
-                                                </button>
-                                            </div>
+                                            {{-- Hapus Tiket --}}
+                                            <button type="button"
+                                                    @click="confirmDelete({{ json_encode($t) }})"
+                                                    title="Hapus Tiket"
+                                                    aria-label="Hapus Tiket"
+                                                    class="p-1.5 rounded-lg text-[#8F0A0D] bg-white border border-[#CBD5E1] hover:text-red-700 hover:border-red-300 hover:bg-red-50 transition cursor-pointer">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                                </svg>
+                                            </button>
                                         </div>
                                     </td>
                                 </tr>
