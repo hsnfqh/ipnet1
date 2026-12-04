@@ -43,6 +43,35 @@ class ManagedServiceController extends Controller
     }
 
     /**
+     * Ambil daftar personil Managed Service yang berstatus Active (mis. Eris Maryon, Maryo Alexander Bahas).
+     * Akun yang berstatus Inactive (seperti Doris) otomatis tidak dimunculkan pada pilihan.
+     */
+    private function getActiveManagedServiceUsers(array $columns = ['id', 'name', 'position'])
+    {
+        return User::where('status', 'Active')
+            ->where(function ($q) {
+                $q->whereHas('roles', fn($r) => $r->whereIn('name', [
+                    'Lead Maintenance', 'Maintenance', 'Managed Service', 'Field Support', 'Field Support (EOS)',
+                ]))
+                ->orWhere('position', 'like', '%Managed Service%')
+                ->orWhere('email', 'like', '%eris%')
+                ->orWhere('email', 'like', '%maryo%')
+                ->orWhere('email', 'like', '%mario%')
+                ->orWhere('email', 'like', '%doris%');
+            })
+            ->whereDoesntHave('roles', fn($r) => $r->whereIn('name', [
+                'Lead Engineer', 'Lead Engineer Network', 'Lead Security',
+                'Team Leader', 'Team Leader Engineering',
+                'Director', 'Direktur', 'HD / Direktur',
+                'Division Head', 'Kepala Divisi', 'Head of Division',
+                'Group Leader', 'Group Leader Commercial & Solution', 'Group Leader Delivery & Operation',
+                'PMO', 'Project Manager',
+            ]))
+            ->orderBy('name')
+            ->get($columns);
+    }
+
+    /**
      * Query Proyek Resmi Managed Service yang Terintegrasi Real-Time
      * Digunakan secara konsisten oleh Dashboard, Daftar Proyek, dan Monitoring SLA
      */
@@ -303,13 +332,7 @@ class ManagedServiceController extends Controller
 
         // List Clients for filter
         $clients = $this->getClients();
-        $maintenanceEngineers = User::where(function($q) {
-            $q->where('division_id', 3)
-              ->orWhereHas('roles', fn($r) => $r->whereIn('name', [
-                  'Lead Maintenance', 'Maintenance', 'Managed Service', 'Field Support', 'Field Support (EOS)'
-              ]));
-        })->whereDoesntHave('roles', fn($r) => $r->whereIn('name', ['Lead Engineer', 'Team Leader', 'Director', 'Direktur', 'PMO']))
-          ->get(['id', 'name']);
+        $maintenanceEngineers = $this->getActiveManagedServiceUsers(['id', 'name']);
 
         // Maintenance Workload Distribution Data for Chart.js (Week & Month support)
         $startOfWeek  = now()->startOfWeek(\Carbon\Carbon::MONDAY)->startOfDay();
@@ -1340,7 +1363,7 @@ class ManagedServiceController extends Controller
             $clients = $this->getClients();
             $projects = Project::whereNotIn('name', ['DAY OFF', 'Day Off'])->orderBy('name')->get();
             $assets = collect([]);
-            $engineers = User::all();
+            $engineers = $this->getActiveManagedServiceUsers(['id', 'name']);
             return view('managed_service.tickets', compact('tickets', 'clients', 'projects', 'assets', 'engineers'));
         }
 
@@ -1388,13 +1411,7 @@ class ManagedServiceController extends Controller
         $clients  = $this->getClients();
         $assets   = ManagedServiceAsset::orderBy('device_name')->get();
         $projects = Project::whereNotIn('name', ['DAY OFF', 'Day Off'])->orderBy('name')->get();
-        $engineers = User::where(function($q) {
-            $q->where('division_id', 3)
-              ->orWhereHas('roles', fn($r) => $r->whereIn('name', [
-                  'Lead Maintenance', 'Maintenance', 'Managed Service', 'Field Support', 'Field Support (EOS)'
-              ]));
-        })->whereDoesntHave('roles', fn($r) => $r->whereIn('name', ['Lead Engineer', 'Team Leader', 'Director', 'Direktur', 'PMO']))
-          ->orderBy('name')->get(['id', 'name']);
+        $engineers = $this->getActiveManagedServiceUsers(['id', 'name']);
 
         return view('managed_service.tickets', compact('tickets', 'clients', 'assets', 'projects', 'engineers'));
     }
@@ -1744,13 +1761,7 @@ class ManagedServiceController extends Controller
             ->take(15)
             ->get();
 
-        $engineers = User::where(function($q) {
-            $q->where('division_id', 3)
-              ->orWhereHas('roles', fn($r) => $r->whereIn('name', [
-                  'Lead Maintenance', 'Maintenance', 'Managed Service', 'Field Support', 'Field Support (EOS)'
-              ]));
-        })->whereDoesntHave('roles', fn($r) => $r->whereIn('name', ['Lead Engineer', 'Team Leader', 'Director', 'Direktur', 'PMO']))
-          ->orderBy('name')->get(['id', 'name']);
+        $engineers = $this->getActiveManagedServiceUsers(['id', 'name']);
 
         return view('managed_service.maintenance', compact('projects', 'assets', 'schedules', 'engineers'));
     }
@@ -3545,23 +3556,8 @@ class ManagedServiceController extends Controller
             ->get(['id', 'name']);
 
         
-        // Batasi penugasan PM/Koordinator di modul Maintenance hanya untuk personil Tim Maintenance (Eris, Doris, Mario)
-        $pmUsers = User::where('status', 'Active')
-            ->where(function($q) {
-                $q->whereHas('roles', fn($r) => $r->whereIn('name', ['Lead Maintenance', 'Maintenance', 'Managed Service', 'Field Support (EOS)']))
-                  ->orWhereHas('division', fn($d) => $d->where('name', 'like', '%Maintenance%')->orWhere('name', 'like', '%Helpdesk%'))
-                  ->orWhereIn('name', ['Doris', 'Mario', 'Eris']);
-            })
-            ->where('name', 'not like', '%Lead Engineer%')
-            ->orderBy('name')
-            ->get(['id', 'name', 'position']);
-
-        if ($pmUsers->isEmpty()) {
-            $pmUsers = User::where('status', 'Active')
-                ->whereIn('name', ['Doris', 'Mario', 'Eris'])
-                ->orderBy('name')
-                ->get(['id', 'name', 'position']);
-        }
+        // Batasi penugasan PM/Koordinator di modul Maintenance hanya untuk personil Tim Managed Service yang Active (Eris, Maryo, dll)
+        $pmUsers = $this->getActiveManagedServiceUsers(['id', 'name', 'position']);
 
         return view('managed_service.projects', compact('projects', 'incomingHandovers', 'pendingHandoversCount', 'perPage', 'leadMsName', 'currentUserName', 'fieldEngineers', 'salesUsers', 'pmUsers'));
     }
@@ -4568,20 +4564,8 @@ class ManagedServiceController extends Controller
             return 'Tim Network';
         })->sortKeys();
 
-        // PIC Managed Service resmi: Eris, Mario, Doris
-        $picMsUsers = User::where('status', 'Active')
-            ->where(function($q) {
-                $q->whereIn('name', ['Eris', 'Mario', 'Doris'])
-                  ->orWhere('email', 'like', '%eris%')
-                  ->orWhere('email', 'like', '%mario%')
-                  ->orWhere('email', 'like', '%doris%');
-            })
-            ->orderBy('name')
-            ->get(['id', 'name', 'position']);
-
-        if ($picMsUsers->isEmpty()) {
-            $picMsUsers = User::whereIn('name', ['Eris', 'Mario', 'Doris'])->get(['id', 'name', 'position']);
-        }
+        // PIC Managed Service yang masih berstatus Active (mis. Eris Maryon, Maryo Alexander Bahas — user Inactive otomatis tidak muncul)
+        $picMsUsers = $this->getActiveManagedServiceUsers(['id', 'name', 'position']);
 
         // Daftar Lead Engineer Resmi: Hanya Nugraha Pratama dan Novan (Hanya 1 Novan)
         $leadEngineers = User::where('status', 'Active')
