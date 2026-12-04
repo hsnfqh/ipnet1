@@ -699,10 +699,13 @@ class PmoController extends Controller
             ]);
 
         $cleanTitle = \Illuminate\Support\Str::slug($project->name ?: 'laporan-proyek');
+        $safeDocNumber = preg_replace('/[\/\\\\:*?"<>|\s]+/', '-', trim((string) $docNumber));
+        $safeDocNumber = trim((string) preg_replace('/-+/', '-', $safeDocNumber), '-');
+        $exportFilename = ($safeDocNumber !== '' ? $safeDocNumber : "{$prefix}-{$cleanTitle}") . '.pdf';
 
         return response($pdf->output(), 200, [
             'Content-Type'        => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="' . "{$prefix}-{$cleanTitle}.pdf" . '"',
+            'Content-Disposition' => 'inline; filename="' . $exportFilename . '"',
             'Cache-Control'       => 'no-store, no-cache, must-revalidate, post-check=0, pre-check=0, max-age=0',
             'Pragma'              => 'no-cache',
             'Expires'             => 'Sat, 01 Jan 2000 00:00:00 GMT',

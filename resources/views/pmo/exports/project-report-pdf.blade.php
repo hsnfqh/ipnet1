@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Laporan Pengendalian Proyek & Keuangan - {{ $project->name }}</title>
+    <title>{{ $docNumber ?? ('Laporan Pengendalian Proyek & Keuangan - ' . $project->name) }}</title>
     <style>
         @page {
             margin: 10mm 12mm 18mm 12mm;
