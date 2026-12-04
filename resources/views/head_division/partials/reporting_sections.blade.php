@@ -97,7 +97,7 @@
                     <span class="ipnet-badge-dot"></span> REPORTING IMPLEMENTASI PMO
                 </p>
                 <h3 class="text-[17px] font-bold text-[#1E293B] tracking-tight">Rekapitulasi Proyek Implementasi (Read-Only)</h3>
-                <p class="text-[12px] text-[#64748B] mt-0.5">Menampilkan realisasi expenses, durasi proyek, SDM yang ikut, serta progres dan hasil export laporan PDF PMO.</p>
+                <p class="text-[12px] text-[#64748B] mt-0.5">Menampilkan realisasi expenses, durasi proyek, resources, serta progres dan hasil export laporan PDF PMO.</p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
                 <a href="{{ route('pmo.reporting.export_portfolio_pdf', request()->query()) }}"
@@ -124,7 +124,7 @@
                             <th class="py-3.5 px-4">Proyek &amp; Klien</th>
                             <th class="py-3.5 px-4">Expenses</th>
                             <th class="py-3.5 px-4">Durasi Project</th>
-                            <th class="py-3.5 px-4">SDM yang Ikut</th>
+                            <th class="py-3.5 px-4">Resources</th>
                             <th class="py-3.5 px-4">Progress</th>
                             <th class="py-3.5 px-4 text-center">Aksi</th>
                         </tr>
@@ -362,7 +362,7 @@
                             <th class="py-3.5 px-4">Proyek, Klien &amp; Tier</th>
                             <th class="py-3.5 px-4">Kontrak &amp; Expenses</th>
                             <th class="py-3.5 px-4">Durasi Kontrak</th>
-                            <th class="py-3.5 px-4">SDM yang Ikut</th>
+                            <th class="py-3.5 px-4">Resources</th>
                             <th class="py-3.5 px-4">Progress PM &amp; SLA</th>
                             <th class="py-3.5 px-4 text-center">Aksi</th>
                         </tr>
@@ -592,9 +592,9 @@
                             <div class="text-[11px] font-bold text-emerald-700" x-text="detailItem?.days_rem_label"></div>
                         </div>
 
-                        {{-- 3. SDM yang Ikut --}}
+                        {{-- 3. Resources --}}
                         <div class="p-4 rounded-xl border border-slate-200 bg-white space-y-1.5">
-                            <div class="text-[10.5px] font-bold text-slate-500 uppercase tracking-wider">SDM yang Ikut</div>
+                            <div class="text-[10.5px] font-bold text-slate-500 uppercase tracking-wider">Resources</div>
                             <div class="text-xs font-bold text-slate-800">
                                 PIC / PM: <span class="text-[#8F0A0D]" x-text="detailItem?.pm_name"></span>
                             </div>

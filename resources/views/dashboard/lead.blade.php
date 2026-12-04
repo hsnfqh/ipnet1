@@ -414,7 +414,7 @@
                         {{-- 3. SDM yang Ikut --}}
                         <div class="ipnet-metric-card border-l-4 border-l-emerald-600 flex flex-col justify-between space-y-2.5">
                             <div class="flex items-center justify-between">
-                                <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">SDM yang Ikut</span>
+                                <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Resources</span>
                                 <div class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-200">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                                 </div>
