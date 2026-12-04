@@ -1,5 +1,10 @@
 @php
     $initTab = $defaultTab ?? ($activeTab ?? 'all');
+    $rowLimit = isset($maxRows) && (int) $maxRows > 0 ? (int) $maxRows : null;
+    $visiblePmoRows = $rowLimit ? ($pmoRows ?? collect())->take($rowLimit) : ($pmoRows ?? collect());
+    $visibleMsRows  = $rowLimit ? ($msRows ?? collect())->take($rowLimit) : ($msRows ?? collect());
+    $pmoTotalRows   = ($pmoRows ?? collect())->count();
+    $msTotalRows    = ($msRows ?? collect())->count();
 @endphp
 
 <div x-data="{
@@ -130,7 +135,7 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#F1F5F9]">
-                        @foreach($pmoRows as $row)
+                        @foreach($visiblePmoRows as $row)
                             @php
                                 $p = $row['project'];
                                 $actualProgress = (float) ($row['actual_progress'] ?? 0);
@@ -322,6 +327,18 @@
                     </tbody>
                 </table>
             </div>
+            @if($rowLimit && $pmoTotalRows > 0)
+                <div class="px-5 py-3.5 bg-[#F8FAFC] border-t border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <span class="text-[11.5px] text-[#64748B] font-medium">
+                        Menampilkan <strong class="text-[#1E293B]">{{ $visiblePmoRows->count() }}</strong> dari <strong class="text-[#1E293B]">{{ $pmoTotalRows }}</strong> proyek PMO terbaru
+                    </span>
+                    <a href="{{ route('head.projects.index', ['tab' => 'pmo']) }}"
+                       class="inline-flex items-center gap-1.5 text-xs font-bold text-[#8F0A0D] hover:underline">
+                        <span>Lihat Semua Proyek PMO</span>
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                    </a>
+                </div>
+            @endif
         @endif
     </div>
 
@@ -335,7 +352,7 @@
                     <span class="w-2 h-2 rounded-full bg-emerald-600 inline-block mr-2"></span> REPORTING MANAGED SERVICE &amp; SLA
                 </p>
                 <h3 class="text-[17px] font-bold text-[#1E293B] tracking-tight">Rekapitulasi Proyek Managed Service (Read-Only)</h3>
-                <p class="text-[12px] text-[#64748B] mt-0.5">Menampilkan kontrak layanan, durasi periode, SDM/Tim MS yang menangani, siklus PM, SLA, dan hasil export PDF SLA.</p>
+                <p class="text-[12px] text-[#64748B] mt-0.5">Menampilkan kontrak layanan, durasi periode, resources yang menangani, siklus PM, SLA, dan hasil export PDF SLA.</p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
                 <a href="{{ route('ms.reporting.export_portfolio_pdf', request()->query()) }}"
@@ -368,7 +385,7 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#F1F5F9]">
-                        @foreach($msRows as $msRow)
+                        @foreach($visibleMsRows as $msRow)
                             @php
                                 $mp = $msRow['project'];
                                 $pmPercent = (int) ($msRow['pm_percent'] ?? 0);
@@ -543,6 +560,18 @@
                     </tbody>
                 </table>
             </div>
+            @if($rowLimit && $msTotalRows > 0)
+                <div class="px-5 py-3.5 bg-[#F8FAFC] border-t border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <span class="text-[11.5px] text-[#64748B] font-medium">
+                        Menampilkan <strong class="text-[#1E293B]">{{ $visibleMsRows->count() }}</strong> dari <strong class="text-[#1E293B]">{{ $msTotalRows }}</strong> kontrak Managed Service terbaru
+                    </span>
+                    <a href="{{ route('head.projects.index', ['tab' => 'ms']) }}"
+                       class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:underline">
+                        <span>Lihat Semua Proyek Managed Service</span>
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+                    </a>
+                </div>
+            @endif
         @endif
     </div>
 

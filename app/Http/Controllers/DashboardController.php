@@ -746,6 +746,98 @@ class DashboardController extends Controller
         $msActiveTicketsTotal = (int) $msRows->sum('active_tickets');
         $msClosedTicketsTotal = (int) $msRows->sum('closed_tickets');
 
+        // ── Agregasi Read-Only untuk Chart Dashboard Head Division ──
+        $pmoChartItems = $pmoRows->map(function($r) {
+            $p = $r['project'];
+            return [
+                'name'     => \Illuminate\Support\Str::limit($p->name ?? 'Proyek PMO', 28),
+                'fullName' => $p->name ?? 'Proyek PMO',
+                'client'   => $p->client ?: '-',
+                'progress' => (float) ($r['actual_progress'] ?? 0),
+                'status'   => $r['health_status'] ?? 'On-Track',
+            ];
+        })->values()->all();
+
+        $msChartItems = $msRows->take(8)->map(function($r) {
+            $p = $r['project'];
+            $labelBase = $p->client ?: ($p->name ?? 'Kontrak MS');
+            return [
+                'name'          => \Illuminate\Support\Str::limit($labelBase, 24),
+                'fullName'      => $p->name ?? $labelBase,
+                'client'        => $p->client ?: '-',
+                'pmPercent'     => (int) ($r['pm_percent'] ?? 0),
+                'slaPercent'    => (float) ($r['sla_compliance_percent'] ?? 100.0),
+                'activeTickets' => (int) ($r['active_tickets'] ?? 0),
+                'closedTickets' => (int) ($r['closed_tickets'] ?? 0),
+            ];
+        })->values()->all();
+
+        $resourceMap = [];
+        foreach ($pmoRows as $r) {
+            $names = collect($r['sdm_names'] ?? [])
+                ->map(fn($n) => trim((string) $n))
+                ->filter()
+                ->unique(fn($n) => strtolower($n));
+            foreach ($names as $nm) {
+                $k = strtolower($nm);
+                if (!isset($resourceMap[$k])) {
+                    $resourceMap[$k] = ['name' => $nm, 'pmo' => 0, 'ms' => 0, 'total' => 0];
+                }
+                $resourceMap[$k]['pmo']++;
+                $resourceMap[$k]['total']++;
+            }
+        }
+        foreach ($msRows as $r) {
+            $names = collect($r['sdm_names'] ?? [])
+                ->map(fn($n) => trim((string) $n))
+                ->filter(fn($n) => $n !== '' && $n !== 'Tim Managed Service')
+                ->unique(fn($n) => strtolower($n));
+            foreach ($names as $nm) {
+                $k = strtolower($nm);
+                if (!isset($resourceMap[$k])) {
+                    $resourceMap[$k] = ['name' => $nm, 'pmo' => 0, 'ms' => 0, 'total' => 0];
+                }
+                $resourceMap[$k]['ms']++;
+                $resourceMap[$k]['total']++;
+            }
+        }
+        $resourceWorkload = collect(array_values($resourceMap))
+            ->sortByDesc('total')
+            ->take(8)
+            ->values()
+            ->all();
+
+        $upcomingDeadlines = $pmoRows
+            ->filter(fn($r) => ($r['days_remaining'] ?? null) !== null && ($r['health_status'] ?? '') !== 'Completed')
+            ->map(function($r) {
+                $p = $r['project'];
+                return [
+                    'name'           => $p->name ?? '-',
+                    'client'         => $p->client ?: '-',
+                    'category'       => 'PMO',
+                    'deadline'       => $r['deadline_formatted'] ?? '-',
+                    'days_remaining' => (int) $r['days_remaining'],
+                    'progress'       => (float) ($r['actual_progress'] ?? 0),
+                ];
+            })
+            ->concat(
+                $msRows->filter(fn($r) => ($r['days_remaining'] ?? null) !== null)->map(function($r) {
+                    $p = $r['project'];
+                    return [
+                        'name'           => $p->name ?? '-',
+                        'client'         => $p->client ?: '-',
+                        'category'       => 'MS',
+                        'deadline'       => $r['deadline_formatted'] ?? '-',
+                        'days_remaining' => (int) $r['days_remaining'],
+                        'progress'       => (float) ($r['pm_percent'] ?? 0),
+                    ];
+                })
+            )
+            ->sortBy('days_remaining')
+            ->take(5)
+            ->values()
+            ->all();
+
         return [
             'isExecutive'           => false,
             'isHeadDivision'        => true,
@@ -778,6 +870,10 @@ class DashboardController extends Controller
             'msAvgSlaCompliance'    => $msAvgSlaCompliance,
             'msActiveTicketsTotal'  => $msActiveTicketsTotal,
             'msClosedTicketsTotal'  => $msClosedTicketsTotal,
+            'pmoChartItems'         => $pmoChartItems,
+            'msChartItems'          => $msChartItems,
+            'resourceWorkload'      => $resourceWorkload,
+            'upcomingDeadlines'     => $upcomingDeadlines,
         ];
     }
 

@@ -358,7 +358,7 @@
                             <p class="text-[#8F0A0D] text-[12px] font-bold inline-flex items-center uppercase tracking-wider">
                                 <span class="ipnet-badge-dot"></span> RINGKASAN DELIVERY &amp; OPERATION
                             </p>
-                            <h2 class="text-[18px] font-bold text-[#292929] tracking-tight">Expenses, Durasi, SDM &amp; Progres Proyek</h2>
+                            <h2 class="text-[18px] font-bold text-[#292929] tracking-tight">Executive Delivery &amp; Operation Overview</h2>
                         </div>
                         <a href="{{ route('head.projects.index') }}" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#8F0A0D] text-xs font-bold text-[#8F0A0D] shadow-2xs transition">
                             <span>Buka Halaman Reporting Lengkap</span>
@@ -460,7 +460,130 @@
                     </div>
                     @endif
 
-                    @include('head_division.partials.reporting_sections', ['defaultTab' => 'all'])
+                    {{-- CHARTS & RINGKASAN EKSEKUTIF HEAD DIVISION --}}
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        {{-- Chart 1: PMO Project Progress & Delivery Status --}}
+                        <div class="ipnet-card p-5 flex flex-col justify-between space-y-3">
+                            <div class="flex flex-wrap items-start justify-between gap-2">
+                                <div>
+                                    <p class="text-[10.5px] font-bold text-[#8F0A0D] uppercase tracking-wider">Implementasi PMO</p>
+                                    <h3 class="text-[15px] font-bold text-[#1E293B] tracking-tight">PMO Project Progress &amp; Delivery Status</h3>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                                    <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">On-Track: {{ $pmoOnTrackCount ?? 0 }}</span>
+                                    @if(($pmoAtRiskCount ?? 0) > 0)
+                                        <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">At-Risk: {{ $pmoAtRiskCount }}</span>
+                                    @endif
+                                    @if(($pmoDelayedCount ?? 0) > 0)
+                                        <span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">Delayed: {{ $pmoDelayedCount }}</span>
+                                    @endif
+                                    <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">Completed: {{ $pmoCompletedCount ?? 0 }}</span>
+                                </div>
+                            </div>
+                            <div class="relative h-[230px] w-full">
+                                @if(!empty($pmoChartItems))
+                                    <canvas id="headPmoProgressChart"></canvas>
+                                @else
+                                    <div class="h-full flex items-center justify-center text-xs text-slate-400">Belum ada data proyek PMO untuk ditampilkan.</div>
+                                @endif
+                            </div>
+                        </div>
+
+                        {{-- Chart 2: Managed Service Performance (PM & SLA Compliance) --}}
+                        <div class="ipnet-card p-5 flex flex-col justify-between space-y-3">
+                            <div class="flex flex-wrap items-start justify-between gap-2">
+                                <div>
+                                    <p class="text-[10.5px] font-bold text-emerald-700 uppercase tracking-wider">Managed Service</p>
+                                    <h3 class="text-[15px] font-bold text-[#1E293B] tracking-tight">Managed Service Performance (PM &amp; SLA Compliance)</h3>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                                    <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Avg PM: {{ $msAvgPmProgress ?? 0 }}%</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">SLA: {{ $msAvgSlaCompliance ?? 100 }}%</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">Tiket Aktif: {{ $msActiveTicketsTotal ?? 0 }}</span>
+                                </div>
+                            </div>
+                            <div class="relative h-[230px] w-full">
+                                @if(!empty($msChartItems))
+                                    <canvas id="headMsPerfChart"></canvas>
+                                @else
+                                    <div class="h-full flex items-center justify-center text-xs text-slate-400">Belum ada kontrak Managed Service untuk ditampilkan.</div>
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        {{-- Chart 3: Resource Allocation & Workload --}}
+                        <div class="ipnet-card p-5 flex flex-col justify-between space-y-3">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <p class="text-[10.5px] font-bold text-[#64748B] uppercase tracking-wider">Kapasitas Tim</p>
+                                    <h3 class="text-[15px] font-bold text-[#1E293B] tracking-tight">Resource Allocation &amp; Workload</h3>
+                                    <p class="text-[11px] text-slate-500 mt-0.5">Jumlah keterlibatan proyek aktif per personil (PMO &amp; Managed Service)</p>
+                                </div>
+                                <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[10.5px] font-bold shrink-0">
+                                    {{ ($allSdmNames ?? collect())->count() }} Resources
+                                </span>
+                            </div>
+                            <div class="relative h-[230px] w-full">
+                                @if(!empty($resourceWorkload))
+                                    <canvas id="headResourceChart"></canvas>
+                                @else
+                                    <div class="h-full flex items-center justify-center text-xs text-slate-400">Belum ada data alokasi resources.</div>
+                                @endif
+                            </div>
+                        </div>
+
+                        {{-- Widget 4: Upcoming Project Deadlines --}}
+                        <div class="ipnet-card p-5 flex flex-col justify-between space-y-3">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <p class="text-[10.5px] font-bold text-amber-700 uppercase tracking-wider">Jadwal &amp; Prioritas</p>
+                                    <h3 class="text-[15px] font-bold text-[#1E293B] tracking-tight">Upcoming Project Deadlines</h3>
+                                    <p class="text-[11px] text-slate-500 mt-0.5">5 proyek dengan tenggat waktu terdekat</p>
+                                </div>
+                                <a href="{{ route('head.projects.index') }}" class="text-[11px] font-bold text-[#8F0A0D] hover:underline shrink-0">
+                                    Semua Proyek &rarr;
+                                </a>
+                            </div>
+                            <div class="space-y-2 flex-1 flex flex-col justify-center">
+                                @forelse($upcomingDeadlines ?? [] as $dl)
+                                    @php
+                                        $dRem = (int) ($dl['days_remaining'] ?? 0);
+                                        $dBadge = $dRem < 0
+                                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                            : ($dRem <= 14 ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200');
+                                        $dLabel = $dRem < 0 ? ('Terlambat ' . abs($dRem) . ' Hari') : ($dRem . ' Hari Sisa');
+                                    @endphp
+                                    <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                                        <div class="min-w-0">
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="px-1.5 py-0.5 rounded text-[9.5px] font-bold {{ ($dl['category'] ?? '') === 'PMO' ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200' }}">
+                                                    {{ $dl['category'] ?? 'PMO' }}
+                                                </span>
+                                                <span class="text-xs font-bold text-[#1E293B] truncate" title="{{ $dl['name'] ?? '' }}">
+                                                    {{ $dl['name'] ?? '-' }}
+                                                </span>
+                                            </div>
+                                            <div class="text-[10.5px] text-slate-500 mt-0.5 truncate">
+                                                {{ $dl['client'] ?? '-' }} &bull; Deadline: <strong class="text-slate-700">{{ $dl['deadline'] ?? '-' }}</strong>
+                                            </div>
+                                        </div>
+                                        <div class="text-right shrink-0 space-y-0.5">
+                                            <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border {{ $dBadge }}">{{ $dLabel }}</span>
+                                            <div class="text-[10px] font-bold text-slate-600">{{ number_format($dl['progress'] ?? 0, 1) }}%</div>
+                                        </div>
+                                    </div>
+                                @empty
+                                    <div class="py-10 text-center text-xs text-slate-400">
+                                        Belum ada proyek aktif dengan tanggal deadline terdaftar.
+                                    </div>
+                                @endforelse
+                            </div>
+                        </div>
+                    </div>
+
+                    @include('head_division.partials.reporting_sections', ['defaultTab' => 'all', 'maxRows' => 5, 'isDashboardPreview' => true])
                 </div>
 
             @elseif($isExecutive ?? false)
@@ -1301,6 +1424,175 @@
         }
         updateEngineerChart();
     }
+    @endif
+
+    @if($isHeadDivision ?? false)
+    document.addEventListener('DOMContentLoaded', function() {
+        if (typeof Chart === 'undefined') return;
+
+        const pmoItems = @json($pmoChartItems ?? []);
+        const msItems = @json($msChartItems ?? []);
+        const resourceItems = @json($resourceWorkload ?? []);
+
+        const pmoCanvas = document.getElementById('headPmoProgressChart');
+        if (pmoCanvas && pmoItems.length > 0) {
+            const statusColorMap = {
+                'Completed': '#2563EB',
+                'Delayed': '#DC2626',
+                'At-Risk': '#D97706',
+                'On-Track': '#16A34A'
+            };
+            new Chart(pmoCanvas.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: pmoItems.map(i => i.name),
+                    datasets: [{
+                        label: 'Progres (%)',
+                        data: pmoItems.map(i => i.progress),
+                        backgroundColor: pmoItems.map(i => statusColorMap[i.status] || '#16A34A'),
+                        borderRadius: 6,
+                        maxBarThickness: 24
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                title: (items) => pmoItems[items[0].dataIndex]?.fullName || '',
+                                label: (ctx) => {
+                                    const item = pmoItems[ctx.dataIndex];
+                                    return ` Progres: ${item.progress}% (${item.status}) — ${item.client}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            min: 0,
+                            max: 100,
+                            grid: { color: '#F1F5F9' },
+                            ticks: { callback: (v) => v + '%', font: { size: 10 } }
+                        },
+                        y: {
+                            grid: { display: false },
+                            ticks: { font: { size: 10.5, weight: '600' }, color: '#334155' }
+                        }
+                    }
+                }
+            });
+        }
+
+        const msCanvas = document.getElementById('headMsPerfChart');
+        if (msCanvas && msItems.length > 0) {
+            new Chart(msCanvas.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: msItems.map(i => i.name),
+                    datasets: [
+                        {
+                            label: 'Realisasi PM (%)',
+                            data: msItems.map(i => i.pmPercent),
+                            backgroundColor: '#10B981',
+                            borderRadius: 5,
+                            maxBarThickness: 18
+                        },
+                        {
+                            label: 'SLA Compliance (%)',
+                            data: msItems.map(i => i.slaPercent),
+                            backgroundColor: '#1D4ED8',
+                            borderRadius: 5,
+                            maxBarThickness: 18
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { boxWidth: 10, font: { size: 10.5, weight: '600' } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                title: (items) => msItems[items[0].dataIndex]?.fullName || '',
+                                afterBody: (items) => {
+                                    const item = msItems[items[0].dataIndex];
+                                    return item ? `Tiket Aktif: ${item.activeTickets} | Solved: ${item.closedTickets}` : '';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            min: 0,
+                            max: 100,
+                            grid: { color: '#F1F5F9' },
+                            ticks: { callback: (v) => v + '%', font: { size: 10 } }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { size: 10 }, color: '#334155' }
+                        }
+                    }
+                }
+            });
+        }
+
+        const resCanvas = document.getElementById('headResourceChart');
+        if (resCanvas && resourceItems.length > 0) {
+            new Chart(resCanvas.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: resourceItems.map(i => i.name),
+                    datasets: [
+                        {
+                            label: 'Proyek PMO',
+                            data: resourceItems.map(i => i.pmo),
+                            backgroundColor: '#8F0A0D',
+                            borderRadius: 4,
+                            maxBarThickness: 18
+                        },
+                        {
+                            label: 'Managed Service',
+                            data: resourceItems.map(i => i.ms),
+                            backgroundColor: '#059669',
+                            borderRadius: 4,
+                            maxBarThickness: 18
+                        }
+                    ]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { boxWidth: 10, font: { size: 10.5, weight: '600' } }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            stacked: true,
+                            beginAtZero: true,
+                            grid: { color: '#F1F5F9' },
+                            ticks: { stepSize: 1, precision: 0, font: { size: 10 } }
+                        },
+                        y: {
+                            stacked: true,
+                            grid: { display: false },
+                            ticks: { font: { size: 10.5, weight: '600' }, color: '#334155' }
+                        }
+                    }
+                }
+            });
+        }
+    });
     @endif
 
     function leadProjectDelegation() {
