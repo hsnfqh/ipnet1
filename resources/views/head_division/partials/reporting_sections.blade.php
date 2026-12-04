@@ -104,6 +104,7 @@
                 <h3 class="text-[17px] font-bold text-[#1E293B] tracking-tight">Rekapitulasi Proyek Implementasi (Read-Only)</h3>
                 <p class="text-[12px] text-[#64748B] mt-0.5">Menampilkan realisasi expenses, durasi proyek, resources, serta progres dan hasil export laporan PDF PMO.</p>
             </div>
+            @if(false)
             <div class="flex items-center gap-2 shrink-0">
                 <a href="{{ route('pmo.reporting.export_portfolio_pdf', request()->query()) }}"
                    target="_blank"
@@ -115,6 +116,7 @@
                     <span>Export PDF Portofolio PMO</span>
                 </a>
             </div>
+            @endif
         </div>
 
         @if(($pmoRows ?? collect())->isEmpty())
@@ -354,6 +356,7 @@
                 <h3 class="text-[17px] font-bold text-[#1E293B] tracking-tight">Rekapitulasi Proyek Managed Service (Read-Only)</h3>
                 <p class="text-[12px] text-[#64748B] mt-0.5">Menampilkan kontrak layanan, durasi periode, resources yang menangani, siklus PM, SLA, dan hasil export PDF SLA.</p>
             </div>
+            @if(false)
             <div class="flex items-center gap-2 shrink-0">
                 <a href="{{ route('ms.reporting.export_portfolio_pdf', request()->query()) }}"
                    target="_blank"
@@ -365,6 +368,7 @@
                     <span>Export PDF Portofolio MS</span>
                 </a>
             </div>
+            @endif
         </div>
 
         @if(($msRows ?? collect())->isEmpty())
