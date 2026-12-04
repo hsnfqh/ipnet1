@@ -376,6 +376,49 @@
         </tbody>
     </table>
 
+    {{-- MATRIKS MINGGUAN KURVA S (DI ATAS GRAFIK KURVA S) --}}
+    <table class="report-table" style="margin-bottom: 6px;">
+        <thead>
+            <tr>
+                <th style="width: 18%; text-align: left;">Parameter Kurva S</th>
+                @for($w = 1; $w <= min($totalWeeks, 14); $w++)
+                    <th style="width: {{ 72 / min($totalWeeks, 14) }}%;">W{{ $w }}</th>
+                @endfor
+                <th style="width: 10%;">Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td class="label-cell">Target Plan Mingguan (%)</td>
+                @for($w = 1; $w <= min($totalWeeks, 14); $w++)
+                    <td class="text-center">{{ number_format($totalWeeklyWeightPlan[$w] ?? 0, 2) }}%</td>
+                @endfor
+                <td class="text-center font-bold">{{ number_format(array_sum($totalWeeklyWeightPlan), 2) }}%</td>
+            </tr>
+            <tr style="background-color: #F8FAFC;">
+                <td class="label-cell font-bold" style="color: #1E3A8A;">Plan Kumulatif (%)</td>
+                @for($w = 1; $w <= min($totalWeeks, 14); $w++)
+                    <td class="text-center font-bold" style="color: #1E3A8A;">{{ number_format($totalWeeklyWeightCum[$w] ?? 0, 2) }}%</td>
+                @endfor
+                <td class="text-center font-bold" style="color: #1E3A8A;">100.00%</td>
+            </tr>
+            <tr>
+                <td class="label-cell font-bold" style="color: #047857;">Actual Kumulatif (%)</td>
+                @php $lastAct = 0; @endphp
+                @for($w = 1; $w <= min($totalWeeks, 14); $w++)
+                    @php 
+                        $valAct = $actualCumulativePerWeek[$w] ?? null;
+                        if ($valAct !== null && $valAct > 0) { $lastAct = $valAct; }
+                    @endphp
+                    <td class="text-center font-bold" style="color: #047857;">
+                        {{ $valAct !== null ? number_format($valAct, 2) . '%' : ($w <= $currentWeek ? number_format($lastAct, 2) . '%' : '-') }}
+                    </td>
+                @endfor
+                <td class="text-center font-bold" style="color: #047857;">{{ number_format($actualEV, 2) }}%</td>
+            </tr>
+        </tbody>
+    </table>
+
     @php
         $totBobot = 0.0;
         foreach ($weeklyWeightMatrix as $wRow) {
@@ -384,7 +427,7 @@
     @endphp
 
     @if(!empty($showWeekly))
-    {{-- TAMPILAN 2 KOLOM: KIRI = GRAFIK KURVA S, KANAN = SECTION C (WBS RINGKAS 5 KOLOM) --}}
+    {{-- TAMPILAN 2 KOLOM: KIRI = GRAFIK KURVA S, KANAN = RINCIAN JADWAL KERJA & BOBOT (TANPA HURUF C) --}}
     <table class="split-layout-table">
         <tbody>
             <tr>
@@ -401,7 +444,7 @@
                     @endif
                 </td>
                 <td class="split-col-right">
-                    <div class="section-title split-section-title">{{ chr($secAscii++) }}. RINCIAN JADWAL KERJA &amp; BOBOT (WBS SCHEDULE)</div>
+                    <div class="section-title split-section-title">RINCIAN JADWAL KERJA &amp; BOBOT (WBS SCHEDULE)</div>
                     <table class="report-table wbs-compact-table" style="margin-bottom: 0;">
                         <thead>
                             <tr>
@@ -460,49 +503,6 @@
         </div>
     @endif
     @endif
-
-    {{-- MATRIKS MINGGUAN KURVA S (Tanpa Baris Deviasi) --}}
-    <table class="report-table">
-        <thead>
-            <tr>
-                <th style="width: 18%; text-align: left;">Parameter Kurva S</th>
-                @for($w = 1; $w <= min($totalWeeks, 14); $w++)
-                    <th style="width: {{ 72 / min($totalWeeks, 14) }}%;">W{{ $w }}</th>
-                @endfor
-                <th style="width: 10%;">Total</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td class="label-cell">Target Plan Mingguan (%)</td>
-                @for($w = 1; $w <= min($totalWeeks, 14); $w++)
-                    <td class="text-center">{{ number_format($totalWeeklyWeightPlan[$w] ?? 0, 2) }}%</td>
-                @endfor
-                <td class="text-center font-bold">{{ number_format(array_sum($totalWeeklyWeightPlan), 2) }}%</td>
-            </tr>
-            <tr style="background-color: #F8FAFC;">
-                <td class="label-cell font-bold" style="color: #1E3A8A;">Plan Kumulatif (%)</td>
-                @for($w = 1; $w <= min($totalWeeks, 14); $w++)
-                    <td class="text-center font-bold" style="color: #1E3A8A;">{{ number_format($totalWeeklyWeightCum[$w] ?? 0, 2) }}%</td>
-                @endfor
-                <td class="text-center font-bold" style="color: #1E3A8A;">100.00%</td>
-            </tr>
-            <tr>
-                <td class="label-cell font-bold" style="color: #047857;">Actual Kumulatif (%)</td>
-                @php $lastAct = 0; @endphp
-                @for($w = 1; $w <= min($totalWeeks, 14); $w++)
-                    @php 
-                        $valAct = $actualCumulativePerWeek[$w] ?? null;
-                        if ($valAct !== null && $valAct > 0) { $lastAct = $valAct; }
-                    @endphp
-                    <td class="text-center font-bold" style="color: #047857;">
-                        {{ $valAct !== null ? number_format($valAct, 2) . '%' : ($w <= $currentWeek ? number_format($lastAct, 2) . '%' : '-') }}
-                    </td>
-                @endfor
-                <td class="text-center font-bold" style="color: #047857;">{{ number_format($actualEV, 2) }}%</td>
-            </tr>
-        </tbody>
-    </table>
     @endif
 
     @if(!empty($showWeekly) && empty($showScurve))
@@ -606,10 +606,10 @@
     </div>
 
     @if(empty($hideExpenseDetails))
-    <div class="section-spacer"></div>
+    <div style="height: 6px; clear: both;"></div>
 
-    {{-- SECTION D2: TABEL RINCIAN PENGELUARAN --}}
-    <div class="section-title">{{ $expLetter }}.1 RINCIAN PENGELUARAN BIAYA PROYEK (EXPENSES LIST)</div>
+    {{-- TABEL RINCIAN PENGELUARAN (MASIH CAKUPAN SECTION C, TANPA NOMOR C.1/D.1) --}}
+    <div class="section-title">RINCIAN PENGELUARAN BIAYA PROYEK (EXPENSES LIST)</div>
     <table class="report-table">
         <thead>
             <tr>
