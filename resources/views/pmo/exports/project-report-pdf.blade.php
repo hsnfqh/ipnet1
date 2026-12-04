@@ -137,41 +137,44 @@
         }
         .split-layout-table {
             width: 100%;
+            table-layout: fixed;
             border-collapse: collapse;
             border: none;
             margin-top: 0;
             margin-bottom: 6px;
         }
         .split-layout-table > tbody > tr > td.split-col-left {
-            width: 48%;
+            width: 50%;
             vertical-align: top;
             border: none;
-            padding: 0 6px 0 0;
+            padding: 0 5px 0 0;
         }
         .split-layout-table > tbody > tr > td.split-col-right {
-            width: 52%;
+            width: 50%;
             vertical-align: top;
             border: none;
-            padding: 0 0 0 6px;
+            padding: 0 0 0 5px;
         }
         .wbs-compact-table th {
-            font-size: 5.9pt;
+            font-size: 5.8pt;
             padding: 2.5px 2px;
         }
         .wbs-compact-table td {
-            font-size: 5.9pt;
+            font-size: 5.8pt;
             padding: 2px 2.5px;
             line-height: 1.18;
         }
         .wbs-compact-table .badge {
-            font-size: 5.3pt;
-            padding: 1px 3px;
+            font-size: 5.2pt;
+            padding: 1px 2.5px;
             white-space: nowrap;
         }
         .split-section-title {
-            font-size: 6.7pt;
+            font-size: 6.4pt;
             padding: 3px 5px;
             margin-bottom: 4px;
+            white-space: nowrap;
+            overflow: hidden;
         }
 
         /* ── Status Badges ── */
@@ -341,22 +344,36 @@
     {{-- SECTION B: RINGKASAN PROGRESS & KURVA S --}}
     <div class="section-title">{{ chr($secAscii++) }}. KURVA S &amp; PROGRES KUMULATIF MINGGUAN (ACTUAL CUMULATIVE)</div>
 
-    {{-- Ringkasan Metrik (2 Kolom Bersih: Target Plan & Realisasi Aktual) --}}
-    <table class="report-table" style="margin-bottom: 6px;">
-        <tr style="background-color: #F8FAFC;">
-            <td class="text-center" style="width: 50%;">
-                <span style="font-size: 6pt; color: #64748B; text-transform: uppercase; font-weight: bold; display: block;">Target Plan Kumulatif</span>
-                <span style="font-size: 10pt; font-weight: bold; color: #1E3A8A;">
-                    {{ number_format($totalWeeklyWeightCum[$currentWeek] ?? end($totalWeeklyWeightCum) ?? 0, 2) }}%
-                </span>
-            </td>
-            <td class="text-center" style="width: 50%;">
-                <span style="font-size: 6pt; color: #64748B; text-transform: uppercase; font-weight: bold; display: block;">Realisasi Aktual Kumulatif</span>
-                <span style="font-size: 10pt; font-weight: bold; color: #047857;">
-                    {{ number_format($actualEV, 2) }}%
-                </span>
-            </td>
-        </tr>
+    {{-- Ringkasan Metrik (2 Kolom Simetris Sejajar 50% / 50%) --}}
+    <table class="split-layout-table" style="margin-bottom: 6px;">
+        <tbody>
+            <tr>
+                <td class="split-col-left">
+                    <table class="report-table" style="margin-bottom: 0;">
+                        <tr style="background-color: #F8FAFC;">
+                            <td class="text-center" style="padding: 4px;">
+                                <span style="font-size: 6pt; color: #64748B; text-transform: uppercase; font-weight: bold; display: block;">Target Plan Kumulatif</span>
+                                <span style="font-size: 10pt; font-weight: bold; color: #1E3A8A;">
+                                    {{ number_format($totalWeeklyWeightCum[$currentWeek] ?? end($totalWeeklyWeightCum) ?? 0, 2) }}%
+                                </span>
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+                <td class="split-col-right">
+                    <table class="report-table" style="margin-bottom: 0;">
+                        <tr style="background-color: #F8FAFC;">
+                            <td class="text-center" style="padding: 4px;">
+                                <span style="font-size: 6pt; color: #64748B; text-transform: uppercase; font-weight: bold; display: block;">Realisasi Aktual Kumulatif</span>
+                                <span style="font-size: 10pt; font-weight: bold; color: #047857;">
+                                    {{ number_format($actualEV, 2) }}%
+                                </span>
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        </tbody>
     </table>
 
     @php
@@ -384,15 +401,15 @@
                     @endif
                 </td>
                 <td class="split-col-right">
-                    <div class="section-title split-section-title">{{ chr($secAscii++) }}. RINCIAN JADWAL KERJA &amp; BOBOT DELIVERABLE (WBS SCHEDULE)</div>
+                    <div class="section-title split-section-title">{{ chr($secAscii++) }}. RINCIAN JADWAL KERJA &amp; BOBOT (WBS SCHEDULE)</div>
                     <table class="report-table wbs-compact-table" style="margin-bottom: 0;">
                         <thead>
                             <tr>
                                 <th style="width: 6%;">No</th>
-                                <th style="width: 41%; text-align: left;">Nama Task / Deliverable WBS</th>
+                                <th style="width: 40%; text-align: left;">Nama Task / Deliverable WBS</th>
                                 <th style="width: 15%;">Bobot (%)</th>
                                 <th style="width: 17%;">Progres (%)</th>
-                                <th style="width: 21%;">Status</th>
+                                <th style="width: 22%;">Status</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -546,64 +563,47 @@
 
     @if(!empty($showExpenses))
     {{-- ══════════════════════════════════════════════════════════ --}}
-    {{-- HALAMAN EXPENSES FINANCIAL TRACKING                      --}}
+    {{-- SECTION D: RINGKASAN ANGGARAN & PENGELUARAN                --}}
     {{-- ══════════════════════════════════════════════════════════ --}}
     @if(!empty($showScurve) || !empty($showWeekly))
-    <div class="page-break"></div>
-
-    {{-- KOP HALAMAN EXPENSES --}}
-    <table class="doc-header-table">
-        <tr>
-            <td style="width: 18%; text-align: left; vertical-align: middle;">
-                @if(!empty($logoBase64))
-                    <img src="{{ $logoBase64 }}" alt="Logo IPNET" style="height: 38px; width: auto; max-width: 90px; display: block;">
-                @else
-                    <span style="font-weight: bold; font-size: 11pt; color: #8F0A0D;">PT IP NETWORK SOLUSINDO</span>
-                @endif
-            </td>
-            <td style="width: 82%; text-align: center; vertical-align: middle;">
-                <div class="doc-title">LAPORAN KEUANGAN &amp; PENGELUARAN PROYEK</div>
-                <div class="doc-subtitle">RINCIAN BIAYA OPERASIONAL &amp; REALISASI BELANJA PROYEK</div>
-            </td>
-        </tr>
-    </table>
-    <div class="doc-header-line"></div>
+    <div class="section-spacer"></div>
     @endif
 
     @php
         $expLetter = chr($secAscii++);
     @endphp
 
-    {{-- SECTION D: RINGKASAN ANGGARAN & PENGELUARAN --}}
-    <div class="section-title">{{ $expLetter }}. REKAPITULASI ANGGARAN &amp; REALISASI PENGELUARAN PROYEK</div>
-    <table class="report-table" style="margin-bottom: 5px;">
-        <tr style="background-color: #F8FAFC;">
-            <td class="text-center" style="width: 25%;">
-                <span style="font-size: 6pt; color: #64748B; text-transform: uppercase; font-weight: bold; display: block;">Nilai Kontrak (Budget)</span>
-                <span style="font-size: 9.5pt; font-weight: bold; color: #0F172A;">
-                    Rp {{ number_format($contractValue, 0, ',', '.') }}
-                </span>
-            </td>
-            <td class="text-center" style="width: 25%;">
-                <span style="font-size: 6pt; color: #64748B; text-transform: uppercase; font-weight: bold; display: block;">Total Realisasi Pengeluaran</span>
-                <span style="font-size: 9.5pt; font-weight: bold; color: #B91C1C;">
-                    Rp {{ number_format($totalSpend, 0, ',', '.') }}
-                </span>
-            </td>
-            <td class="text-center" style="width: 25%;">
-                <span style="font-size: 6pt; color: #64748B; text-transform: uppercase; font-weight: bold; display: block;">Sisa Saldo (Remaining)</span>
-                <span style="font-size: 9.5pt; font-weight: bold; color: #047857;">
-                    Rp {{ number_format($remainingBudget, 0, ',', '.') }}
-                </span>
-            </td>
-            <td class="text-center" style="width: 25%;">
-                <span style="font-size: 6pt; color: #64748B; text-transform: uppercase; font-weight: bold; display: block;">Persentase Pengeluaran</span>
-                <span style="font-size: 9.5pt; font-weight: bold; color: {{ $spendPercentage > 85 ? '#B91C1C' : '#334155' }};">
-                    {{ $spendPercentage }}%
-                </span>
-            </td>
-        </tr>
-    </table>
+    <div class="keep-together">
+        <div class="section-title">{{ $expLetter }}. REKAPITULASI ANGGARAN &amp; REALISASI PENGELUARAN PROYEK</div>
+        <table class="report-table" style="margin-bottom: 5px;">
+            <tr style="background-color: #F8FAFC;">
+                <td class="text-center" style="width: 25%;">
+                    <span style="font-size: 6pt; color: #64748B; text-transform: uppercase; font-weight: bold; display: block;">Nilai Kontrak (Budget)</span>
+                    <span style="font-size: 9.5pt; font-weight: bold; color: #0F172A;">
+                        Rp {{ number_format($contractValue, 0, ',', '.') }}
+                    </span>
+                </td>
+                <td class="text-center" style="width: 25%;">
+                    <span style="font-size: 6pt; color: #64748B; text-transform: uppercase; font-weight: bold; display: block;">Total Realisasi Pengeluaran</span>
+                    <span style="font-size: 9.5pt; font-weight: bold; color: #B91C1C;">
+                        Rp {{ number_format($totalSpend, 0, ',', '.') }}
+                    </span>
+                </td>
+                <td class="text-center" style="width: 25%;">
+                    <span style="font-size: 6pt; color: #64748B; text-transform: uppercase; font-weight: bold; display: block;">Sisa Saldo (Remaining)</span>
+                    <span style="font-size: 9.5pt; font-weight: bold; color: #047857;">
+                        Rp {{ number_format($remainingBudget, 0, ',', '.') }}
+                    </span>
+                </td>
+                <td class="text-center" style="width: 25%;">
+                    <span style="font-size: 6pt; color: #64748B; text-transform: uppercase; font-weight: bold; display: block;">Persentase Pengeluaran</span>
+                    <span style="font-size: 9.5pt; font-weight: bold; color: {{ $spendPercentage > 85 ? '#B91C1C' : '#334155' }};">
+                        {{ $spendPercentage }}%
+                    </span>
+                </td>
+            </tr>
+        </table>
+    </div>
 
     @if(empty($hideExpenseDetails))
     <div class="section-spacer"></div>
