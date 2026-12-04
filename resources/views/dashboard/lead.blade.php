@@ -366,7 +366,8 @@
                         </a>
                     </div>
 
-                    {{-- 4 KPI CARDS (EXPENSES, DURASI PROJECT, SDM YANG IKUT, PROGRESS) --}}
+                    {{-- 4 KPI CARDS (DI-HIDE SESUAI INSTRUKSI HEAD DIVISION) --}}
+                    @if(false)
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                         {{-- 1. Total Expenditure / Expenses --}}
                         <div class="ipnet-metric-card border-l-4 border-l-[#8F0A0D] flex flex-col justify-between space-y-2.5">
@@ -457,6 +458,7 @@
                             </div>
                         </div>
                     </div>
+                    @endif
 
                     @include('head_division.partials.reporting_sections', ['defaultTab' => 'all'])
                 </div>
