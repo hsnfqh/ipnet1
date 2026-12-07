@@ -330,7 +330,7 @@
             </td>
         </tr>
         <tr>
-            <td class="label-cell">Nama Dokumen Laporan</td>
+            <td class="label-cell">Nama Dokumen</td>
             <td colspan="3" class="font-mono font-bold" style="color: #0F172A; font-size: 7.5pt;">{{ $docNumber }}</td>
         </tr>
     </table>
