@@ -231,7 +231,7 @@
             <tr>
                 <td style="width: 48%;">
                     <strong style="color: #000000;">PT IP Network Solusindo</strong> — Field System Management (FSM)<br>
-                    No. Dokumen: <strong style="color: #000000;">{{ $docNumber }}</strong>
+                    Nama Dokumen: <strong style="color: #000000;">{{ $docNumber }}</strong>
                 </td>
                 <td style="width: 52%; text-align: right;">
                     Dicetak pada: {{ $printedAt }} | Oleh: {{ $printedBy }}<br>
@@ -330,7 +330,7 @@
             </td>
         </tr>
         <tr>
-            <td class="label-cell">No. Dokumen Laporan</td>
+            <td class="label-cell">Nama Dokumen Laporan</td>
             <td colspan="3" class="font-mono font-bold" style="color: #0F172A; font-size: 7.5pt;">{{ $docNumber }}</td>
         </tr>
     </table>

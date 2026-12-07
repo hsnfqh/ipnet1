@@ -600,19 +600,19 @@
 
                             <div class="p-2.5 bg-white rounded-xl border border-slate-200 space-y-1.5 shadow-2xs">
                                 <div class="flex items-center justify-between text-[10px] text-slate-500">
-                                    <span>No. Dokumen Terakhir:</span>
+                                    <span>Nama Dokumen Terakhir:</span>
                                     <span class="font-mono font-bold text-slate-700 truncate max-w-[170px]" title="{{ $lastDocNumber ?: 'Belum pernah export' }}">{{ $lastDocNumber ?: '-' }}</span>
                                 </div>
                                 <div>
                                     <label class="block text-[10.5px] font-bold text-slate-700 mb-0.5">
-                                        No. Dokumen Keluaran (Manual / Otomatis):
+                                        Nama Dokumen Keluaran (Manual / Otomatis):
                                     </label>
                                     <input type="text" 
                                            x-model="exportDocNumber" 
                                            @click.stop 
                                            placeholder="IPNET/PMO-RPT/..." 
                                            class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-mono font-bold text-[#8F0A0D] focus:border-[#8F0A0D] focus:bg-white outline-none">
-                                    <span class="text-[9.5px] text-slate-400 block mt-0.5">Ketik manual untuk menyesuaikan nomor atau biarkan otomatis.</span>
+                                    <span class="text-[9.5px] text-slate-400 block mt-0.5">Ketik manual untuk menyesuaikan nama dokumen atau biarkan otomatis.</span>
                                 </div>
                             </div>
                         </div>
@@ -2065,24 +2065,24 @@
                     </div>
                 </label>
 
-                {{-- Pengaturan Nomor Dokumen Laporan (Keluaran Manual / Terakhir) --}}
+                {{-- Pengaturan Nama Dokumen Laporan (Keluaran Manual / Terakhir) --}}
                 <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 mt-2 space-y-2">
                     <div class="flex items-center justify-between text-xs">
-                        <span class="font-bold text-slate-800">Pengaturan No. Dokumen Keluaran</span>
+                        <span class="font-bold text-slate-800">Pengaturan Nama Dokumen Keluaran</span>
                         <span class="text-[10.5px] text-slate-500 font-medium">
-                            Dokumen Terakhir: <strong class="font-mono text-slate-700">{{ $lastDocNumber ?: '-' }}</strong>
+                            Nama Dokumen Terakhir: <strong class="font-mono text-slate-700">{{ $lastDocNumber ?: '-' }}</strong>
                         </span>
                     </div>
                     <div>
                         <label class="block text-[11px] font-semibold text-slate-700 mb-1">
-                            No. Dokumen PDF (Bisa Diisi / Diedit Manual):
+                            Nama Dokumen PDF (Bisa Diisi / Diedit Manual):
                         </label>
                         <input type="text" 
                                x-model="exportDocNumber" 
                                placeholder="Contoh: {{ $nextDocNumber ?? 'IPNET/PMO-RPT/1/' . $romanMonth . '/' . $year2 }}" 
                                class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-mono font-bold text-[#8F0A0D] focus:border-[#8F0A0D] outline-none">
                         <p class="text-[10.5px] text-slate-500 mt-1">
-                            Nomor edisi dokumen berurutan otomatis (terakhir edisi: <strong>#{{ $lastExportNumber }}</strong>). Anda bebas mengetik nomor dokumen manual sesuai format keluaran yang diinginkan.
+                            Nama dokumen berurutan otomatis (terakhir edisi: <strong>#{{ $lastExportNumber }}</strong>). Anda bebas mengetik nama dokumen manual sesuai format keluaran yang diinginkan.
                         </p>
                     </div>
                 </div>

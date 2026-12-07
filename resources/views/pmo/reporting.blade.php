@@ -372,10 +372,10 @@
 
                 <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
                     <div class="flex items-center justify-between text-[11px] text-slate-500">
-                        <span>No. Dokumen Terakhir:</span>
+                        <span>Nama Dokumen Terakhir:</span>
                         <span class="font-mono font-bold text-slate-700" x-text="exportLastDocNo"></span>
                     </div>
-                    <label class="block text-[11px] font-bold text-slate-700">No. Dokumen Keluaran (Bisa Diedit Manual):</label>
+                    <label class="block text-[11px] font-bold text-slate-700">Nama Dokumen Keluaran (Bisa Diedit Manual):</label>
                     <input type="text"
                            x-model="exportDocNo"
                            placeholder="IPNET/PMO-RPT/..."
