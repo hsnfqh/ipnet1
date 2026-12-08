@@ -483,39 +483,54 @@ class PmoController extends Controller
         }
         $reportType = $request->query('type', 'full');
 
-        // Penentuan 4 Kategori Laporan:
+        $data = $this->prepareProjectDashboardData($project, $request);
+
+        // Penentuan Kategori Laporan:
         // 1. 'weekly'   => Weekly progress & WBS deliverables
         // 2. 'scurve'   => Curva S & actual cumulative
         // 3. 'expenses' => Expenses & anggaran proyek
-        // 4. 'full'     => Versi Lengkap (Kurva S, WBS, Expenses)
+        // 4. 'boq'      => Daftar Bill of Quantities (BOQ)
+        // 5. 'full'     => Versi Lengkap (Kurva S, WBS, Expenses & BOQ jika tersedia)
         // Opsi 'custom' / 'client' untuk fleksibilitas
 
         $showWeekly   = true;
         $showScurve   = true;
         $showExpenses = true;
+        $showBoq      = isset($data['boqItems']) && $data['boqItems']->isNotEmpty();
 
         if ($reportType === 'weekly' || $reportType === 'weekly_progress') {
             $showWeekly   = true;
             $showScurve   = false;
             $showExpenses = false;
+            $showBoq      = false;
         } elseif ($reportType === 'scurve' || $reportType === 'curva_s') {
             $showWeekly   = false;
             $showScurve   = true;
             $showExpenses = false;
+            $showBoq      = false;
         } elseif ($reportType === 'expenses') {
             $showWeekly   = false;
             $showScurve   = false;
             $showExpenses = true;
+            $showBoq      = false;
+        } elseif ($reportType === 'boq') {
+            $showWeekly   = false;
+            $showScurve   = false;
+            $showExpenses = false;
+            $showBoq      = true;
         } elseif ($reportType === 'client') {
             $showWeekly   = true;
             $showScurve   = true;
             $showExpenses = false;
+            $showBoq      = false;
         } elseif ($reportType === 'custom') {
             $showWeekly   = $request->boolean('show_weekly', false);
             $showScurve   = $request->boolean('show_scurve', false);
             $showExpenses = $request->boolean('show_expenses', false);
-            if (!$showWeekly && !$showScurve && !$showExpenses) {
+            $showBoq      = $request->boolean('show_boq', false);
+            if (!$showWeekly && !$showScurve && !$showExpenses && !$showBoq) {
                 $showWeekly = $showScurve = $showExpenses = true;
+                $showBoq = isset($data['boqItems']) && $data['boqItems']->isNotEmpty();
             }
         }
 
@@ -529,6 +544,9 @@ class PmoController extends Controller
         if ($request->has('show_expenses') && $reportType !== 'custom') {
             $showExpenses = $request->boolean('show_expenses');
         }
+        if ($request->has('show_boq') && $reportType !== 'custom') {
+            $showBoq = $request->boolean('show_boq');
+        }
         if ($request->has('hide_expenses')) {
             $showExpenses = !$request->boolean('hide_expenses');
         }
@@ -537,33 +555,38 @@ class PmoController extends Controller
         $isHeadDivisionViewer = ScopeHelper::isHeadDivision($authUser) && !ScopeHelper::isPmo($authUser);
         $hideExpenseDetails = $isHeadDivisionViewer || $request->boolean('hide_expense_details');
 
-        $data = $this->prepareProjectDashboardData($project, $request);
         $data['reportType']         = $reportType;
         $data['showWeekly']         = $showWeekly;
         $data['showScurve']         = $showScurve;
         $data['showExpenses']       = $showExpenses;
+        $data['showBoq']            = $showBoq;
         $data['hideExpenses']       = !$showExpenses;
         $data['hideExpenseDetails'] = $hideExpenseDetails;
 
         // Judul, Subtitle & Pengantar Dokumen
-        if ($showWeekly && !$showScurve && !$showExpenses) {
+        if ($showWeekly && !$showScurve && !$showExpenses && !$showBoq) {
             $prefix      = 'Laporan-Weekly-Progress';
             $docTitle    = 'LAPORAN MINGGUAN KEMAJUAN PROYEK';
             $docSubtitle = 'WEEKLY PROGRESS & WORK BREAKDOWN STRUCTURE (WBS)';
             $docIntro    = 'Dokumen resmi kemajuan mingguan pelaksanaan proyek PT IP Network Solusindo. Mencakup jadwal kerja dan rincian pencapaian deliverable per milestone/task (WBS Schedule).';
-        } elseif ($showScurve && !$showWeekly && !$showExpenses) {
+        } elseif ($showScurve && !$showWeekly && !$showExpenses && !$showBoq) {
             $prefix      = 'Laporan-Kurva-S';
             $docTitle    = 'LAPORAN KURVA S & PROGRES KUMULATIF';
             $docSubtitle = 'S-CURVE PROGRESS & ACTUAL CUMULATIVE MONITORING';
             $docIntro    = 'Dokumen resmi monitoring grafik Kurva S dan capaian progres fisik kumulatif mingguan pelaksanaan proyek PT IP Network Solusindo.';
-        } elseif ($showExpenses && !$showWeekly && !$showScurve) {
+        } elseif ($showExpenses && !$showWeekly && !$showScurve && !$showBoq) {
             $prefix      = 'Laporan-Expenses-Biaya';
             $docTitle    = 'LAPORAN ANGGARAN & REALISASI BIAYA PROYEK';
             $docSubtitle = 'PROJECT BUDGET & OPERATIONAL EXPENSES REALIZATION';
             $docIntro    = $hideExpenseDetails
                 ? 'Dokumen resmi rekapitulasi anggaran dan realisasi pengeluaran biaya proyek PT IP Network Solusindo.'
                 : 'Dokumen resmi rekapitulasi anggaran dan rincian pengeluaran operasional proyek PT IP Network Solusindo. Mencakup alokasi budget, realisasi pengeluaran, dan daftar transaksi biaya operasional.';
-        } elseif (!$showExpenses) {
+        } elseif ($showBoq && !$showWeekly && !$showScurve && !$showExpenses) {
+            $prefix      = 'Laporan-BOQ-Proyek';
+            $docTitle    = 'DAFTAR BILL OF QUANTITIES (BOQ) PROYEK';
+            $docSubtitle = 'BILL OF QUANTITIES (BRAND, ITEM, DESCRIPTION, QTY & UNIT)';
+            $docIntro    = 'Dokumen resmi daftar Bill of Quantities (BOQ) pelaksanaan proyek PT IP Network Solusindo. Mencakup rincian nomor, brand, nama item/perangkat, deskripsi spesifikasi teknis, kuantitas, dan satuan unit.';
+        } elseif (!$showExpenses && !$showBoq) {
             $prefix      = 'Laporan-Kemajuan-Proyek-Klien';
             $docTitle    = 'LAPORAN KEMAJUAN PROYEK (KLIEN)';
             $docSubtitle = 'S-CURVE PROGRESS & WBS DELIVERABLES SCHEDULE';
@@ -571,10 +594,14 @@ class PmoController extends Controller
         } else {
             $prefix      = 'Laporan-Lengkap-Proyek';
             $docTitle    = 'LAPORAN LENGKAP PENGENDALIAN & KEMAJUAN PROYEK';
-            $docSubtitle = 'S-CURVE PROGRESS, WBS DELIVERABLES & EXPENSES REALIZATION';
+            $docSubtitle = $showBoq
+                ? 'S-CURVE PROGRESS, WBS DELIVERABLES, EXPENSES & BILL OF QUANTITIES (BOQ)'
+                : 'S-CURVE PROGRESS, WBS DELIVERABLES & EXPENSES REALIZATION';
             $docIntro    = $hideExpenseDetails
                 ? 'Dokumen resmi laporan pengendalian menyeluruh teknis dan keuangan proyek PT IP Network Solusindo. Mencakup visualisasi Kurva S, capaian mingguan deliverable WBS, serta rekapitulasi anggaran dan realisasi pengeluaran proyek.'
-                : 'Dokumen resmi laporan pengendalian menyeluruh teknis dan keuangan proyek PT IP Network Solusindo. Mencakup visualisasi Kurva S, capaian mingguan deliverable WBS, serta rekapitulasi dan rincian pengeluaran biaya proyek.';
+                : ($showBoq
+                    ? 'Dokumen resmi laporan pengendalian menyeluruh teknis, keuangan, dan daftar kebutuhan proyek PT IP Network Solusindo. Mencakup visualisasi Kurva S, capaian mingguan deliverable WBS, realisasi pengeluaran biaya, dan daftar Bill of Quantities (BOQ).'
+                    : 'Dokumen resmi laporan pengendalian menyeluruh teknis dan keuangan proyek PT IP Network Solusindo. Mencakup visualisasi Kurva S, capaian mingguan deliverable WBS, serta rekapitulasi dan rincian pengeluaran biaya proyek.');
         }
 
         $data['docTitle']    = $docTitle;

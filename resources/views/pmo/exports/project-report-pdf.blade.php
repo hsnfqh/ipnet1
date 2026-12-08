@@ -653,5 +653,87 @@
     @endif
     @endif
 
+    @if(!empty($showBoq))
+    {{-- ══════════════════════════════════════════════════════════ --}}
+    {{-- SECTION BOQ: DAFTAR BILL OF QUANTITIES (BOQ) PROYEK        --}}
+    {{-- ══════════════════════════════════════════════════════════ --}}
+    @if(!empty($showScurve) || !empty($showWeekly) || !empty($showExpenses))
+    <div class="section-spacer"></div>
+    @endif
+
+    @php
+        $boqLetter = chr($secAscii++);
+        $boqExportList = $boqItems ?? collect();
+        $boqExportTotalQty = (float) $boqExportList->sum('qty');
+        $boqBrandCount = $boqExportList->pluck('brand')->filter(fn($b) => !empty($b) && $b !== '-')->unique()->count();
+    @endphp
+
+    <div class="keep-together">
+        <div class="section-title">{{ $boqLetter }}. DAFTAR BILL OF QUANTITIES (BOQ) PROYEK</div>
+        <table class="report-table" style="margin-bottom: 5px;">
+            <tr style="background-color: #F8FAFC;">
+                <td class="text-center" style="width: 34%;">
+                    <span style="font-size: 6pt; color: #64748B; text-transform: uppercase; font-weight: bold; display: block;">Total Jenis Item BOQ</span>
+                    <span style="font-size: 9.5pt; font-weight: bold; color: #0F172A;">
+                        {{ $boqExportList->count() }} Item
+                    </span>
+                </td>
+                <td class="text-center" style="width: 33%;">
+                    <span style="font-size: 6pt; color: #64748B; text-transform: uppercase; font-weight: bold; display: block;">Total Kuantitas (Qty)</span>
+                    <span style="font-size: 9.5pt; font-weight: bold; color: #8F0A0D;">
+                        {{ \App\Models\ProjectBoqItem::formatQty($boqExportTotalQty) }}
+                    </span>
+                </td>
+                <td class="text-center" style="width: 33%;">
+                    <span style="font-size: 6pt; color: #64748B; text-transform: uppercase; font-weight: bold; display: block;">Jumlah Brand Terdaftar</span>
+                    <span style="font-size: 9.5pt; font-weight: bold; color: #1E3A8A;">
+                        {{ $boqBrandCount }} Brand
+                    </span>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <table class="report-table">
+        <thead>
+            <tr>
+                <th style="width: 7%;">No</th>
+                <th style="width: 14%;">Brand</th>
+                <th style="width: 20%; text-align: left;">Item</th>
+                <th style="width: 43%; text-align: left;">Description</th>
+                <th style="width: 8%;">Qty</th>
+                <th style="width: 8%;">Unit</th>
+            </tr>
+        </thead>
+        <tbody>
+            @forelse($boqExportList as $idx => $boqRow)
+                <tr>
+                    <td class="text-center font-bold">{{ $boqRow['item_no'] ?? ($idx + 1) }}</td>
+                    <td class="text-center font-bold" style="color: #0F172A;">{{ $boqRow['brand'] ?? '-' }}</td>
+                    <td class="text-left font-bold" style="color: #0F172A;">{{ $boqRow['item'] ?? '-' }}</td>
+                    <td class="text-left" style="color: #334155;">{!! nl2br(e($boqRow['description'] ?? '-')) !!}</td>
+                    <td class="text-center font-bold" style="color: #0F172A;">{{ $boqRow['formatted_qty'] ?? \App\Models\ProjectBoqItem::formatQty($boqRow['qty'] ?? 0) }}</td>
+                    <td class="text-center">{{ $boqRow['unit'] ?? 'pcs' }}</td>
+                </tr>
+            @empty
+                <tr>
+                    <td colspan="6" class="text-center" style="padding: 8px; color: #64748B;">
+                        Belum ada item Bill of Quantities (BOQ) untuk proyek ini.
+                    </td>
+                </tr>
+            @endforelse
+            @if($boqExportList->count() > 0)
+                <tr style="background-color: #F1F5F9; font-weight: bold;">
+                    <td colspan="4" class="text-right font-bold" style="padding-right: 8px;">TOTAL REKAPITULASI BOQ ({{ $boqExportList->count() }} ITEM)</td>
+                    <td class="text-center font-bold" style="color: #8F0A0D; font-size: 7.8pt;">
+                        {{ \App\Models\ProjectBoqItem::formatQty($boqExportTotalQty) }}
+                    </td>
+                    <td class="text-center font-bold">Total Qty</td>
+                </tr>
+            @endif
+        </tbody>
+    </table>
+    @endif
+
 </body>
 </html>

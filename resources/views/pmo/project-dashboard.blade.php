@@ -85,6 +85,7 @@
          customShowWeekly: true,
          customShowScurve: true,
          customShowExpenses: true,
+         customShowBoq: true,
          customReportNo: {{ $nextExportNumber ?? 1 }},
          exportDocNumber: '{{ $nextDocNumber ?? ('IPNET/PMO-RPT/' . ($nextExportNumber ?? 1) . '/' . ($romanMonth ?? 'XI') . '/' . ($year2 ?? now()->format('y'))) }}',
          getExportUrl(type) {
@@ -100,6 +101,7 @@
              url += '&show_weekly=' + (this.customShowWeekly ? '1' : '0');
              url += '&show_scurve=' + (this.customShowScurve ? '1' : '0');
              url += '&show_expenses=' + (this.customShowExpenses ? '1' : '0');
+             url += '&show_boq=' + (this.customShowBoq ? '1' : '0');
              if (this.exportDocNumber && this.exportDocNumber.trim() !== '') {
                  url += '&doc_number=' + encodeURIComponent(this.exportDocNumber.trim());
              } else if (this.customReportNo) {
@@ -696,20 +698,37 @@
                             </div>
                         </a>
 
-                        {{-- 4. Versi Lengkap --}}
+                        {{-- 4. BOQ --}}
+                        <a :href="getExportUrl('boq')" 
+                           target="_blank" 
+                           @click="openExportMain = false"
+                           class="flex items-start gap-2.5 px-3.5 py-2 hover:bg-slate-50 transition text-slate-700 hover:text-slate-900 border-b border-slate-100">
+                            <div class="w-6 h-6 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center shrink-0 mt-0.5 font-bold text-[11px]">
+                                4
+                            </div>
+                            <div>
+                                <div class="font-bold text-slate-800 text-[11.5px] flex items-center gap-1.5">
+                                    BOQ
+                                    <span class="text-[9px] px-1.5 py-0.2 rounded bg-purple-100 text-purple-800 font-semibold">Bill of Quantities</span>
+                                </div>
+                                <div class="text-[10.5px] text-slate-500">Daftar item, brand, spesifikasi, qty &amp; unit</div>
+                            </div>
+                        </a>
+
+                        {{-- 5. Versi Lengkap --}}
                         <a :href="getExportUrl('full')" 
                            target="_blank" 
                            @click="openExportMain = false"
                            class="flex items-start gap-2.5 px-3.5 py-2 hover:bg-slate-50 transition text-slate-700 hover:text-slate-900 border-b border-slate-100">
                             <div class="w-6 h-6 rounded-lg bg-red-50 text-[#8F0A0D] flex items-center justify-center shrink-0 mt-0.5 font-bold text-[11px]">
-                                4
+                                5
                             </div>
                             <div>
                                 <div class="font-bold text-slate-800 text-[11.5px] flex items-center gap-1.5">
                                     Versi Lengkap
                                     <span class="text-[9px] px-1.5 py-0.2 rounded bg-red-100 text-[#8F0A0D] font-semibold">Full</span>
                                 </div>
-                                <div class="text-[10.5px] text-slate-500">Semua: Kurva S, WBS &amp; Expenses</div>
+                                <div class="text-[10.5px] text-slate-500">Semua: Kurva S, WBS, Expenses &amp; BOQ</div>
                             </div>
                         </a>
 
@@ -1580,20 +1599,37 @@
                             </div>
                         </a>
 
-                        {{-- 4. Versi Lengkap --}}
+                        {{-- 4. BOQ --}}
+                        <a :href="getExportUrl('boq')" 
+                           target="_blank" 
+                           @click="openExportTab4 = false"
+                           class="flex items-start gap-2.5 px-3 py-2 hover:bg-slate-50 transition text-slate-700 hover:text-slate-900 border-b border-slate-100">
+                            <div class="w-6 h-6 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center shrink-0 mt-0.5 font-bold text-[11px]">
+                                4
+                            </div>
+                            <div>
+                                <div class="font-bold text-slate-800 text-[11.5px] flex items-center gap-1.5">
+                                    BOQ
+                                    <span class="text-[9px] px-1.5 py-0.2 rounded bg-purple-100 text-purple-800 font-semibold">Bill of Quantities</span>
+                                </div>
+                                <div class="text-[10.5px] text-slate-500">Daftar item, brand, spesifikasi, qty &amp; unit</div>
+                            </div>
+                        </a>
+
+                        {{-- 5. Versi Lengkap --}}
                         <a :href="getExportUrl('full')" 
                            target="_blank" 
                            @click="openExportTab4 = false"
                            class="flex items-start gap-2.5 px-3 py-2 hover:bg-slate-50 transition text-slate-700 hover:text-slate-900 border-b border-slate-100">
                             <div class="w-6 h-6 rounded-lg bg-red-50 text-[#8F0A0D] flex items-center justify-center shrink-0 mt-0.5 font-bold text-[11px]">
-                                4
+                                5
                             </div>
                             <div>
                                 <div class="font-bold text-slate-800 text-[11.5px] flex items-center gap-1.5">
                                     Versi Lengkap
                                     <span class="text-[9px] px-1.5 py-0.2 rounded bg-red-100 text-[#8F0A0D] font-semibold">Full</span>
                                 </div>
-                                <div class="text-[10.5px] text-slate-500">Semua: Kurva S, WBS &amp; Expenses</div>
+                                <div class="text-[10.5px] text-slate-500">Semua: Kurva S, WBS, Expenses &amp; BOQ</div>
                             </div>
                         </a>
 
@@ -1790,20 +1826,37 @@
                             </div>
                         </a>
 
-                        {{-- 4. Versi Lengkap --}}
+                        {{-- 4. BOQ --}}
+                        <a :href="getExportUrl('boq')" 
+                           target="_blank" 
+                           @click="openExportTab5 = false"
+                           class="flex items-start gap-2.5 px-3 py-2 hover:bg-slate-50 transition text-slate-700 hover:text-slate-900 border-b border-slate-100">
+                            <div class="w-6 h-6 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center shrink-0 mt-0.5 font-bold text-[11px]">
+                                4
+                            </div>
+                            <div>
+                                <div class="font-bold text-slate-800 text-[11.5px] flex items-center gap-1.5">
+                                    BOQ
+                                    <span class="text-[9px] px-1.5 py-0.2 rounded bg-purple-100 text-purple-800 font-semibold">Bill of Quantities</span>
+                                </div>
+                                <div class="text-[10.5px] text-slate-500">Daftar item, brand, spesifikasi, qty &amp; unit</div>
+                            </div>
+                        </a>
+
+                        {{-- 5. Versi Lengkap --}}
                         <a :href="getExportUrl('full')" 
                            target="_blank" 
                            @click="openExportTab5 = false"
                            class="flex items-start gap-2.5 px-3 py-2 hover:bg-slate-50 transition text-slate-700 hover:text-slate-900 border-b border-slate-100">
                             <div class="w-6 h-6 rounded-lg bg-red-50 text-[#8F0A0D] flex items-center justify-center shrink-0 mt-0.5 font-bold text-[11px]">
-                                4
+                                5
                             </div>
                             <div>
                                 <div class="font-bold text-slate-800 text-[11.5px] flex items-center gap-1.5">
                                     Versi Lengkap
                                     <span class="text-[9px] px-1.5 py-0.2 rounded bg-red-100 text-[#8F0A0D] font-semibold">Full</span>
                                 </div>
-                                <div class="text-[10.5px] text-slate-500">Semua: Kurva S, WBS &amp; Expenses</div>
+                                <div class="text-[10.5px] text-slate-500">Semua: Kurva S, WBS, Expenses &amp; BOQ</div>
                             </div>
                         </a>
 
@@ -1963,6 +2016,15 @@
                         </div>
 
                         <div class="flex items-center gap-2 flex-wrap">
+                            <a :href="getExportUrl('boq')"
+                               target="_blank"
+                               title="Download Daftar BOQ (PDF)"
+                               class="px-3 py-1.5 rounded-xl bg-white hover:bg-red-50 text-slate-700 hover:text-[#8F0A0D] border border-slate-200 hover:border-red-200 text-xs font-bold shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer">
+                                <svg class="w-3.5 h-3.5 text-[#8F0A0D]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                                </svg>
+                                <span>Download BOQ PDF</span>
+                            </a>
                             <span class="text-xs font-bold text-slate-700 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
                                 Total Item: {{ $boqList->count() }}
                             </span>
@@ -2332,6 +2394,19 @@
                     </div>
                 </label>
 
+                {{-- Opsi 4: BOQ --}}
+                <label class="flex items-start gap-3 p-3 rounded-xl border transition cursor-pointer"
+                       :class="customShowBoq ? 'border-purple-300 bg-purple-50/40' : 'border-slate-200 hover:bg-slate-50'">
+                    <input type="checkbox" x-model="customShowBoq" class="mt-0.5 rounded text-purple-600 focus:ring-purple-500 w-4 h-4">
+                    <div>
+                        <div class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                            4. BOQ
+                            <span class="text-[9.5px] px-1.5 py-0.2 rounded bg-purple-100 text-purple-800 font-semibold">Bill of Quantities</span>
+                        </div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">Tabel daftar rincian No, Brand, Item, Description, Qty, dan Unit kebutuhan proyek.</div>
+                    </div>
+                </label>
+
                 {{-- Pengaturan Nama Dokumen Laporan (Keluaran Manual / Terakhir) --}}
                 <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 mt-2 space-y-2">
                     <div class="flex items-center justify-between text-xs">
@@ -2357,7 +2432,7 @@
 
             <div class="flex items-center justify-between pt-3 border-t border-slate-100">
                 <button type="button" 
-                        @click="customShowWeekly = true; customShowScurve = true; customShowExpenses = true" 
+                        @click="customShowWeekly = true; customShowScurve = true; customShowExpenses = true; customShowBoq = true" 
                         class="text-[11px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer">
                     Reset (Pilih Semua)
                 </button>
