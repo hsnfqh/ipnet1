@@ -976,6 +976,7 @@ class PmoController extends Controller
         $contractValue = (float) ($project->contract_value ?: ($project->quotation_amount ?: 0));
         $expenses = $project->expenses_list;
         $boqItems = $project->boq_items_list;
+        $boqLocations = $project->boq_locations_list;
         $totalSpend = (float) $expenses->sum('amount');
         $remainingBudget = max(0, $contractValue - $totalSpend);
         $spendPercentage = $contractValue > 0 ? min(100, round(($totalSpend / $contractValue) * 100, 1)) : 0;
@@ -1929,6 +1930,7 @@ class PmoController extends Controller
             'contractValue',
             'expenses',
             'boqItems',
+            'boqLocations',
             'totalSpend',
             'remainingBudget',
             'spendPercentage',
@@ -2612,6 +2614,140 @@ class PmoController extends Controller
 
         return redirect()->route('pmo.projects.show', ['project' => $project->id, 'tab' => 'boq'])
             ->with('success', 'Item BOQ berhasil dihapus.');
+    }
+
+    /**
+     * Tambah Lokasi & Alamat BOQ Proyek
+     */
+    public function storeBoqLocation(Request $request, Project $project)
+    {
+        $validated = $request->validate([
+            'location_name' => 'required|string|max:255',
+            'address'       => 'nullable|string|max:2000',
+        ]);
+
+        $user = auth()->user();
+        $locationName = trim((string) $validated['location_name']);
+        $address = !empty(trim((string) ($validated['address'] ?? ''))) ? trim((string) $validated['address']) : null;
+
+        try {
+            \App\Models\ProjectBoqLocation::ensureSchemaReady();
+            if (\Illuminate\Support\Facades\Schema::hasTable('project_boq_locations')) {
+                $nextOrder = ((int) \App\Models\ProjectBoqLocation::where('project_id', $project->id)->max('sort_order')) + 1;
+
+                \App\Models\ProjectBoqLocation::create([
+                    'project_id'    => $project->id,
+                    'location_name' => $locationName,
+                    'address'       => $address,
+                    'sort_order'    => $nextOrder,
+                    'created_by'    => $user ? $user->id : null,
+                ]);
+
+                return redirect()->route('pmo.projects.show', ['project' => $project->id, 'tab' => 'boq'])
+                    ->with('success', 'Lokasi & alamat BOQ berhasil ditambahkan!');
+            }
+        } catch (\Throwable $e) {}
+
+        // Fallback JSON di handover_data tanpa menyentuh data proyek lainnya
+        $handoverData = is_array($project->handover_data) ? $project->handover_data : [];
+        $locations = $handoverData['boq_locations'] ?? [];
+        $maxId = 0;
+        foreach ($locations as $row) {
+            $maxId = max($maxId, (int) ($row['id'] ?? 0));
+        }
+
+        $locations[] = [
+            'id'            => $maxId + 1,
+            'location_name' => $locationName,
+            'address'       => $address ?: '-',
+            'sort_order'    => count($locations) + 1,
+            'creator_name'  => $user ? $user->name : 'PM',
+            'created_at'    => now()->toDateTimeString(),
+        ];
+        $handoverData['boq_locations'] = $locations;
+        $project->handover_data = $handoverData;
+        $project->save();
+
+        return redirect()->route('pmo.projects.show', ['project' => $project->id, 'tab' => 'boq'])
+            ->with('success', 'Lokasi & alamat BOQ berhasil ditambahkan!');
+    }
+
+    /**
+     * Perbarui Lokasi & Alamat BOQ Proyek
+     */
+    public function updateBoqLocation(Request $request, Project $project, $locationId)
+    {
+        $validated = $request->validate([
+            'location_name' => 'required|string|max:255',
+            'address'       => 'nullable|string|max:2000',
+        ]);
+
+        $locationName = trim((string) $validated['location_name']);
+        $address = !empty(trim((string) ($validated['address'] ?? ''))) ? trim((string) $validated['address']) : null;
+
+        try {
+            \App\Models\ProjectBoqLocation::ensureSchemaReady();
+            if (\Illuminate\Support\Facades\Schema::hasTable('project_boq_locations')) {
+                $loc = \App\Models\ProjectBoqLocation::where('project_id', $project->id)->find($locationId);
+                if ($loc) {
+                    $loc->update([
+                        'location_name' => $locationName,
+                        'address'       => $address,
+                    ]);
+
+                    return redirect()->route('pmo.projects.show', ['project' => $project->id, 'tab' => 'boq'])
+                        ->with('success', 'Lokasi & alamat BOQ berhasil diperbarui!');
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        // Fallback JSON di handover_data
+        $handoverData = is_array($project->handover_data) ? $project->handover_data : [];
+        $locations = $handoverData['boq_locations'] ?? [];
+        foreach ($locations as &$row) {
+            if (($row['id'] ?? null) == $locationId) {
+                $row['location_name'] = $locationName;
+                $row['address']       = $address ?: '-';
+                break;
+            }
+        }
+        unset($row);
+        $handoverData['boq_locations'] = $locations;
+        $project->handover_data = $handoverData;
+        $project->save();
+
+        return redirect()->route('pmo.projects.show', ['project' => $project->id, 'tab' => 'boq'])
+            ->with('success', 'Lokasi & alamat BOQ berhasil diperbarui!');
+    }
+
+    /**
+     * Hapus Lokasi & Alamat BOQ Proyek
+     */
+    public function destroyBoqLocation(Request $request, Project $project, $locationId)
+    {
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('project_boq_locations')) {
+                $loc = \App\Models\ProjectBoqLocation::where('project_id', $project->id)->find($locationId);
+                if ($loc) {
+                    $loc->delete();
+                    return redirect()->route('pmo.projects.show', ['project' => $project->id, 'tab' => 'boq'])
+                        ->with('success', 'Lokasi & alamat BOQ berhasil dihapus.');
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        // Fallback JSON di handover_data
+        $handoverData = is_array($project->handover_data) ? $project->handover_data : [];
+        $locations = $handoverData['boq_locations'] ?? [];
+        $filtered = array_values(array_filter($locations, function ($item) use ($locationId) {
+            return ($item['id'] ?? null) != $locationId;
+        }));
+        $handoverData['boq_locations'] = $filtered;
+        $project->handover_data = $handoverData;
+        $project->save();
+
+        return redirect()->route('pmo.projects.show', ['project' => $project->id, 'tab' => 'boq'])
+            ->with('success', 'Lokasi & alamat BOQ berhasil dihapus.');
     }
 
     /**
@@ -4386,6 +4522,10 @@ class PmoController extends Controller
 
             if (\Illuminate\Support\Facades\Schema::hasTable('project_boq_items')) {
                 \Illuminate\Support\Facades\DB::table('project_boq_items')->where('project_id', $project->id)->delete();
+            }
+
+            if (\Illuminate\Support\Facades\Schema::hasTable('project_boq_locations')) {
+                \Illuminate\Support\Facades\DB::table('project_boq_locations')->where('project_id', $project->id)->delete();
             }
 
             if (\Illuminate\Support\Facades\Schema::hasTable('project_documents')) {

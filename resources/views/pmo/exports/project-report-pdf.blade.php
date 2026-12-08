@@ -273,6 +273,57 @@
 
     {{-- SECTION A: IDENTITAS & INFORMASI PROYEK --}}
     <div class="section-title">A. INFORMASI &amp; IDENTITAS PROYEK</div>
+    @if(!empty($hideDocNumber))
+    @php
+        $boqLocList = $boqLocations ?? collect();
+    @endphp
+    <table class="report-table">
+        <tr>
+            <td class="label-cell" style="width: 24%;">Nama Proyek</td>
+            <td style="width: 76%; color: #0F172A;" class="font-bold">{{ $project->name }}</td>
+        </tr>
+        <tr>
+            <td class="label-cell">Klien / Customer</td>
+            <td>
+                <span class="font-bold" style="color: #0F172A;">{{ $project->client ?: '-' }}</span>
+                @if(!empty($customerPic) && $customerPic !== '-')
+                    <div style="font-size: 6.5pt; color: #64748B; margin-top: 2px;">PIC: {{ $customerPic }}</div>
+                @endif
+            </td>
+        </tr>
+        @if($boqLocList->count() === 0)
+        <tr>
+            <td class="label-cell">Lokasi &amp; Alamat</td>
+            <td style="color: #0F172A;">{{ $project->location ?: '-' }}</td>
+        </tr>
+        @elseif($boqLocList->count() === 1)
+        @php
+            $singleLoc = $boqLocList->first();
+        @endphp
+        <tr>
+            <td class="label-cell">Lokasi &amp; Alamat</td>
+            <td>
+                <span class="font-bold" style="color: #0F172A;">{{ $singleLoc['location_name'] ?? '-' }}</span>
+                @if(!empty($singleLoc['address']) && $singleLoc['address'] !== '-')
+                    <div style="color: #334155; margin-top: 2px;">{!! nl2br(e($singleLoc['address'])) !!}</div>
+                @endif
+            </td>
+        </tr>
+        @else
+        <tr>
+            <td colspan="2" class="label-cell" style="background-color: #EBF3FB; color: #0F172A;">
+                Lokasi &amp; Alamat ({{ $boqLocList->count() }} Lokasi)
+            </td>
+        </tr>
+        @foreach($boqLocList as $locIdx => $locRow)
+        <tr>
+            <td class="label-cell" style="vertical-align: top;">{{ $locIdx + 1 }}. {{ $locRow['location_name'] ?? '-' }}</td>
+            <td style="color: #334155; vertical-align: top;">{!! nl2br(e($locRow['address'] ?? '-')) !!}</td>
+        </tr>
+        @endforeach
+        @endif
+    </table>
+    @else
     <table class="report-table">
         <tr>
             <td class="label-cell" style="width: 18%;">Nama Proyek</td>
@@ -340,6 +391,7 @@
         </tr>
         @endif
     </table>
+    @endif
 
     @php
         $secAscii = 66; // 66 = 'B'

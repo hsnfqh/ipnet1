@@ -248,6 +248,44 @@ class Project extends Model
         });
     }
 
+    public function boqLocations()
+    {
+        return $this->hasMany(ProjectBoqLocation::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function getBoqLocationsListAttribute()
+    {
+        try {
+            ProjectBoqLocation::ensureSchemaReady();
+            if (\Illuminate\Support\Facades\Schema::hasTable('project_boq_locations')) {
+                $dbLocs = $this->boqLocations()->with('creator')->get();
+                if ($dbLocs->isNotEmpty()) {
+                    return $dbLocs->values()->map(function ($loc, $idx) {
+                        return [
+                            'id'            => $loc->id,
+                            'location_name' => $loc->location_name ?: '-',
+                            'address'       => $loc->address ?: '-',
+                            'sort_order'    => (int) ($loc->sort_order ?? ($idx + 1)),
+                            'creator_name'  => $loc->creator ? $loc->creator->name : 'PM',
+                        ];
+                    });
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        // Fallback aman ke array JSON di handover_data tanpa mengubah data proyek yang ada
+        $jsonLocs = is_array($this->handover_data) ? ($this->handover_data['boq_locations'] ?? []) : [];
+        return collect($jsonLocs)->values()->map(function ($loc, $idx) {
+            return [
+                'id'            => $loc['id'] ?? ($idx + 1),
+                'location_name' => !empty($loc['location_name']) ? $loc['location_name'] : '-',
+                'address'       => !empty($loc['address']) ? $loc['address'] : '-',
+                'sort_order'    => (int) ($loc['sort_order'] ?? ($idx + 1)),
+                'creator_name'  => $loc['creator_name'] ?? 'PM',
+            ];
+        });
+    }
+
     public function getPmFrequencyLabelAttribute(): string
     {
         $map = [

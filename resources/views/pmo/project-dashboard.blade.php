@@ -122,6 +122,11 @@
          showQuickTaskModal: false,
          showImportExcelModal: false,
          boqSearch: '',
+         boqLocationSearch: '',
+         showEditBoqLocationModal: false,
+         editBoqLocationId: '',
+         editBoqLocationName: '',
+         editBoqLocationAddress: '',
          showEditBoqModal: false,
          editBoqId: '',
          editBoqNo: '',
@@ -1996,9 +2001,157 @@
             {{-- ========================================================== --}}
             @php
                 $boqList = $boqItems ?? collect();
+                $boqLocList = $boqLocations ?? collect();
                 $boqTotalQty = $boqList->sum('qty');
             @endphp
             <div x-show="activeMainTab === 'boq'" x-cloak class="space-y-6">
+
+                {{-- Card 0: Lokasi & Alamat Proyek (BOQ) --}}
+                <div class="ipnet-card p-5 sm:p-6 space-y-4">
+                    <div class="border-b border-[#E2E8F0] pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-red-50 text-[#8F0A0D] flex items-center justify-center shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <h3 class="text-sm font-bold text-[#1E293B]">Lokasi &amp; Alamat Proyek (BOQ)</h3>
+                                <p class="text-xs text-slate-400 mt-0.5">Tambahkan satu atau banyak lokasi &amp; alamat tujuan untuk ditampilkan pada Identitas Proyek di PDF BOQ</p>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <a :href="getExportUrl('boq')"
+                               target="_blank"
+                               title="Download Daftar BOQ (PDF)"
+                               class="px-3 py-1.5 rounded-xl bg-white hover:bg-red-50 text-slate-700 hover:text-[#8F0A0D] border border-slate-200 hover:border-red-200 text-xs font-bold shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer">
+                                <svg class="w-3.5 h-3.5 text-[#8F0A0D]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                                </svg>
+                                <span>Download BOQ PDF</span>
+                            </a>
+                            <span class="text-xs font-bold text-slate-700 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
+                                {{ $boqLocList->count() }} Lokasi
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                        {{-- Form Tambah Lokasi & Alamat --}}
+                        <form action="{{ route('pmo.projects.boq_locations.store', $project->id) }}" method="POST" class="lg:col-span-5 space-y-3 bg-slate-50/70 p-4 rounded-xl border border-slate-200/80">
+                            @csrf
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Lokasi <span class="text-[#8F0A0D]">*</span></label>
+                                <input type="text"
+                                       name="location_name"
+                                       required
+                                       placeholder="Contoh: Kantor Cabang A / Gedung Utama"
+                                       class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white hover:border-slate-300 focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 transition outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Alamat</label>
+                                <textarea name="address"
+                                          rows="3"
+                                          placeholder="Contoh: Jl. Jenderal Sudirman No. 1, Jakarta Pusat..."
+                                          class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white hover:border-slate-300 focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 transition outline-none resize-y"></textarea>
+                            </div>
+                            <button type="submit"
+                                    class="w-full py-2.5 rounded-xl btn-ipnet-primary font-bold text-xs transition inline-flex items-center justify-center gap-2 cursor-pointer shadow-xs">
+                                <svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                                </svg>
+                                <span>Tambah Lokasi &amp; Alamat</span>
+                            </button>
+                        </form>
+
+                        {{-- Daftar Lokasi & Alamat --}}
+                        <div class="lg:col-span-7 space-y-3">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <h4 class="text-xs font-bold text-[#1E293B] uppercase tracking-wider">Daftar Lokasi &amp; Alamat</h4>
+                                @if($boqLocList->count() > 0)
+                                    <div class="relative w-full sm:w-56">
+                                        <svg class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                                        </svg>
+                                        <input type="text"
+                                               x-model="boqLocationSearch"
+                                               placeholder="Cari lokasi atau alamat..."
+                                               class="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-700 bg-slate-50/70 focus:bg-white focus:border-[#8F0A0D] outline-none transition">
+                                    </div>
+                                @endif
+                            </div>
+
+                            @if($boqLocList->count() > 0)
+                                <div class="overflow-x-auto max-h-[260px] overflow-y-auto rounded-xl border border-slate-200">
+                                    <table class="w-full text-left border-collapse">
+                                        <thead class="sticky top-0 z-10">
+                                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">
+                                                <th class="px-3 py-2.5 text-center border-r border-slate-200 w-12">No</th>
+                                                <th class="px-3 py-2.5 border-r border-slate-200 w-44">Lokasi</th>
+                                                <th class="px-3.5 py-2.5 border-r border-slate-200">Alamat</th>
+                                                <th class="px-2.5 py-2.5 text-center w-20">Aksi</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-200 text-xs bg-white">
+                                            @foreach($boqLocList as $locIdx => $locRow)
+                                                @php
+                                                    $locSearchHaystack = strtolower(($locRow['location_name'] ?? '') . ' ' . ($locRow['address'] ?? ''));
+                                                    $locPayload = [
+                                                        'id'            => $locRow['id'],
+                                                        'location_name' => ($locRow['location_name'] ?? '-') === '-' ? '' : $locRow['location_name'],
+                                                        'address'       => ($locRow['address'] ?? '-') === '-' ? '' : $locRow['address'],
+                                                    ];
+                                                @endphp
+                                                <tr class="hover:bg-slate-50/80 transition"
+                                                    x-show="!boqLocationSearch || {{ json_encode($locSearchHaystack) }}.includes(boqLocationSearch.toLowerCase())">
+                                                    <td class="px-3 py-2.5 text-center font-bold text-slate-600 border-r border-slate-200 align-top">
+                                                        {{ $locIdx + 1 }}
+                                                    </td>
+                                                    <td class="px-3 py-2.5 font-bold text-slate-900 border-r border-slate-200 align-top">
+                                                        {{ $locRow['location_name'] }}
+                                                    </td>
+                                                    <td class="px-3.5 py-2.5 text-slate-600 leading-relaxed border-r border-slate-200 align-top whitespace-pre-line">
+                                                        {{ $locRow['address'] }}
+                                                    </td>
+                                                    <td class="px-2.5 py-2.5 text-center align-top">
+                                                        <div class="inline-flex items-center justify-center gap-1">
+                                                            <button type="button"
+                                                                    data-boq-location="{{ json_encode($locPayload) }}"
+                                                                    @click="const l = JSON.parse($el.dataset.boqLocation); editBoqLocationId = l.id; editBoqLocationName = l.location_name; editBoqLocationAddress = l.address; showEditBoqLocationModal = true;"
+                                                                    title="Edit Lokasi & Alamat"
+                                                                    class="p-1.5 rounded-lg text-slate-400 hover:text-[#8F0A0D] hover:bg-red-50 transition cursor-pointer">
+                                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                                                                </svg>
+                                                            </button>
+                                                            <form action="{{ route('pmo.projects.boq_locations.destroy', [$project->id, $locRow['id']]) }}" method="POST" onsubmit="return confirm('Hapus lokasi & alamat ini?')">
+                                                                @csrf
+                                                                @method('DELETE')
+                                                                <button type="submit"
+                                                                        class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                                                                        title="Hapus Lokasi & Alamat">
+                                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                                                    </svg>
+                                                                </button>
+                                                            </form>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            @else
+                                <div class="text-center py-8 text-slate-400 text-xs font-medium border border-dashed border-slate-200 rounded-xl bg-slate-50/50">
+                                    Belum ada lokasi &amp; alamat BOQ yang ditambahkan. Gunakan form di sebelah kiri untuk menambahkan daftar lokasi dan alamat proyek.
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                </div>
 
                 {{-- Card 1: Form Tambah Item BOQ --}}
                 <div class="ipnet-card p-5 sm:p-6 space-y-4">
@@ -2016,15 +2169,6 @@
                         </div>
 
                         <div class="flex items-center gap-2 flex-wrap">
-                            <a :href="getExportUrl('boq')"
-                               target="_blank"
-                               title="Download Daftar BOQ (PDF)"
-                               class="px-3 py-1.5 rounded-xl bg-white hover:bg-red-50 text-slate-700 hover:text-[#8F0A0D] border border-slate-200 hover:border-red-200 text-xs font-bold shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer">
-                                <svg class="w-3.5 h-3.5 text-[#8F0A0D]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                                </svg>
-                                <span>Download BOQ PDF</span>
-                            </a>
                             <span class="text-xs font-bold text-slate-700 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
                                 Total Item: {{ $boqList->count() }}
                             </span>
@@ -2534,6 +2678,64 @@
 
                 <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
                     <button type="button" @click="showEditBoqModal = false" class="px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 transition cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="submit" class="px-4 py-2 text-xs font-bold rounded-xl btn-ipnet-primary transition shadow-xs cursor-pointer">
+                        Simpan Perubahan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+<!-- ========================================================== -->
+    <!-- MODAL EDIT LOKASI & ALAMAT BOQ                            -->
+    <!-- ========================================================== -->
+    <div x-show="showEditBoqLocationModal"
+         x-transition.opacity
+         style="display: none;"
+         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-5 sm:p-6 space-y-4"
+             @click.away="showEditBoqLocationModal = false">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-red-50 text-[#8F0A0D] flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900">Edit Lokasi &amp; Alamat BOQ</h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Perbarui nama lokasi dan detail alamat</p>
+                    </div>
+                </div>
+                <button type="button" @click="showEditBoqLocationModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <form :action="'{{ route('pmo.projects.boq_locations.update', [$project->id, '__LOC_ID__']) }}'.replace('__LOC_ID__', editBoqLocationId)" method="POST" class="space-y-3.5">
+                @csrf
+                @method('PUT')
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Lokasi <span class="text-[#8F0A0D]">*</span></label>
+                    <input type="text"
+                           name="location_name"
+                           x-model="editBoqLocationName"
+                           required
+                           class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:border-[#8F0A0D] outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Alamat</label>
+                    <textarea name="address"
+                              rows="3"
+                              x-model="editBoqLocationAddress"
+                              class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:border-[#8F0A0D] outline-none resize-y"></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" @click="showEditBoqLocationModal = false" class="px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 transition cursor-pointer">
                         Batal
                     </button>
                     <button type="submit" class="px-4 py-2 text-xs font-bold rounded-xl btn-ipnet-primary transition shadow-xs cursor-pointer">

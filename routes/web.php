@@ -1310,6 +1310,9 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/projects/{project}/boq', [PmoController::class, 'storeBoqItem'])->name('pmo.projects.boq.store');
         Route::put('/projects/{project}/boq/{boqId}', [PmoController::class, 'updateBoqItem'])->name('pmo.projects.boq.update');
         Route::delete('/projects/{project}/boq/{boqId}', [PmoController::class, 'destroyBoqItem'])->name('pmo.projects.boq.destroy');
+        Route::post('/projects/{project}/boq-locations', [PmoController::class, 'storeBoqLocation'])->name('pmo.projects.boq_locations.store');
+        Route::put('/projects/{project}/boq-locations/{locationId}', [PmoController::class, 'updateBoqLocation'])->name('pmo.projects.boq_locations.update');
+        Route::delete('/projects/{project}/boq-locations/{locationId}', [PmoController::class, 'destroyBoqLocation'])->name('pmo.projects.boq_locations.destroy');
         Route::post('/projects/{project}/stage', [PmoController::class, 'updateStage'])->name('pmo.stage.update');
         Route::post('/projects/{project}/documents', [PmoController::class, 'updateDocuments'])->name('pmo.documents.update');
         Route::post('/projects/{project}/update-documents', [PmoController::class, 'updateDocuments'])->name('pmo.documents.update_documents');
