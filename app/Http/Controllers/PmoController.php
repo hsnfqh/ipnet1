@@ -496,7 +496,7 @@ class PmoController extends Controller
         $showWeekly   = true;
         $showScurve   = true;
         $showExpenses = true;
-        $showBoq      = isset($data['boqItems']) && $data['boqItems']->isNotEmpty();
+        $showBoq      = false;
 
         if ($reportType === 'weekly' || $reportType === 'weekly_progress') {
             $showWeekly   = true;
@@ -530,7 +530,7 @@ class PmoController extends Controller
             $showBoq      = $request->boolean('show_boq', false);
             if (!$showWeekly && !$showScurve && !$showExpenses && !$showBoq) {
                 $showWeekly = $showScurve = $showExpenses = true;
-                $showBoq = isset($data['boqItems']) && $data['boqItems']->isNotEmpty();
+                $showBoq = false;
             }
         }
 
@@ -555,11 +555,14 @@ class PmoController extends Controller
         $isHeadDivisionViewer = ScopeHelper::isHeadDivision($authUser) && !ScopeHelper::isPmo($authUser);
         $hideExpenseDetails = $isHeadDivisionViewer || $request->boolean('hide_expense_details');
 
+        $isBoqOnly = ($showBoq && !$showWeekly && !$showScurve && !$showExpenses);
+
         $data['reportType']         = $reportType;
         $data['showWeekly']         = $showWeekly;
         $data['showScurve']         = $showScurve;
         $data['showExpenses']       = $showExpenses;
         $data['showBoq']            = $showBoq;
+        $data['hideDocNumber']      = $isBoqOnly;
         $data['hideExpenses']       = !$showExpenses;
         $data['hideExpenseDetails'] = $hideExpenseDetails;
 
@@ -581,7 +584,7 @@ class PmoController extends Controller
             $docIntro    = $hideExpenseDetails
                 ? 'Dokumen resmi rekapitulasi anggaran dan realisasi pengeluaran biaya proyek PT IP Network Solusindo.'
                 : 'Dokumen resmi rekapitulasi anggaran dan rincian pengeluaran operasional proyek PT IP Network Solusindo. Mencakup alokasi budget, realisasi pengeluaran, dan daftar transaksi biaya operasional.';
-        } elseif ($showBoq && !$showWeekly && !$showScurve && !$showExpenses) {
+        } elseif ($isBoqOnly) {
             $prefix      = 'Laporan-BOQ-Proyek';
             $docTitle    = 'DAFTAR BILL OF QUANTITIES (BOQ) PROYEK';
             $docSubtitle = 'BILL OF QUANTITIES (BRAND, ITEM, DESCRIPTION, QTY & UNIT)';
@@ -594,14 +597,10 @@ class PmoController extends Controller
         } else {
             $prefix      = 'Laporan-Lengkap-Proyek';
             $docTitle    = 'LAPORAN LENGKAP PENGENDALIAN & KEMAJUAN PROYEK';
-            $docSubtitle = $showBoq
-                ? 'S-CURVE PROGRESS, WBS DELIVERABLES, EXPENSES & BILL OF QUANTITIES (BOQ)'
-                : 'S-CURVE PROGRESS, WBS DELIVERABLES & EXPENSES REALIZATION';
+            $docSubtitle = 'S-CURVE PROGRESS, WBS DELIVERABLES & EXPENSES REALIZATION';
             $docIntro    = $hideExpenseDetails
                 ? 'Dokumen resmi laporan pengendalian menyeluruh teknis dan keuangan proyek PT IP Network Solusindo. Mencakup visualisasi Kurva S, capaian mingguan deliverable WBS, serta rekapitulasi anggaran dan realisasi pengeluaran proyek.'
-                : ($showBoq
-                    ? 'Dokumen resmi laporan pengendalian menyeluruh teknis, keuangan, dan daftar kebutuhan proyek PT IP Network Solusindo. Mencakup visualisasi Kurva S, capaian mingguan deliverable WBS, realisasi pengeluaran biaya, dan daftar Bill of Quantities (BOQ).'
-                    : 'Dokumen resmi laporan pengendalian menyeluruh teknis dan keuangan proyek PT IP Network Solusindo. Mencakup visualisasi Kurva S, capaian mingguan deliverable WBS, serta rekapitulasi dan rincian pengeluaran biaya proyek.');
+                : 'Dokumen resmi laporan pengendalian menyeluruh teknis dan keuangan proyek PT IP Network Solusindo. Mencakup visualisasi Kurva S, capaian mingguan deliverable WBS, serta rekapitulasi dan rincian pengeluaran biaya proyek.';
         }
 
         $data['docTitle']    = $docTitle;
@@ -629,7 +628,9 @@ class PmoController extends Controller
             unset($handoverData['last_pmo_doc_number']);
         }
 
-        if ($request->filled('doc_number')) {
+        if ($isBoqOnly) {
+            $docNumber = '';
+        } elseif ($request->filled('doc_number')) {
             // User memasukkan No. Dokumen secara manual
             $docNumber = trim((string) $request->input('doc_number'));
 
@@ -726,8 +727,9 @@ class PmoController extends Controller
             ]);
 
         $cleanTitle = \Illuminate\Support\Str::slug($project->name ?: 'laporan-proyek');
-        $safeDocNumber = preg_replace('/[\/\\\\:*?"<>|\s]+/', '-', trim((string) $docNumber));
-        $safeDocNumber = trim((string) preg_replace('/-+/', '-', $safeDocNumber), '-');
+        $safeDocNumber = !$isBoqOnly
+            ? trim((string) preg_replace('/-+/', '-', preg_replace('/[\/\\\\:*?"<>|\s]+/', '-', trim((string) $docNumber))), '-')
+            : '';
         $exportFilename = ($safeDocNumber !== '' ? $safeDocNumber : "{$prefix}-{$cleanTitle}") . '.pdf';
 
         return response($pdf->output(), 200, [

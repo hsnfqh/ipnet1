@@ -85,12 +85,12 @@
          customShowWeekly: true,
          customShowScurve: true,
          customShowExpenses: true,
-         customShowBoq: true,
+         customShowBoq: false,
          customReportNo: {{ $nextExportNumber ?? 1 }},
          exportDocNumber: '{{ $nextDocNumber ?? ('IPNET/PMO-RPT/' . ($nextExportNumber ?? 1) . '/' . ($romanMonth ?? 'XI') . '/' . ($year2 ?? now()->format('y'))) }}',
          getExportUrl(type) {
              let url = '{{ route('pmo.projects.export_pdf', $project->id) }}?type=' + type;
-             if (this.exportDocNumber && this.exportDocNumber.trim() !== '') {
+             if (type !== 'boq' && this.exportDocNumber && this.exportDocNumber.trim() !== '') {
                  url += '&doc_number=' + encodeURIComponent(this.exportDocNumber.trim());
              }
              url += '&_t=' + Date.now();
@@ -728,7 +728,7 @@
                                     Versi Lengkap
                                     <span class="text-[9px] px-1.5 py-0.2 rounded bg-red-100 text-[#8F0A0D] font-semibold">Full</span>
                                 </div>
-                                <div class="text-[10.5px] text-slate-500">Semua: Kurva S, WBS, Expenses &amp; BOQ</div>
+                                <div class="text-[10.5px] text-slate-500">Semua: Kurva S, WBS &amp; Expenses</div>
                             </div>
                         </a>
 
@@ -1629,7 +1629,7 @@
                                     Versi Lengkap
                                     <span class="text-[9px] px-1.5 py-0.2 rounded bg-red-100 text-[#8F0A0D] font-semibold">Full</span>
                                 </div>
-                                <div class="text-[10.5px] text-slate-500">Semua: Kurva S, WBS, Expenses &amp; BOQ</div>
+                                <div class="text-[10.5px] text-slate-500">Semua: Kurva S, WBS &amp; Expenses</div>
                             </div>
                         </a>
 
@@ -1856,7 +1856,7 @@
                                     Versi Lengkap
                                     <span class="text-[9px] px-1.5 py-0.2 rounded bg-red-100 text-[#8F0A0D] font-semibold">Full</span>
                                 </div>
-                                <div class="text-[10.5px] text-slate-500">Semua: Kurva S, WBS, Expenses &amp; BOQ</div>
+                                <div class="text-[10.5px] text-slate-500">Semua: Kurva S, WBS &amp; Expenses</div>
                             </div>
                         </a>
 
@@ -2432,7 +2432,7 @@
 
             <div class="flex items-center justify-between pt-3 border-t border-slate-100">
                 <button type="button" 
-                        @click="customShowWeekly = true; customShowScurve = true; customShowExpenses = true; customShowBoq = true" 
+                        @click="customShowWeekly = true; customShowScurve = true; customShowExpenses = true; customShowBoq = false" 
                         class="text-[11px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer">
                     Reset (Pilih Semua)
                 </button>
