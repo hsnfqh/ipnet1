@@ -903,12 +903,13 @@
 
             isManagedServiceProject(p) {
                 if (!p) return false;
-                const pt = String(p.project_type || '').toLowerCase();
+                if (p.handover_target === 'managed_service') return true;
                 const stage = String(p.stage || '').toLowerCase();
+                if (stage === 'operate') return true;
+                const pt = String(p.project_type || '').toLowerCase();
+                if (pt.includes('implementation') || pt.includes('implementasi') || pt.includes('one-time')) return false;
                 const msStatus = String(p.ms_handover_status || '').toLowerCase();
-                return p.handover_target === 'managed_service'
-                    || stage === 'operate'
-                    || msStatus === 'accepted'
+                return msStatus === 'accepted'
                     || msStatus === 'approved'
                     || pt.includes('managed service')
                     || pt.includes('maintenance');

@@ -42,6 +42,13 @@ class ProjectController extends Controller
         $scopeIds        = \App\Helpers\ScopeHelper::getScopeUserIds($user);
 
         $baseQuery = Project::with(['tasks.engineer:id,name', 'creator:id,name', 'division:id,name', 'pm:id,name', 'msAcceptedBy:id,name'])
+            ->whereNotIn('name', [
+                'DAY OFF', 'Day Off', 'Day Off / Cuti', 'CUTI', 'Cuti',
+                'SLA aa', 'SLA a', 'Layanan SLA & Maintenance Support', 'Cisco Training', 'Internal / Umum'
+            ])
+            ->where(function($q) {
+                $q->whereNull('client')->orWhere('client', '!=', 'Internal / Umum');
+            })
             ->where(function($q) {
                 $q->whereNull('project_type')->orWhere('project_type', '!=', 'Meeting / Internal');
             });
@@ -120,30 +127,50 @@ class ProjectController extends Controller
             // Direktur, Group Leader, Sales, PMO: Memantau seluruh portofolio proyek yang relevan
             $projects = $baseQuery->latest()->get();
         } elseif (\App\Helpers\ScopeHelper::isTeamLeader($user)) {
-            // Team Leader / Lead Engineer (Lead Network, Lead Security, Lead Maintenance):
-            // Otomatis menampilkan proyek hasil handover PMO sesuai bidang divisinya atau Lintas Divisi
+            // Team Leader / Lead Engineer (Network, Security, Maintenance):
+            // Sinkron 100% dengan daftar proyek aktif pada Dashboard Lead Engineer (Implementasi PMO & Managed Service)
             $teamUserIds = \App\Helpers\ScopeHelper::getScopeUserIds($user) ?? [];
-            $projectIdsWithTeamTasks = \App\Models\Task::whereIn('engineer_id', $teamUserIds)->pluck('project_id')->filter()->unique();
+            $projectIdsWithTeamTasks = !empty($teamUserIds)
+                ? \App\Models\Task::whereIn('engineer_id', $teamUserIds)->pluck('project_id')->filter()->unique()
+                : collect();
 
+            $divisionId = $user->division_id;
             $projects = $baseQuery
-                ->where(function($q) use ($user, $projectIdsWithTeamTasks) {
-                    if ($user->division_id) {
-                        $q->where('division_id', $user->division_id)
-                          ->orWhereNull('division_id'); // Lintas Divisi
-                    }
+                ->where(function($q) use ($user, $divisionId, $projectIdsWithTeamTasks, $teamUserIds) {
                     if ($projectIdsWithTeamTasks->isNotEmpty()) {
-                        $q->orWhereIn('id', $projectIdsWithTeamTasks);
+                        $q->whereIn('id', $projectIdsWithTeamTasks);
                     }
-                    if ($user->hasAnyRole(['Managed Service', 'Lead Maintenance', 'Maintenance', 'Lead Engineer', 'Team Leader', 'Team Leader Engineering', 'Lead Divisi'])) {
-                        $q->orWhere('project_type', 'like', '%Managed Service%')
-                          ->orWhere('project_type', 'like', '%Maintenance%')
-                          ->orWhere('handover_target', 'managed_service')
-                          ->orWhere('stage', 'Operate')
-                          ->orWhere('created_by', $user->id);
+                    if ($divisionId) {
+                        $q->orWhere('division_id', $divisionId)
+                          ->orWhere('division_id', 4)
+                          ->orWhereNull('division_id');
+                        $divName = $user->division?->name ?? '';
+                        if (stripos($divName, 'network') !== false) {
+                            $q->orWhere('handover_data', 'like', '%Tim Network%');
+                        } elseif (stripos($divName, 'security') !== false) {
+                            $q->orWhere('handover_data', 'like', '%Tim Security%');
+                        }
                     }
+                    $q->orWhere('created_by', $user->id);
+                    if (!empty($teamUserIds)) {
+                        $q->orWhereHas('tasks', fn($tq) => $tq->whereIn('engineer_id', $teamUserIds));
+                    }
+                    $q->orWhere('handover_target', 'managed_service')
+                      ->orWhere('stage', 'Operate')
+                      ->orWhere('ms_handover_status', 'Accepted')
+                      ->orWhere('project_type', 'like', '%Managed Service%')
+                      ->orWhere('project_type', 'like', '%Maintenance%');
                 })
-                ->latest()
-                ->get();
+                ->latest('updated_at')
+                ->get()
+                ->filter(function($p) {
+                    return in_array($p->handover_status, ['Approved', 'Conditional'])
+                        || in_array(strtolower($p->stage ?? ''), ['deliver', 'execution', 'closing', 'completed', 'operate'])
+                        || in_array(strtolower($p->status ?? ''), ['in progress', 'on progress', 'active'])
+                        || ($p->handover_target === 'managed_service' && in_array($p->ms_handover_status, ['Accepted', 'Approved']))
+                        || in_array($p->ms_handover_status, ['Accepted', 'Approved']);
+                })
+                ->values();
         } elseif ($isLead) {
             $projects = $baseQuery->latest()->get();
         } else {
