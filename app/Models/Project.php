@@ -198,6 +198,56 @@ class Project extends Model
         return (float) $this->expenses_list->sum('amount');
     }
 
+    public function boqItems()
+    {
+        return $this->hasMany(ProjectBoqItem::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function getBoqItemsListAttribute()
+    {
+        try {
+            ProjectBoqItem::ensureSchemaReady();
+            if (\Illuminate\Support\Facades\Schema::hasTable('project_boq_items')) {
+                $dbItems = $this->boqItems()->with('creator')->get();
+                if ($dbItems->isNotEmpty()) {
+                    return $dbItems->values()->map(function ($item, $idx) {
+                        $qty = (float) ($item->qty ?? 0);
+                        return [
+                            'id'            => $item->id,
+                            'item_no'       => ($item->item_no !== null && trim((string) $item->item_no) !== '') ? trim((string) $item->item_no) : (string) ($idx + 1),
+                            'brand'         => $item->brand ?: '-',
+                            'item'          => $item->item ?: '-',
+                            'description'   => $item->description ?: '-',
+                            'qty'           => $qty,
+                            'formatted_qty' => ProjectBoqItem::formatQty($qty),
+                            'unit'          => $item->unit ?: 'pcs',
+                            'sort_order'    => (int) ($item->sort_order ?? ($idx + 1)),
+                            'creator_name'  => $item->creator ? $item->creator->name : 'PM',
+                        ];
+                    });
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        // Fallback aman ke array JSON di handover_data tanpa mengubah data proyek yang ada
+        $jsonItems = is_array($this->handover_data) ? ($this->handover_data['boq_items'] ?? []) : [];
+        return collect($jsonItems)->values()->map(function ($item, $idx) {
+            $qty = (float) ($item['qty'] ?? 0);
+            return [
+                'id'            => $item['id'] ?? ($idx + 1),
+                'item_no'       => (!empty($item['item_no']) || ($item['item_no'] ?? '') === '0') ? (string) $item['item_no'] : (string) ($idx + 1),
+                'brand'         => !empty($item['brand']) ? $item['brand'] : '-',
+                'item'          => !empty($item['item']) ? $item['item'] : '-',
+                'description'   => !empty($item['description']) ? $item['description'] : '-',
+                'qty'           => $qty,
+                'formatted_qty' => ProjectBoqItem::formatQty($qty),
+                'unit'          => !empty($item['unit']) ? $item['unit'] : 'pcs',
+                'sort_order'    => (int) ($item['sort_order'] ?? ($idx + 1)),
+                'creator_name'  => $item['creator_name'] ?? 'PM',
+            ];
+        });
+    }
+
     public function getPmFrequencyLabelAttribute(): string
     {
         $map = [

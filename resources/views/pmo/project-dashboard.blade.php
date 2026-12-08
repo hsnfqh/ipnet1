@@ -72,7 +72,7 @@
 @endphp
 <div class="flex h-screen overflow-hidden bg-[#F8FAFC] font-sans" 
      x-data="{ 
-         activeMainTab: '{{ in_array(request('tab'), ['schedule', 'weekly_weight', 'actual_progress', 'scurve', 'expenses']) ? request('tab') : 'schedule' }}',
+         activeMainTab: '{{ in_array(request('tab'), ['schedule', 'weekly_weight', 'actual_progress', 'scurve', 'expenses', 'boq']) ? request('tab') : 'schedule' }}',
          sCurveMode: 'weekly',
          weeklyPage: {{ max(1, (int) ceil(($currentWeek ?? 1) / 6)) }},
          weeklyPerPage: 6,
@@ -119,6 +119,15 @@
          showAssignTeamModal: false,
          showQuickTaskModal: false,
          showImportExcelModal: false,
+         boqSearch: '',
+         showEditBoqModal: false,
+         editBoqId: '',
+         editBoqNo: '',
+         editBoqBrand: '',
+         editBoqItem: '',
+         editBoqDescription: '',
+         editBoqQty: 1,
+         editBoqUnit: 'pcs',
          selectedEngineerId: '',
          scheduleType: '{{ $scheduleType ?? 'waterfall' }}',
          newTaskStartingDay: {{ $maxTaskFinishDay ?? 0 }},
@@ -555,6 +564,21 @@
                         <span class="px-2 py-0.5 rounded-full text-[10px] font-bold"
                               :class="activeMainTab === 'expenses' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'">
                             {{ $expenses->count() }}
+                        </span>
+                    </button>
+
+                    {{-- Tab 6: BOQ (Bill of Quantities) --}}
+                    <button type="button" 
+                            @click="activeMainTab = 'boq'"
+                            :class="activeMainTab === 'boq' ? 'bg-[#8F0A0D] text-white font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-semibold hover:bg-slate-100'"
+                            class="px-3.5 py-2 rounded-xl text-xs transition inline-flex items-center gap-2 cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
+                        </svg>
+                        <span>BOQ</span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                              :class="activeMainTab === 'boq' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'">
+                            {{ ($boqItems ?? collect())->count() }}
                         </span>
                     </button>
                 </div>
@@ -1914,6 +1938,249 @@
                 </div>
             </div> {{-- End of Tab 5 Expenses --}}
 
+            {{-- ========================================================== --}}
+            {{-- TAB 6: BILL OF QUANTITIES (BOQ)                            --}}
+            {{-- ========================================================== --}}
+            @php
+                $boqList = $boqItems ?? collect();
+                $boqTotalQty = $boqList->sum('qty');
+            @endphp
+            <div x-show="activeMainTab === 'boq'" x-cloak class="space-y-6">
+
+                {{-- Card 1: Form Tambah Item BOQ --}}
+                <div class="ipnet-card p-5 sm:p-6 space-y-4">
+                    <div class="border-b border-[#E2E8F0] pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5">
+                            <div class="w-8 h-8 rounded-lg bg-red-50 text-[#8F0A0D] flex items-center justify-center shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <h3 class="text-sm font-bold text-[#1E293B]">Bill of Quantities (BOQ)</h3>
+                                <p class="text-xs text-slate-400 mt-0.5">Tambahkan rincian perangkat, lisensi, dan spesifikasi kebutuhan proyek</p>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-xs font-bold text-slate-700 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
+                                Total Item: {{ $boqList->count() }}
+                            </span>
+                            <span class="text-xs font-bold text-[#8F0A0D] bg-red-50/70 px-2.5 py-1 rounded-lg border border-red-200/80">
+                                Total Qty: {{ \App\Models\ProjectBoqItem::formatQty($boqTotalQty) }}
+                            </span>
+                        </div>
+                    </div>
+
+                    <form action="{{ route('pmo.projects.boq.store', $project->id) }}" method="POST" class="space-y-4">
+                        @csrf
+                        <datalist id="boq-unit-suggestions">
+                            <option value="pcs">
+                            <option value="unit">
+                            <option value="set">
+                            <option value="lot">
+                            <option value="pack">
+                            <option value="license">
+                            <option value="year">
+                            <option value="meter">
+                            <option value="box">
+                        </datalist>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
+                            {{-- Field: No --}}
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-bold text-slate-700 mb-1">No</label>
+                                <input type="text"
+                                       name="item_no"
+                                       value="{{ old('item_no') }}"
+                                       placeholder="Otomatis ({{ $boqList->count() + 1 }})"
+                                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white hover:border-slate-300 focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 transition outline-none">
+                            </div>
+
+                            {{-- Field: Brand --}}
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Brand</label>
+                                <input type="text"
+                                       name="brand"
+                                       value="{{ old('brand') }}"
+                                       placeholder="Contoh: JUNIPER"
+                                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white hover:border-slate-300 focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 transition outline-none">
+                            </div>
+
+                            {{-- Field: Item --}}
+                            <div class="sm:col-span-4">
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Item <span class="text-[#8F0A0D]">*</span></label>
+                                <input type="text"
+                                       name="item"
+                                       value="{{ old('item') }}"
+                                       required
+                                       placeholder="Contoh: SRX 2300"
+                                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-900 bg-white hover:border-slate-300 focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 transition outline-none">
+                            </div>
+
+                            {{-- Field: Qty --}}
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Qty <span class="text-[#8F0A0D]">*</span></label>
+                                <input type="number"
+                                       name="qty"
+                                       value="{{ old('qty', 1) }}"
+                                       step="any"
+                                       min="0.01"
+                                       required
+                                       placeholder="4"
+                                       class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-900 bg-white hover:border-slate-300 focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 transition outline-none">
+                            </div>
+
+                            {{-- Field: Unit --}}
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Unit <span class="text-[#8F0A0D]">*</span></label>
+                                <input type="text"
+                                       name="unit"
+                                       list="boq-unit-suggestions"
+                                       value="{{ old('unit', 'pcs') }}"
+                                       required
+                                       placeholder="pcs / unit / set"
+                                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white hover:border-slate-300 focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 transition outline-none">
+                            </div>
+
+                            {{-- Field: Description --}}
+                            <div class="sm:col-span-12">
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Description</label>
+                                <textarea name="description"
+                                          rows="2"
+                                          placeholder="Contoh: 5 year bundle with SRX2300-AC hardware, security director cloud, IDP, Application Security*, and ATP Cloud"
+                                          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white hover:border-slate-300 focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 transition outline-none resize-y">{{ old('description') }}</textarea>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end pt-1">
+                            <button type="submit"
+                                    class="px-5 py-2.5 rounded-xl btn-ipnet-primary font-bold text-xs transition inline-flex items-center justify-center gap-2 cursor-pointer shadow-xs">
+                                <svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                                </svg>
+                                <span>Tambah Item BOQ</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                {{-- Card 2: Tabel Daftar BOQ --}}
+                <div class="ipnet-card p-5 sm:p-6 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E2E8F0]">
+                        <div>
+                            <h4 class="text-xs font-bold text-[#1E293B] uppercase tracking-wider">Daftar Bill of Quantities (BOQ)</h4>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Menampilkan rincian No, Brand, Item, Description, Qty, dan Unit</p>
+                        </div>
+
+                        <div class="flex items-center gap-2.5">
+                            @if($boqList->count() > 0)
+                                <div class="relative w-full sm:w-64">
+                                    <svg class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                                    </svg>
+                                    <input type="text"
+                                           x-model="boqSearch"
+                                           placeholder="Cari brand, item, atau deskripsi..."
+                                           class="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-700 bg-slate-50/70 focus:bg-white focus:border-[#8F0A0D] outline-none transition">
+                                </div>
+                            @endif
+                            <span class="text-xs font-semibold text-slate-500 whitespace-nowrap">{{ $boqList->count() }} Item</span>
+                        </div>
+                    </div>
+
+                    @if($boqList->count() > 0)
+                        <div class="overflow-x-auto rounded-xl border border-slate-200">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">
+                                        <th class="px-3.5 py-3 text-center border-r border-slate-200 w-16">No</th>
+                                        <th class="px-3.5 py-3 border-r border-slate-200 w-36">Brand</th>
+                                        <th class="px-3.5 py-3 border-r border-slate-200 w-44">Item</th>
+                                        <th class="px-4 py-3 border-r border-slate-200 min-w-[260px]">Description</th>
+                                        <th class="px-3.5 py-3 text-center border-r border-slate-200 w-24">Qty</th>
+                                        <th class="px-3.5 py-3 text-center border-r border-slate-200 w-24">Unit</th>
+                                        <th class="px-3 py-3 text-center w-24">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-200 text-xs bg-white">
+                                    @foreach($boqList as $row)
+                                        @php
+                                            $searchHaystack = strtolower(($row['item_no'] ?? '') . ' ' . ($row['brand'] ?? '') . ' ' . ($row['item'] ?? '') . ' ' . ($row['description'] ?? '') . ' ' . ($row['unit'] ?? ''));
+                                            $boqPayload = [
+                                                'id'          => $row['id'],
+                                                'item_no'     => $row['item_no'],
+                                                'brand'       => ($row['brand'] ?? '-') === '-' ? '' : $row['brand'],
+                                                'item'        => $row['item'],
+                                                'description' => ($row['description'] ?? '-') === '-' ? '' : $row['description'],
+                                                'qty'         => $row['qty'],
+                                                'unit'        => $row['unit'],
+                                            ];
+                                        @endphp
+                                        <tr class="hover:bg-slate-50/80 transition"
+                                            x-show="!boqSearch || {{ json_encode($searchHaystack) }}.includes(boqSearch.toLowerCase())">
+                                            <td class="px-3.5 py-3 text-center font-bold text-slate-700 border-r border-slate-200 align-top">
+                                                {{ $row['item_no'] }}
+                                            </td>
+                                            <td class="px-3.5 py-3 font-bold text-slate-800 border-r border-slate-200 align-top">
+                                                @if(!empty($row['brand']) && $row['brand'] !== '-')
+                                                    <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 text-[11px] font-bold tracking-wide">
+                                                        {{ $row['brand'] }}
+                                                    </span>
+                                                @else
+                                                    <span class="text-slate-400">-</span>
+                                                @endif
+                                            </td>
+                                            <td class="px-3.5 py-3 font-bold text-slate-900 border-r border-slate-200 align-top">
+                                                {{ $row['item'] }}
+                                            </td>
+                                            <td class="px-4 py-3 text-slate-600 leading-relaxed border-r border-slate-200 align-top whitespace-pre-line">
+                                                {{ $row['description'] }}
+                                            </td>
+                                            <td class="px-3.5 py-3 text-center font-extrabold text-slate-900 border-r border-slate-200 align-top">
+                                                {{ $row['formatted_qty'] }}
+                                            </td>
+                                            <td class="px-3.5 py-3 text-center font-semibold text-slate-700 border-r border-slate-200 align-top">
+                                                {{ $row['unit'] }}
+                                            </td>
+                                            <td class="px-3 py-3 text-center align-top">
+                                                <div class="inline-flex items-center justify-center gap-1">
+                                                    <button type="button"
+                                                            data-boq="{{ json_encode($boqPayload) }}"
+                                                            @click="const b = JSON.parse($el.dataset.boq); editBoqId = b.id; editBoqNo = b.item_no; editBoqBrand = b.brand; editBoqItem = b.item; editBoqDescription = b.description; editBoqQty = b.qty; editBoqUnit = b.unit; showEditBoqModal = true;"
+                                                            title="Edit Item BOQ"
+                                                            class="p-1.5 rounded-lg text-slate-400 hover:text-[#8F0A0D] hover:bg-red-50 transition cursor-pointer">
+                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                                                        </svg>
+                                                    </button>
+                                                    <form action="{{ route('pmo.projects.boq.destroy', [$project->id, $row['id']]) }}" method="POST" onsubmit="return confirm('Hapus item BOQ ini?')">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button type="submit"
+                                                                class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                                                                title="Hapus Item BOQ">
+                                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                                            </svg>
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @else
+                        <div class="text-center py-8 text-slate-400 text-xs font-medium border border-dashed border-slate-200 rounded-xl bg-slate-50/50">
+                            Belum ada item BOQ yang ditambahkan untuk proyek ini. Gunakan form di atas untuk menambahkan No, Brand, Item, Description, Qty, dan Unit.
+                        </div>
+                    @endif
+                </div>
+
+            </div> {{-- End of Tab 6 BOQ --}}
+
         </div>
     </div>
 
@@ -2107,6 +2374,98 @@
                     </a>
                 </div>
             </div>
+        </div>
+    </div>
+
+<!-- ========================================================== -->
+    <!-- MODAL EDIT ITEM BOQ                                        -->
+    <!-- ========================================================== -->
+    <div x-show="showEditBoqModal"
+         x-transition.opacity
+         style="display: none;"
+         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-lg w-full p-5 sm:p-6 space-y-4"
+             @click.away="showEditBoqModal = false">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-red-50 text-[#8F0A0D] flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900">Edit Item BOQ</h3>
+                        <p class="text-xs text-slate-400 mt-0.5">Perbarui detail No, Brand, Item, Description, Qty, dan Unit</p>
+                    </div>
+                </div>
+                <button type="button" @click="showEditBoqModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <form :action="'{{ route('pmo.projects.boq.update', [$project->id, '__BOQ_ID__']) }}'.replace('__BOQ_ID__', editBoqId)" method="POST" class="space-y-3.5">
+                @csrf
+                @method('PUT')
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <div class="sm:col-span-3">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">No</label>
+                        <input type="text"
+                               name="item_no"
+                               x-model="editBoqNo"
+                               class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:border-[#8F0A0D] outline-none">
+                    </div>
+                    <div class="sm:col-span-4">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Brand</label>
+                        <input type="text"
+                               name="brand"
+                               x-model="editBoqBrand"
+                               class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:border-[#8F0A0D] outline-none">
+                    </div>
+                    <div class="sm:col-span-5">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Item <span class="text-[#8F0A0D]">*</span></label>
+                        <input type="text"
+                               name="item"
+                               x-model="editBoqItem"
+                               required
+                               class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-900 bg-white focus:border-[#8F0A0D] outline-none">
+                    </div>
+                    <div class="sm:col-span-6">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Qty <span class="text-[#8F0A0D]">*</span></label>
+                        <input type="number"
+                               name="qty"
+                               x-model="editBoqQty"
+                               step="any"
+                               min="0.01"
+                               required
+                               class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-900 bg-white focus:border-[#8F0A0D] outline-none">
+                    </div>
+                    <div class="sm:col-span-6">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Unit <span class="text-[#8F0A0D]">*</span></label>
+                        <input type="text"
+                               name="unit"
+                               list="boq-unit-suggestions"
+                               x-model="editBoqUnit"
+                               required
+                               class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:border-[#8F0A0D] outline-none">
+                    </div>
+                    <div class="sm:col-span-12">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Description</label>
+                        <textarea name="description"
+                                  rows="3"
+                                  x-model="editBoqDescription"
+                                  class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:border-[#8F0A0D] outline-none resize-y"></textarea>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button type="button" @click="showEditBoqModal = false" class="px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 transition cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="submit" class="px-4 py-2 text-xs font-bold rounded-xl btn-ipnet-primary transition shadow-xs cursor-pointer">
+                        Simpan Perubahan
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 

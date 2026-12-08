@@ -1307,6 +1307,9 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/projects/create-manual', [PmoController::class, 'storeManualProject'])->name('pmo.projects.store_manual');
         Route::post('/projects/{project}/expenses', [PmoController::class, 'storeExpense'])->name('pmo.projects.expenses.store');
         Route::delete('/projects/{project}/expenses/{expenseId}', [PmoController::class, 'destroyExpense'])->name('pmo.projects.expenses.destroy');
+        Route::post('/projects/{project}/boq', [PmoController::class, 'storeBoqItem'])->name('pmo.projects.boq.store');
+        Route::put('/projects/{project}/boq/{boqId}', [PmoController::class, 'updateBoqItem'])->name('pmo.projects.boq.update');
+        Route::delete('/projects/{project}/boq/{boqId}', [PmoController::class, 'destroyBoqItem'])->name('pmo.projects.boq.destroy');
         Route::post('/projects/{project}/stage', [PmoController::class, 'updateStage'])->name('pmo.stage.update');
         Route::post('/projects/{project}/documents', [PmoController::class, 'updateDocuments'])->name('pmo.documents.update');
         Route::post('/projects/{project}/update-documents', [PmoController::class, 'updateDocuments'])->name('pmo.documents.update_documents');

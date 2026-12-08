@@ -946,6 +946,7 @@ class PmoController extends Controller
 
         $contractValue = (float) ($project->contract_value ?: ($project->quotation_amount ?: 0));
         $expenses = $project->expenses_list;
+        $boqItems = $project->boq_items_list;
         $totalSpend = (float) $expenses->sum('amount');
         $remainingBudget = max(0, $contractValue - $totalSpend);
         $spendPercentage = $contractValue > 0 ? min(100, round(($totalSpend / $contractValue) * 100, 1)) : 0;
@@ -1898,6 +1899,7 @@ class PmoController extends Controller
             'isPmoUser',
             'contractValue',
             'expenses',
+            'boqItems',
             'totalSpend',
             'remainingBudget',
             'spendPercentage',
@@ -2413,6 +2415,174 @@ class PmoController extends Controller
 
         return redirect()->route('pmo.projects.show', $project->id)
             ->with('success', 'Catatan pengeluaran berhasil dihapus.');
+    }
+
+    /**
+     * Tambah Item BOQ Proyek
+     */
+    public function storeBoqItem(Request $request, Project $project)
+    {
+        if ($request->has('qty')) {
+            $rawQty = str_replace(',', '.', trim((string) $request->input('qty')));
+            $request->merge(['qty' => $rawQty]);
+        }
+
+        $validated = $request->validate([
+            'item_no'     => 'nullable|string|max:50',
+            'brand'       => 'nullable|string|max:150',
+            'item'        => 'required|string|max:255',
+            'description' => 'nullable|string|max:5000',
+            'qty'         => 'required|numeric|min:0.01',
+            'unit'        => 'required|string|max:50',
+        ]);
+
+        $user = auth()->user();
+        $itemNo = isset($validated['item_no']) ? trim((string) $validated['item_no']) : '';
+
+        try {
+            \App\Models\ProjectBoqItem::ensureSchemaReady();
+            if (\Illuminate\Support\Facades\Schema::hasTable('project_boq_items')) {
+                $existingCount = \App\Models\ProjectBoqItem::where('project_id', $project->id)->count();
+                $nextOrder = ((int) \App\Models\ProjectBoqItem::where('project_id', $project->id)->max('sort_order')) + 1;
+
+                \App\Models\ProjectBoqItem::create([
+                    'project_id'  => $project->id,
+                    'item_no'     => $itemNo !== '' ? $itemNo : (string) ($existingCount + 1),
+                    'brand'       => !empty(trim((string) ($validated['brand'] ?? ''))) ? trim((string) $validated['brand']) : null,
+                    'item'        => trim((string) $validated['item']),
+                    'description' => !empty(trim((string) ($validated['description'] ?? ''))) ? trim((string) $validated['description']) : null,
+                    'qty'         => (float) $validated['qty'],
+                    'unit'        => trim((string) $validated['unit']),
+                    'sort_order'  => $nextOrder,
+                    'created_by'  => $user ? $user->id : null,
+                ]);
+
+                return redirect()->route('pmo.projects.show', ['project' => $project->id, 'tab' => 'boq'])
+                    ->with('success', 'Item BOQ berhasil ditambahkan!');
+            }
+        } catch (\Throwable $e) {}
+
+        // Fallback JSON di handover_data tanpa menyentuh data lainnya
+        $handoverData = is_array($project->handover_data) ? $project->handover_data : [];
+        $boqItems = $handoverData['boq_items'] ?? [];
+        $maxId = 0;
+        foreach ($boqItems as $row) {
+            $maxId = max($maxId, (int) ($row['id'] ?? 0));
+        }
+        $nextId = $maxId + 1;
+
+        $boqItems[] = [
+            'id'           => $nextId,
+            'item_no'      => $itemNo !== '' ? $itemNo : (string) (count($boqItems) + 1),
+            'brand'        => !empty(trim((string) ($validated['brand'] ?? ''))) ? trim((string) $validated['brand']) : '-',
+            'item'         => trim((string) $validated['item']),
+            'description'  => !empty(trim((string) ($validated['description'] ?? ''))) ? trim((string) $validated['description']) : '-',
+            'qty'          => (float) $validated['qty'],
+            'unit'         => trim((string) $validated['unit']),
+            'sort_order'   => count($boqItems) + 1,
+            'creator_name' => $user ? $user->name : 'PM',
+            'created_at'   => now()->toDateTimeString(),
+        ];
+        $handoverData['boq_items'] = $boqItems;
+        $project->handover_data = $handoverData;
+        $project->save();
+
+        return redirect()->route('pmo.projects.show', ['project' => $project->id, 'tab' => 'boq'])
+            ->with('success', 'Item BOQ berhasil ditambahkan!');
+    }
+
+    /**
+     * Perbarui Item BOQ Proyek
+     */
+    public function updateBoqItem(Request $request, Project $project, $boqId)
+    {
+        if ($request->has('qty')) {
+            $rawQty = str_replace(',', '.', trim((string) $request->input('qty')));
+            $request->merge(['qty' => $rawQty]);
+        }
+
+        $validated = $request->validate([
+            'item_no'     => 'nullable|string|max:50',
+            'brand'       => 'nullable|string|max:150',
+            'item'        => 'required|string|max:255',
+            'description' => 'nullable|string|max:5000',
+            'qty'         => 'required|numeric|min:0.01',
+            'unit'        => 'required|string|max:50',
+        ]);
+
+        $itemNo = isset($validated['item_no']) ? trim((string) $validated['item_no']) : '';
+
+        try {
+            \App\Models\ProjectBoqItem::ensureSchemaReady();
+            if (\Illuminate\Support\Facades\Schema::hasTable('project_boq_items')) {
+                $boq = \App\Models\ProjectBoqItem::where('project_id', $project->id)->find($boqId);
+                if ($boq) {
+                    $boq->update([
+                        'item_no'     => $itemNo !== '' ? $itemNo : $boq->item_no,
+                        'brand'       => !empty(trim((string) ($validated['brand'] ?? ''))) ? trim((string) $validated['brand']) : null,
+                        'item'        => trim((string) $validated['item']),
+                        'description' => !empty(trim((string) ($validated['description'] ?? ''))) ? trim((string) $validated['description']) : null,
+                        'qty'         => (float) $validated['qty'],
+                        'unit'        => trim((string) $validated['unit']),
+                    ]);
+
+                    return redirect()->route('pmo.projects.show', ['project' => $project->id, 'tab' => 'boq'])
+                        ->with('success', 'Item BOQ berhasil diperbarui!');
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        // Fallback JSON di handover_data
+        $handoverData = is_array($project->handover_data) ? $project->handover_data : [];
+        $boqItems = $handoverData['boq_items'] ?? [];
+        foreach ($boqItems as &$row) {
+            if (($row['id'] ?? null) == $boqId) {
+                $row['item_no']     = $itemNo !== '' ? $itemNo : ($row['item_no'] ?? '');
+                $row['brand']       = !empty(trim((string) ($validated['brand'] ?? ''))) ? trim((string) $validated['brand']) : '-';
+                $row['item']        = trim((string) $validated['item']);
+                $row['description'] = !empty(trim((string) ($validated['description'] ?? ''))) ? trim((string) $validated['description']) : '-';
+                $row['qty']         = (float) $validated['qty'];
+                $row['unit']        = trim((string) $validated['unit']);
+                break;
+            }
+        }
+        unset($row);
+        $handoverData['boq_items'] = $boqItems;
+        $project->handover_data = $handoverData;
+        $project->save();
+
+        return redirect()->route('pmo.projects.show', ['project' => $project->id, 'tab' => 'boq'])
+            ->with('success', 'Item BOQ berhasil diperbarui!');
+    }
+
+    /**
+     * Hapus Item BOQ Proyek
+     */
+    public function destroyBoqItem(Request $request, Project $project, $boqId)
+    {
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('project_boq_items')) {
+                $boq = \App\Models\ProjectBoqItem::where('project_id', $project->id)->find($boqId);
+                if ($boq) {
+                    $boq->delete();
+                    return redirect()->route('pmo.projects.show', ['project' => $project->id, 'tab' => 'boq'])
+                        ->with('success', 'Item BOQ berhasil dihapus.');
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        // Fallback JSON di handover_data
+        $handoverData = is_array($project->handover_data) ? $project->handover_data : [];
+        $boqItems = $handoverData['boq_items'] ?? [];
+        $filtered = array_values(array_filter($boqItems, function ($item) use ($boqId) {
+            return ($item['id'] ?? null) != $boqId;
+        }));
+        $handoverData['boq_items'] = $filtered;
+        $project->handover_data = $handoverData;
+        $project->save();
+
+        return redirect()->route('pmo.projects.show', ['project' => $project->id, 'tab' => 'boq'])
+            ->with('success', 'Item BOQ berhasil dihapus.');
     }
 
     /**
@@ -4183,6 +4353,10 @@ class PmoController extends Controller
 
             if (\Illuminate\Support\Facades\Schema::hasTable('project_expenses')) {
                 \Illuminate\Support\Facades\DB::table('project_expenses')->where('project_id', $project->id)->delete();
+            }
+
+            if (\Illuminate\Support\Facades\Schema::hasTable('project_boq_items')) {
+                \Illuminate\Support\Facades\DB::table('project_boq_items')->where('project_id', $project->id)->delete();
             }
 
             if (\Illuminate\Support\Facades\Schema::hasTable('project_documents')) {
