@@ -2112,9 +2112,7 @@
                                                     <td class="px-3 py-2.5 font-bold text-slate-900 border-r border-slate-200 align-top">
                                                         {{ $locRow['location_name'] }}
                                                     </td>
-                                                    <td class="px-3.5 py-2.5 text-slate-600 leading-relaxed border-r border-slate-200 align-top whitespace-pre-line">
-                                                        {{ $locRow['address'] }}
-                                                    </td>
+                                                    <td class="px-3.5 py-2.5 text-slate-600 leading-relaxed border-r border-slate-200 align-top">{!! nl2br(e(trim((string) ($locRow['address'] ?? '-')))) !!}</td>
                                                     <td class="px-2.5 py-2.5 text-center align-top">
                                                         <div class="inline-flex items-center justify-center gap-1">
                                                             <button type="button"
@@ -2340,9 +2338,7 @@
                                             <td class="px-3.5 py-3 font-bold text-slate-900 border-r border-slate-200 align-top">
                                                 {{ $row['item'] }}
                                             </td>
-                                            <td class="px-4 py-3 text-slate-600 leading-relaxed border-r border-slate-200 align-top whitespace-pre-line">
-                                                {{ $row['description'] }}
-                                            </td>
+                                            <td class="px-4 py-3 text-slate-600 leading-relaxed border-r border-slate-200 align-top">{!! nl2br(e(trim((string) ($row['description'] ?? '-')))) !!}</td>
                                             <td class="px-3.5 py-3 text-center font-extrabold text-slate-900 border-r border-slate-200 align-top">
                                                 {{ $row['formatted_qty'] }}
                                             </td>
