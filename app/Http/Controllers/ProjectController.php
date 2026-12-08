@@ -41,7 +41,7 @@ class ProjectController extends Controller
         $canEditProgress = !$isExecutive && (\App\Helpers\ScopeHelper::isTeamLeader($user) || \App\Helpers\ScopeHelper::isManagerial($user));
         $scopeIds        = \App\Helpers\ScopeHelper::getScopeUserIds($user);
 
-        $baseQuery = Project::with(['tasks.engineer:id,name', 'creator:id,name', 'division:id,name', 'pm:id,name'])
+        $baseQuery = Project::with(['tasks.engineer:id,name', 'creator:id,name', 'division:id,name', 'pm:id,name', 'msAcceptedBy:id,name'])
             ->where(function($q) {
                 $q->whereNull('project_type')->orWhere('project_type', '!=', 'Meeting / Internal');
             });
@@ -134,7 +134,7 @@ class ProjectController extends Controller
                     if ($projectIdsWithTeamTasks->isNotEmpty()) {
                         $q->orWhereIn('id', $projectIdsWithTeamTasks);
                     }
-                    if ($user->hasAnyRole(['Managed Service', 'Lead Maintenance', 'Maintenance'])) {
+                    if ($user->hasAnyRole(['Managed Service', 'Lead Maintenance', 'Maintenance', 'Lead Engineer', 'Team Leader', 'Team Leader Engineering', 'Lead Divisi'])) {
                         $q->orWhere('project_type', 'like', '%Managed Service%')
                           ->orWhere('project_type', 'like', '%Maintenance%')
                           ->orWhere('handover_target', 'managed_service')

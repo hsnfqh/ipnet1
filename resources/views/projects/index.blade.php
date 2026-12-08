@@ -93,8 +93,7 @@
                     <select x-model="typeFilter" @change="currentPage = 1" 
                             class="w-full sm:w-52 px-3 py-2 rounded-xl border border-[#CBD5E1] text-[12.5px] font-semibold text-[#1E293B] bg-white outline-none hover:border-[#94A3B8] focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 transition-all shadow-xs cursor-pointer">
                         <option value="Semua">Semua Tipe Proyek</option>
-                        <option value="One-Time Project">One-Time Project</option>
-                        <option value="Maintenance Berkala">Maintenance Berkala</option>
+                        <option value="Implementasi">Implementasi</option>
                         <option value="Managed Service">Managed Service</option>
                     </select>
 
@@ -145,15 +144,15 @@
                                                 </span>
                                             </template>
                                         </div>
-                                        <div class="flex items-center gap-1.5 mt-0.5">
+                                        <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                                            <span class="inline-block text-[10.5px] font-bold px-2 py-0.5 rounded border"
+                                                  :class="isManagedServiceProject(project) ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-red-50 text-[#8F0A0D] border-red-200'"
+                                                  x-text="getProjectCategory(project)"></span>
                                             <template x-if="project.visit_schedule && project.visit_schedule !== 'None' && project.visit_schedule !== '-'">
                                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10.5px] font-medium bg-[#EEF2FF] text-[#4F46E5] border border-[#E0E7FF]" title="Proyek dengan jadwal visit berkala">
                                                     <svg class="w-3 h-3 text-[#4F46E5]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                                                     <span x-text="'Visit: ' + project.visit_schedule"></span>
                                                 </span>
-                                            </template>
-                                            <template x-if="!project.visit_schedule || project.visit_schedule === 'None' || project.visit_schedule === '-'">
-                                                <span class="inline-block text-[10.5px] font-normal text-[#64748B] bg-[#F1F5F9] px-2 py-0.5 rounded border border-[#E2E8F0]" x-text="project.project_type || 'One-Time Project'"></span>
                                             </template>
                                         </div>
                                     </td>
@@ -164,6 +163,12 @@
                                         <div class="text-[11.5px] text-[#64748B] flex items-center gap-1.5 mt-0.5">
                                             <span class="text-[#94A3B8]">Sales:</span>
                                             <span class="text-[#475569]" x-text="project.sales_name || '-'"></span>
+                                        </div>
+                                        <div class="text-[11px] flex items-center gap-1.5 mt-0.5">
+                                            <span class="text-[#94A3B8]" x-text="isManagedServiceProject(project) ? 'PIC MS:' : 'PM:'"></span>
+                                            <span class="font-medium"
+                                                  :class="isManagedServiceProject(project) ? 'text-emerald-700' : 'text-[#475569]'"
+                                                  x-text="isManagedServiceProject(project) ? (project.ms_accepted_by?.name || 'Tim Managed Service') : (project.pm?.name || 'Tim PMO')"></span>
                                         </div>
                                     </td>
 
@@ -385,9 +390,8 @@
                                                 </label>
                                                 <select x-model="form.project_type"
                                                         class="w-full py-2.5 px-3.5 text-[13px] bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl focus:outline-none focus:border-[#8F0A0D] focus:ring-2 focus:ring-[#8F0A0D]/10 focus:bg-white transition text-[#1E293B] cursor-pointer">
-                                                    <option value="One-Time Project">One-Time Project / Deployment</option>
-                                                    <option value="Maintenance Berkala">Maintenance Berkala / SLA</option>
-                                                    <option value="Managed Service">Managed Service &amp; Support</option>
+                                                    <option value="Implementasi">Implementasi (PMO / Deployment)</option>
+                                                    <option value="Managed Service">Managed Service (Pemeliharaan / SLA)</option>
                                                 </select>
                                             </div>
                                             <div>
@@ -671,7 +675,7 @@
                                         Tipe & Jadwal Visit
                                     </div>
                                     <div class="font-bold text-[#1E293B]">
-                                        <span x-text="detailProject?.project_type || 'One-Time Project'"></span>
+                                        <span x-text="detailProject ? getProjectCategory(detailProject) : 'Implementasi'"></span>
                                         <template x-if="detailProject?.visit_schedule && detailProject.visit_schedule !== 'None'">
                                             <span class="text-[#4F46E5] block text-[11.5px] mt-0.5" x-text="'• Visit: ' + detailProject.visit_schedule"></span>
                                         </template>
@@ -886,7 +890,7 @@
                 name: '',
                 client: '',
                 sales_name: '',
-                project_type: 'One-Time Project',
+                project_type: 'Implementasi',
                 visit_schedule: 'None',
                 location: '',
                 description: '',
@@ -897,6 +901,23 @@
             },
             detailProject: null,
 
+            isManagedServiceProject(p) {
+                if (!p) return false;
+                const pt = String(p.project_type || '').toLowerCase();
+                const stage = String(p.stage || '').toLowerCase();
+                const msStatus = String(p.ms_handover_status || '').toLowerCase();
+                return p.handover_target === 'managed_service'
+                    || stage === 'operate'
+                    || msStatus === 'accepted'
+                    || msStatus === 'approved'
+                    || pt.includes('managed service')
+                    || pt.includes('maintenance');
+            },
+
+            getProjectCategory(p) {
+                return this.isManagedServiceProject(p) ? 'Managed Service' : 'Implementasi';
+            },
+
             get filteredProjects() {
                 return this.projects.filter(p => {
                     if (p.project_type === 'Meeting / Internal') return false;
@@ -906,7 +927,7 @@
                                        (p.sales_name || '').toLowerCase().includes(s) ||
                                        (p.location || '').toLowerCase().includes(s);
                     const matchStatus = this.statusFilter === 'Semua' || p.status === this.statusFilter;
-                    const matchType = this.typeFilter === 'Semua' || (p.project_type || 'One-Time Project') === this.typeFilter;
+                    const matchType = this.typeFilter === 'Semua' || this.getProjectCategory(p) === this.typeFilter;
                     return matchSearch && matchStatus && matchType;
                 });
             },
@@ -965,7 +986,7 @@
                         name: project.name || '',
                         client: project.client || '',
                         sales_name: project.sales_name || '',
-                        project_type: project.project_type || 'One-Time Project',
+                        project_type: this.getProjectCategory(project),
                         sla_tier: project.sla_tier || '',
                         visit_schedule: project.visit_schedule || 'None',
                         location: project.location || '',
@@ -982,7 +1003,7 @@
                         name: '',
                         client: '',
                         sales_name: '',
-                        project_type: 'One-Time Project',
+                        project_type: 'Implementasi',
                         sla_tier: '',
                         visit_schedule: 'None',
                         location: '',
