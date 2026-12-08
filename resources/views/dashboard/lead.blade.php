@@ -1033,9 +1033,13 @@
                                                                     {{ $p->so_code }}
                                                                 </span>
                                                             @endif
-                                                            @if($p->handover_target === 'managed_service' || strtolower($p->stage ?? '') === 'operate')
-                                                                <span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                            @if($isMsLeadProj)
+                                                                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
                                                                     Managed Service
+                                                                </span>
+                                                            @else
+                                                                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-red-50 text-[#8F0A0D] border border-red-200 whitespace-nowrap">
+                                                                    Implementasi
                                                                 </span>
                                                             @endif
                                                         </div>
