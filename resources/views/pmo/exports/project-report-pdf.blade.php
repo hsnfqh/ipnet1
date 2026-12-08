@@ -565,9 +565,7 @@
     {{-- ══════════════════════════════════════════════════════════ --}}
     {{-- SECTION D: RINGKASAN ANGGARAN & PENGELUARAN                --}}
     {{-- ══════════════════════════════════════════════════════════ --}}
-    @if(!empty($showScurve) || !empty($showWeekly))
     <div class="section-spacer"></div>
-    @endif
 
     @php
         $expLetter = chr($secAscii++);
@@ -657,9 +655,7 @@
     {{-- ══════════════════════════════════════════════════════════ --}}
     {{-- SECTION BOQ: DAFTAR BILL OF QUANTITIES (BOQ) PROYEK        --}}
     {{-- ══════════════════════════════════════════════════════════ --}}
-    @if(!empty($showScurve) || !empty($showWeekly) || !empty($showExpenses))
     <div class="section-spacer"></div>
-    @endif
 
     @php
         $boqLetter = chr($secAscii++);
