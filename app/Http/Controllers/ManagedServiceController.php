@@ -1689,6 +1689,7 @@ class ManagedServiceController extends Controller
             'created_by'    => $ticket->created_by ?: (auth()->id() ?: 1),
         ];
         if ($existingTask) {
+            unset($taskPayload['created_by']);
             $existingTask->update($taskPayload);
             $task = $existingTask;
         } else {
@@ -2962,7 +2963,7 @@ class ManagedServiceController extends Controller
             }
             $schedule->update($scheduleData);
         } else {
-            $scheduleData['created_by'] = auth()->id() ?: 1;
+            $scheduleData['created_by'] = $cycle->pic_ms_id ?: ($cycle->lead_engineer_id ?: ($project?->created_by ?: (auth()->id() ?: 1)));
             $schedule = Schedule::create($scheduleData);
         }
 
@@ -3004,7 +3005,6 @@ class ManagedServiceController extends Controller
                 'progress'      => $taskProgress,
                 'engineer_id'   => $engineerId,
                 'description'   => "Jadwal Preventive Maintenance ({$cycle->cycle_label}) proyek '{$project?->name}'. Catatan teknis: " . ($cycle->activity_notes ?: 'Pemeriksaan rutin perangkat, backup konfigurasi, & uji performa jaringan.'),
-                'created_by'    => auth()->id() ?: 1,
             ];
 
             if ($pmTask) {
@@ -3013,6 +3013,7 @@ class ManagedServiceController extends Controller
                 }
                 $pmTask->update($taskData);
             } else {
+                $taskData['created_by'] = $cycle->pic_ms_id ?: ($cycle->lead_engineer_id ?: ($project?->created_by ?: (auth()->id() ?: 1)));
                 $pmTask = Task::create($taskData);
             }
 

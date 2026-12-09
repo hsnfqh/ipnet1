@@ -174,14 +174,30 @@ class ProjectController extends Controller
         } elseif ($isLead) {
             $projects = $baseQuery->latest()->get();
         } else {
-            // Field Engineer non-lead: Hanya melihat project yang ditugaskan Lead kepadanya
-            $projectIds = \App\Models\Task::whereIn('engineer_id', $scopeIds)
+            // Field Engineer non-lead: Hanya melihat project dan task yang ditugaskan Lead kepadanya
+            $hasTaskUser = \Illuminate\Support\Facades\Schema::hasTable('task_user');
+            $projectIds = \App\Models\Task::where(function($q) use ($user, $hasTaskUser) {
+                    $q->where('engineer_id', $user->id);
+                    if ($hasTaskUser) {
+                        $q->orWhereHas('engineers', fn($sq) => $sq->where('users.id', $user->id));
+                    }
+                })
                 ->pluck('project_id')
+                ->filter()
                 ->unique();
             $projects = $baseQuery
                 ->whereIn('id', $projectIds)
                 ->latest()
-                ->get();
+                ->get()
+                ->each(function($proj) use ($user) {
+                    // Batasi daftar task di project hanya milik engineer yang bersangkutan
+                    $ownTasks = $proj->tasks->filter(function($t) use ($user) {
+                        if ((int) $t->engineer_id === (int) $user->id) return true;
+                        if ($t->relationLoaded('engineers') && $t->engineers->contains('id', $user->id)) return true;
+                        return false;
+                    })->values();
+                    $proj->setRelation('tasks', $ownTasks);
+                });
         }
 
         if ($isExecutive) {
@@ -304,6 +320,31 @@ class ProjectController extends Controller
             };
         }
         $project->load($relations);
+
+        // Pembatasan hak akses untuk Engineer non-lead: hanya boleh melihat proyek & task yang ditugaskan ke dirinya sendiri
+        $authUser = auth()->user();
+        $isPrivilegedViewer = !$authUser
+            || \App\Helpers\ScopeHelper::isGlobal($authUser)
+            || \App\Helpers\ScopeHelper::isCommercial($authUser)
+            || \App\Helpers\ScopeHelper::isPmo($authUser)
+            || \App\Helpers\ScopeHelper::isTeamLeader($authUser)
+            || \App\Helpers\ScopeHelper::isManagerial($authUser)
+            || \App\Helpers\ScopeHelper::isMaintenance($authUser)
+            || $authUser->hasAnyRole(['Super Admin', 'Admin', 'Tech.Develop', 'Tech Develop', 'CRO', 'Customer Relation Officer']);
+
+        if (!$isPrivilegedViewer) {
+            $ownTasks = $project->tasks->filter(function($t) use ($authUser) {
+                if ((int) $t->engineer_id === (int) $authUser->id) return true;
+                if ($t->relationLoaded('engineers') && $t->engineers->contains('id', $authUser->id)) return true;
+                return false;
+            })->values();
+
+            if ($ownTasks->isEmpty() && (int) $project->created_by !== (int) $authUser->id) {
+                abort(403, 'Anda hanya dapat mengakses proyek dan tugas yang ditugaskan kepada Anda.');
+            }
+
+            $project->setRelation('tasks', $ownTasks);
+        }
 
         $documentFlow = [];
         if (request()->wantsJson() || request()->isJson() || request()->ajax()) {

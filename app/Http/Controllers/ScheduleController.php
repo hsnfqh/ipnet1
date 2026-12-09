@@ -259,27 +259,39 @@ class ScheduleController extends Controller
                 $q->orWhereIn('category', ['Preventive Maintenance', 'Corrective Maintenance', 'Ticket']);
             });
         } elseif ($scopeIds !== null) {
-            // Engineer Delivery / Umum: Putus total dari jadwal internal maintenance
-            $schedulesQuery->where(function($q) use ($scopeIds, $user, $hasScheduleUser) {
-                if (count($scopeIds) === 1) {
-                    $q->where('engineer_id', $scopeIds[0]);
+            // Engineer Delivery / Umum: Putus total dari jadwal internal maintenance.
+            // Pembatasan ketat: Engineer biasa hanya melihat jadwal miliknya sendiri,
+            // sedangkan jadwal belum bertuan (unassigned) hanya tampil untuk Lead Engineer / Manajerial.
+            $canSeeUnassignedSchedules = $isLead || ScopeHelper::isTeamLeader($user) || ScopeHelper::isGlobal($user);
+            $schedulesQuery->where(function($q) use ($scopeIds, $user, $hasScheduleUser, $canSeeUnassignedSchedules) {
+                if (count($scopeIds) === 1 && !$canSeeUnassignedSchedules) {
+                    $q->where('engineer_id', $user->id);
                     if ($hasScheduleUser) {
-                        $q->orWhereHas('engineers', fn($sq) => $sq->where('users.id', $scopeIds[0]));
+                        $q->orWhereHas('engineers', fn($sq) => $sq->where('users.id', $user->id));
                     }
                 } else {
-                    $q->whereIn('engineer_id', $scopeIds);
-                    if ($hasScheduleUser) {
-                        $q->orWhereHas('engineers', fn($sq) => $sq->whereIn('users.id', $scopeIds));
+                    if (count($scopeIds) === 1) {
+                        $q->where('engineer_id', $scopeIds[0]);
+                        if ($hasScheduleUser) {
+                            $q->orWhereHas('engineers', fn($sq) => $sq->where('users.id', $scopeIds[0]));
+                        }
+                    } else {
+                        $q->whereIn('engineer_id', $scopeIds);
+                        if ($hasScheduleUser) {
+                            $q->orWhereHas('engineers', fn($sq) => $sq->whereIn('users.id', $scopeIds));
+                        }
                     }
+                    $q->orWhere('created_by', $user->id);
+                    // Tampilkan jadwal PM atau task tanpa teknisi agar Lead Engineer dapat mendelegasikan
+                    $q->orWhere(function($subQ) {
+                        $subQ->whereNull('engineer_id')
+                             ->whereIn('category', ['Task', 'Kegiatan']);
+                    });
                 }
-                $q->orWhere('created_by', $user->id);
-                // Tampilkan jadwal PM atau task tanpa teknisi agar Lead Engineer dapat mendelegasikan
-                $q->orWhere(function($subQ) {
-                    $subQ->whereNull('engineer_id')
-                         ->whereIn('category', ['Task', 'Kegiatan']);
-                });
             })
-            ->whereNotIn('engineer_id', $maintenanceUserIds);
+            ->where(function($mq) use ($maintenanceUserIds) {
+                $mq->whereNull('engineer_id')->orWhereNotIn('engineer_id', $maintenanceUserIds);
+            });
 
             if ($hasScheduleUser) {
                 $schedulesQuery->whereDoesntHave('engineers', fn($eq) => $eq->whereIn('users.id', $maintenanceUserIds));
@@ -1424,18 +1436,31 @@ class ScheduleController extends Controller
             $end = $request->get('end', now()->endOfWeek()->toDateString());
             
             $scopeIds = ScopeHelper::getScopeUserIds($user);
+            $hasScheduleUser = Schema::hasTable('schedule_user');
+            $canSeeUnassigned = ScopeHelper::isGlobal($user)
+                || ScopeHelper::isManagerial($user)
+                || ScopeHelper::isTeamLeader($user)
+                || ScopeHelper::isMaintenance($user);
             
             $activeTaskTitles = Task::pluck('title')->map(fn($t) => strtolower(trim($t)))->filter()->unique()->toArray();
 
             $schedules = Schedule::with(['project', 'engineer'])
-                ->when($scopeIds !== null, function($query) use ($scopeIds) {
-                    return $query->where(function($q) use ($scopeIds) {
+                ->when($scopeIds !== null, function($query) use ($scopeIds, $hasScheduleUser, $canSeeUnassigned) {
+                    return $query->where(function($q) use ($scopeIds, $hasScheduleUser, $canSeeUnassigned) {
                         if (count($scopeIds) === 1) {
                             $q->where('engineer_id', $scopeIds[0]);
+                            if ($hasScheduleUser) {
+                                $q->orWhereHas('engineers', fn($sq) => $sq->where('users.id', $scopeIds[0]));
+                            }
                         } else {
                             $q->whereIn('engineer_id', $scopeIds);
+                            if ($hasScheduleUser) {
+                                $q->orWhereHas('engineers', fn($sq) => $sq->whereIn('users.id', $scopeIds));
+                            }
                         }
-                        $q->orWhereNull('engineer_id');
+                        if ($canSeeUnassigned) {
+                            $q->orWhereNull('engineer_id');
+                        }
                     });
                 })
                 ->whereBetween('date', [$start, $end])

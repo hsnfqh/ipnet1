@@ -36,7 +36,10 @@
     @include('components.sidebar')
 
     <div class="flex-1 min-w-0 overflow-y-auto">
-        @include('components.topbar', ['title' => 'Penugasan Tim'])
+        @php
+            $isTeamTaskManager = ($isLead ?? false) || ($isSupervisor ?? false) || ($isDirektur ?? false) || ($isPmo ?? false);
+        @endphp
+        @include('components.topbar', ['title' => $isTeamTaskManager ? 'Penugasan Tim' : 'Tugas Saya'])
 
         <div class="p-4 sm:p-6 lg:p-7 space-y-5 max-w-[1600px] mx-auto" x-data="tasksManager()" x-init="init()">
 
@@ -47,15 +50,19 @@
                 <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 mb-4 border-b border-[#E2E8F0]">
                     <div>
                         <p class="text-[#8F0A0D] text-[12px] font-bold inline-flex items-center uppercase tracking-wider">
-                            <span class="ipnet-badge-dot"></span> MANAJEMEN PENUGASAN
+                            <span class="ipnet-badge-dot"></span> {{ $isTeamTaskManager ? 'MANAJEMEN PENUGASAN' : 'TUGAS & AKTIVITAS SAYA' }}
                         </p>
-                        <h2 class="text-[20px] font-bold text-[#1E293B] tracking-tight">Penugasan & Aktivitas Lapangan</h2>
-                        <p class="text-[13px] text-[#64748B] mt-0.5">Pantau status pengerjaan tugas, delegasi teknisi, dan verifikasi penyelesaian kegiatan</p>
+                        <h2 class="text-[20px] font-bold text-[#1E293B] tracking-tight">
+                            {{ $isTeamTaskManager ? 'Penugasan & Aktivitas Lapangan' : 'Daftar Tugas Saya' }}
+                        </h2>
+                        <p class="text-[13px] text-[#64748B] mt-0.5">
+                            {{ $isTeamTaskManager ? 'Pantau status pengerjaan tugas, delegasi teknisi, dan verifikasi penyelesaian kegiatan' : 'Pantau dan perbarui progres pekerjaan yang ditugaskan khusus kepada Anda' }}
+                        </p>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-3 shrink-0">
                         <div class="px-3.5 py-1.5 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] text-[12px] font-bold text-[#1E293B] flex items-center gap-1.5 shadow-xs">
-                            <span class="text-[#64748B]">Total Penugasan:</span>
+                            <span class="text-[#64748B]">{{ $isTeamTaskManager ? 'Total Penugasan:' : 'Total Tugas Saya:' }}</span>
                             <span class="text-[#8F0A0D] font-extrabold" x-text="tasks.length"></span>
                         </div>
 

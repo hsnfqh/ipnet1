@@ -1852,16 +1852,20 @@ class DashboardController extends Controller
             });
         }
 
-        // Jika bukan managerial/lead, batasi log milik sendiri dan log pada proyek yang terhubung (tim/shared)
+        // Jika bukan managerial/lead, batasi secara ketat hanya ke log aktivitas milik engineer itu sendiri
         if (!$isLead) {
-            $query->where(function ($q) use ($authUser, $linkedProjectIds) {
-                $q->where('user_id', $authUser->id)
-                  ->orWhere('notes', 'like', "%{$authUser->name}%");
+            if (\App\Helpers\ScopeHelper::isMaintenance($authUser)) {
+                $query->where(function ($q) use ($authUser, $linkedProjectIds) {
+                    $q->where('user_id', $authUser->id)
+                      ->orWhere('notes', 'like', "%{$authUser->name}%");
 
-                if ($linkedProjectIds->isNotEmpty()) {
-                    $q->orWhereIn('project_id', $linkedProjectIds);
-                }
-            });
+                    if ($linkedProjectIds->isNotEmpty()) {
+                        $q->orWhereIn('project_id', $linkedProjectIds);
+                    }
+                });
+            } else {
+                $query->where('user_id', $authUser->id);
+            }
         } else {
             // Managerial/Lead bisa filter per engineer tertentu
             if ($request->filled('user_id')) {

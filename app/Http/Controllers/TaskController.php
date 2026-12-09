@@ -39,7 +39,8 @@ class TaskController extends Controller
         }
 
         // Auto-sinkronkan Tiket SLA / Insiden Maintenance dan Kunjungan PM ke Daftar Tugas secara satu pintu
-        if (ScopeHelper::isMaintenance($user) || $isSupervisor || $isDirektur || true) {
+        // (Hanya dijalankan oleh level Maintenance / Lead / PMO / Manajerial agar tidak menimpa created_by oleh Engineer biasa)
+        if (ScopeHelper::isMaintenance($user) || $isTeamLeader || $isSupervisor || $isDirektur || $isPmo) {
             if (\Illuminate\Support\Facades\Schema::hasTable('managed_service_tickets')) {
                 $activeTickets = \App\Models\ManagedServiceTicket::with(['assignedEngineer', 'asset', 'project'])
                     ->whereIn('status', ['Open', 'In Progress', 'Pending Vendor', 'Resolved', 'Closed'])
@@ -137,6 +138,8 @@ class TaskController extends Controller
             }
         } catch (\Exception $e) {}
 
+        $isStrictPersonalEngineer = !$isSupervisor && !$isDirektur && !$isPmo && !$isTeamLeader && !$isLead && !ScopeHelper::isMaintenance($user);
+
         $tasks = Task::with($withRelations)
             ->where('title', 'not like', '%Implementasi Teknis%')
             ->where('title', 'not like', '%Day Off%')
@@ -155,7 +158,17 @@ class TaskController extends Controller
                   ->orWhere('name', 'like', '%Meeting%')
                   ->orWhere('name', 'like', '%meeting%');
             })
-            ->when($scopeIds !== null, function($query) use ($scopeIds, $user, $hasTaskUser) {
+            ->when($scopeIds !== null || $isStrictPersonalEngineer, function($query) use ($scopeIds, $user, $hasTaskUser, $isStrictPersonalEngineer) {
+                if ($isStrictPersonalEngineer) {
+                    // Engineer biasa hanya melihat task yang secara eksplisit ditugaskan kepada dirinya sendiri
+                    return $query->where(function($q) use ($user, $hasTaskUser) {
+                        $q->where('engineer_id', $user->id);
+                        if ($hasTaskUser) {
+                            $q->orWhereHas('engineers', fn($sq) => $sq->where('users.id', $user->id));
+                        }
+                    });
+                }
+
                 return $query->where(function($q) use ($scopeIds, $user, $hasTaskUser) {
                     if (count($scopeIds) === 1 && !ScopeHelper::isTeamLeader($user)) {
                         $q->where('engineer_id', $scopeIds[0]);
@@ -222,10 +235,15 @@ class TaskController extends Controller
         }
         $formProjects = $formProjectsQuery->orderBy('name')->get();
 
-        // Project untuk filter board (mencakup project divisi + project task yang sedang ada di board)
+        // Project untuk filter board (Engineer biasa hanya melihat proyek yang memiliki task miliknya sendiri)
         $taskProjectIds = $tasks->pluck('project_id')->filter()->unique();
-        $boardProjects = Project::whereIn('id', $taskProjectIds)->get();
-        $projects = $formProjects->merge($boardProjects)->unique('id')->values();
+        $boardProjects = Project::whereIn('id', $taskProjectIds)->orderBy('name')->get();
+        if ($isStrictPersonalEngineer) {
+            $formProjects = collect();
+            $projects = $boardProjects->values();
+        } else {
+            $projects = $formProjects->merge($boardProjects)->unique('id')->values();
+        }
 
         $engineers = ScopeHelper::getAssignableEngineers($user);
         $currentUserId = $user->id;
@@ -698,13 +716,42 @@ class TaskController extends Controller
     {
         $user     = auth()->user();
         $scopeIds = ScopeHelper::getScopeUserIds($user);
+        $hasTaskUser = Schema::hasTable('task_user');
+        $isStrictPersonalEngineer = !ScopeHelper::isGlobal($user)
+            && !ScopeHelper::isTeamLeader($user)
+            && !ScopeHelper::isManagerial($user)
+            && !ScopeHelper::isPmo($user)
+            && !ScopeHelper::isMaintenance($user);
 
         $tasks = Task::with(['project', 'engineer'])
             ->where('title', 'not like', '%Implementasi Teknis%')
-            ->when($scopeIds !== null, function($query) use ($scopeIds) {
-                return count($scopeIds) === 1
-                    ? $query->where('engineer_id', $scopeIds[0])
-                    : $query->whereIn('engineer_id', $scopeIds);
+            ->where('title', 'not like', '%Day Off%')
+            ->where('title', 'not like', '%day off%')
+            ->where('title', 'not like', '%cuti%')
+            ->where('title', 'not like', '%meeting%')
+            ->when($scopeIds !== null || $isStrictPersonalEngineer, function($query) use ($scopeIds, $user, $hasTaskUser, $isStrictPersonalEngineer) {
+                if ($isStrictPersonalEngineer) {
+                    return $query->where(function($q) use ($user, $hasTaskUser) {
+                        $q->where('engineer_id', $user->id);
+                        if ($hasTaskUser) {
+                            $q->orWhereHas('engineers', fn($sq) => $sq->where('users.id', $user->id));
+                        }
+                    });
+                }
+
+                return $query->where(function($q) use ($scopeIds, $hasTaskUser) {
+                    if (count($scopeIds) === 1) {
+                        $q->where('engineer_id', $scopeIds[0]);
+                        if ($hasTaskUser) {
+                            $q->orWhereHas('engineers', fn($sq) => $sq->where('users.id', $scopeIds[0]));
+                        }
+                    } else {
+                        $q->whereIn('engineer_id', $scopeIds);
+                        if ($hasTaskUser) {
+                            $q->orWhereHas('engineers', fn($sq) => $sq->whereIn('users.id', $scopeIds));
+                        }
+                    }
+                });
             })
             ->get();
 
