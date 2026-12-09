@@ -428,13 +428,20 @@
                         </div>
 
                         <div>
-                            <label class="block font-bold text-[#475569] uppercase tracking-wider text-[11px] mb-1.5">Tugaskan ke Teknisi PIC</label>
-                            <select name="assigned_to" x-model="activeTicket.assigned_to" class="w-full px-3.5 py-2.5 bg-white border border-[#CBD5E1] rounded-xl text-[12.5px] font-medium text-[#1E293B] focus:outline-none focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 transition cursor-pointer">
-                                <option value="">-- Pilih Teknisi --</option>
-                                @foreach($engineers as $eng)
-                                    <option value="{{ $eng->id }}">{{ $eng->name }}</option>
-                                @endforeach
-                            </select>
+                            <label class="block font-bold text-[#475569] uppercase tracking-wider text-[11px] mb-1.5">Engineer Pelaksana Lapangan</label>
+                            @if($canAssignFieldEngineer ?? false)
+                                <select name="assigned_to" x-model="activeTicket.assigned_to" class="w-full px-3.5 py-2.5 bg-white border border-[#CBD5E1] rounded-xl text-[12.5px] font-medium text-[#1E293B] focus:outline-none focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 transition cursor-pointer">
+                                    <option value="">-- Pilih Teknisi --</option>
+                                    @foreach($engineers as $eng)
+                                        <option value="{{ $eng->id }}">{{ $eng->name }}</option>
+                                    @endforeach
+                                </select>
+                            @else
+                                <div class="w-full px-3.5 py-2.5 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-[12.5px] font-semibold">
+                                    <span :class="activeTicket.assigned_engineer?.name ? 'text-emerald-700 font-bold' : 'text-amber-700'"
+                                          x-text="activeTicket.assigned_engineer?.name || 'Menunggu Penugasan Lead Engineer'"></span>
+                                </div>
+                            @endif
                         </div>
 
                         <div>

@@ -273,22 +273,32 @@
                                           class="w-full px-4 py-2.5 text-xs sm:text-[13px] font-medium text-slate-800 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl outline-none focus:bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 transition resize-none shadow-2xs"></textarea>
                             </div>
 
-                            {{-- Tugaskan ke PIC Managed Service (Internal SLA) --}}
-                            @php
-                                $engList = $engineers ?? ($maintenanceEngineers ?? collect([]));
-                            @endphp
-                            @if($engList->count() > 0)
+                            @if($canAssignFieldEngineer ?? false)
+                                @php
+                                    $engList = $engineers ?? ($maintenanceEngineers ?? collect([]));
+                                @endphp
+                                @if($engList->count() > 0)
+                                    <div>
+                                        <label class="block text-xs font-bold text-slate-700 mb-1.5">
+                                            Tugaskan ke Teknisi / Engineer (Opsional)
+                                        </label>
+                                        <select name="assigned_to"
+                                                class="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl text-xs sm:text-[12.5px] font-semibold text-[#1E293B] focus:bg-white focus:outline-none focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 transition cursor-pointer">
+                                            <option value="">-- Belum Ditugaskan (Menunggu Lead Engineer) --</option>
+                                            @foreach($engList as $eng)
+                                                <option value="{{ $eng->id }}">{{ $eng->name }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                @endif
+                            @else
                                 <div>
                                     <label class="block text-xs font-bold text-slate-700 mb-1.5">
-                                        Tugaskan ke PIC Managed Service (Opsional)
+                                        Engineer Pelaksana Lapangan
                                     </label>
-                                    <select name="assigned_to"
-                                            class="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl text-xs sm:text-[12.5px] font-semibold text-[#1E293B] focus:bg-white focus:outline-none focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 transition cursor-pointer">
-                                        <option value="">-- Tugaskan ke PIC Managed Service / Belum Ditugaskan --</option>
-                                        @foreach($engList as $eng)
-                                            <option value="{{ $eng->id }}">{{ $eng->name }}</option>
-                                        @endforeach
-                                    </select>
+                                    <div class="w-full px-3.5 py-2.5 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-xs font-semibold text-amber-700">
+                                        Penugasan Engineer Lapangan akan ditetapkan satu pintu oleh Lead Engineer
+                                    </div>
                                 </div>
                             @endif
 

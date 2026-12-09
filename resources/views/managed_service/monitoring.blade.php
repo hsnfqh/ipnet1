@@ -934,13 +934,20 @@
                         </div>
 
                         <div>
-                            <label class="block text-[12px] font-semibold text-[#334155] mb-1">PIC Field Engineer</label>
-                            <select name="assigned_engineer_id" :value="activeCycle ? activeCycle.assigned_engineer_id : ''" class="w-full px-3.5 py-2 bg-white border border-[#CBD5E1] rounded-xl text-[12.5px] text-[#1E293B] outline-none focus:border-[#8F0A0D] cursor-pointer">
-                                <option value="">Pilih Field Engineer</option>
-                                @foreach($engineers as $eng)
-                                    <option value="{{ $eng->id }}">{{ $eng->name }}</option>
-                                @endforeach
-                            </select>
+                            <label class="block text-[12px] font-semibold text-[#334155] mb-1">Engineer Pelaksana Lapangan</label>
+                            @if($canAssignFieldEngineer ?? false)
+                                <select name="assigned_engineer_id" :value="activeCycle ? activeCycle.assigned_engineer_id : ''" class="w-full px-3.5 py-2 bg-white border border-[#CBD5E1] rounded-xl text-[12.5px] text-[#1E293B] outline-none focus:border-[#8F0A0D] cursor-pointer">
+                                    <option value="">Pilih Field Engineer</option>
+                                    @foreach($engineers as $eng)
+                                        <option value="{{ $eng->id }}">{{ $eng->name }}</option>
+                                    @endforeach
+                                </select>
+                            @else
+                                <div class="w-full px-3.5 py-2 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-[12px] font-semibold">
+                                    <span :class="(activeCycle && activeCycle.assigned_engineer) ? 'text-emerald-700 font-bold' : 'text-amber-700'"
+                                          x-text="(activeCycle && activeCycle.assigned_engineer && activeCycle.assigned_engineer.name) ? activeCycle.assigned_engineer.name : 'Menunggu Penugasan Lead Engineer'"></span>
+                                </div>
+                            @endif
                         </div>
                     </div>
 
@@ -1212,13 +1219,19 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <div>
-                            <label class="block text-[12px] font-semibold text-[#334155] mb-1">PIC Field Support Engineer</label>
-                            <select name="assigned_to" class="w-full px-3.5 py-2 bg-white border border-[#CBD5E1] rounded-xl text-[12.5px] text-[#1E293B] outline-none focus:border-[#8F0A0D] cursor-pointer">
-                                <option value="">Pilih Teknisi</option>
-                                @foreach($engineers as $eng)
-                                    <option value="{{ $eng->id }}">{{ $eng->name }}</option>
-                                @endforeach
-                            </select>
+                            <label class="block text-[12px] font-semibold text-[#334155] mb-1">Engineer Pelaksana (Ditugaskan Lead)</label>
+                            @if($canAssignFieldEngineer ?? false)
+                                <select name="assigned_to" class="w-full px-3.5 py-2 bg-white border border-[#CBD5E1] rounded-xl text-[12.5px] text-[#1E293B] outline-none focus:border-[#8F0A0D] cursor-pointer">
+                                    <option value="">Pilih Teknisi</option>
+                                    @foreach($engineers as $eng)
+                                        <option value="{{ $eng->id }}">{{ $eng->name }}</option>
+                                    @endforeach
+                                </select>
+                            @else
+                                <div class="w-full px-3.5 py-2 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-[12px] font-semibold text-amber-700">
+                                    Akan diteruskan ke Lead Engineer
+                                </div>
+                            @endif
                         </div>
 
                         <div>

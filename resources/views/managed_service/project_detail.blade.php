@@ -2100,80 +2100,105 @@
                             </div>
                         </div>
 
-                        {{-- KOLOM ENGINEER: Dikelompokkan (Tim Network & Tim Security), Bentuk Dropdown, Multi-Select --}}
+                        {{-- KOLOM ENGINEER: Dikelompokkan (Tim Network & Tim Security), Bentuk Dropdown, Multi-Select (Hanya Lead Engineer) / Read-Only untuk Tim MS --}}
                         <div class="relative">
                             <div class="flex items-center justify-between mb-1">
                                 <label class="block text-xs font-semibold text-[#334155]">
                                     Engineer Pelaksana Lapangan
                                 </label>
-                                <span class="text-[10.5px] font-bold text-[#8F0A0D]" x-show="selectedEngineers.length > 0" x-text="selectedEngineers.length + ' Dipilih'"></span>
-                            </div>
-
-                            {{-- Dropdown Trigger Button --}}
-                            <button type="button" 
-                                    @click="engineerDropdownOpen = !engineerDropdownOpen" 
-                                    class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#1E293B] flex items-center justify-between text-left focus:border-[#8F0A0D] transition shadow-2xs cursor-pointer">
-                                <span class="truncate" x-text="
-                                    selectedEngineers.length === 0 
-                                        ? 'Pilih Engineer Lapangan' 
-                                        : (selectedEngineers.length === 1 
-                                            ? (allEngineerMap[selectedEngineers[0]] || '1 Engineer Dipilih') 
-                                            : selectedEngineers.length + ' Engineer Dipilih (' + selectedEngineers.map(id => allEngineerMap[id]).filter(Boolean).slice(0, 2).join(', ') + (selectedEngineers.length > 2 ? ' +' + (selectedEngineers.length - 2) : '') + ')')
-                                "></span>
-                                <svg class="w-4 h-4 text-slate-400 shrink-0 ml-1 transition-transform" :class="engineerDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                            </button>
-
-                            {{-- Menu Dropdown Dikelompokkan Berdasarkan Divisi / Bidang Keahlian --}}
-                            <div x-show="engineerDropdownOpen" 
-                                 @click.outside="engineerDropdownOpen = false" 
-                                 x-transition:enter="transition ease-out duration-100"
-                                 x-transition:enter-start="opacity-0 translate-y-1"
-                                 x-transition:enter-end="opacity-100 translate-y-0"
-                                 x-transition:leave="transition ease-in duration-75"
-                                 x-transition:leave-start="opacity-100 translate-y-0"
-                                 x-transition:leave-end="opacity-0 translate-y-1"
-                                 class="absolute left-0 right-0 top-full mt-1 bg-white border border-[#CBD5E1] rounded-xl shadow-xl z-50 max-h-60 overflow-y-auto py-1 text-xs">
-                                
-                                @foreach($groupedEngineers as $groupName => $groupUsers)
-                                    <div class="px-3 py-1.5 font-bold text-[10px] uppercase tracking-wider text-slate-400 bg-slate-50 border-y border-slate-100 first:border-t-0">
-                                        {{ $groupName }}
-                                    </div>
-                                    @foreach($groupUsers as $eng)
-                                        <div @click="
-                                                if (selectedEngineers.includes({{ $eng->id }})) {
-                                                    selectedEngineers = selectedEngineers.filter(id => id !== {{ $eng->id }});
-                                                } else {
-                                                    selectedEngineers.push({{ $eng->id }});
-                                                }
-                                             "
-                                             :class="selectedEngineers.includes({{ $eng->id }}) ? 'bg-red-50 text-[#8F0A0D] font-bold' : 'text-slate-700 hover:bg-slate-50'"
-                                             class="px-3 py-2 cursor-pointer transition flex items-center justify-between border-b border-slate-50 last:border-b-0">
-                                            <div class="flex items-center gap-2.5">
-                                                <input type="checkbox" :checked="selectedEngineers.includes({{ $eng->id }})" class="w-3.5 h-3.5 rounded text-[#8F0A0D] focus:ring-[#8F0A0D] cursor-pointer pointer-events-none">
-                                                <span class="text-xs">{{ $eng->name }}</span>
-                                            </div>
-                                            @if($eng->position)
-                                                <span class="text-[10px] text-slate-400 font-normal">{{ $eng->position }}</span>
-                                            @endif
-                                        </div>
-                                    @endforeach
-                                @endforeach
-                            </div>
-
-                            {{-- Badge / Tag Engineer Terpilih --}}
-                            <div class="flex flex-wrap gap-1.5 mt-2" x-show="selectedEngineers.length > 0">
-                                <template x-for="id in selectedEngineers" :key="id">
-                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-red-50 text-[#8F0A0D] border border-red-200 shadow-2xs">
-                                        <span x-text="allEngineerMap[id] || ('Engineer #' + id)"></span>
-                                        <button type="button" @click.stop="selectedEngineers = selectedEngineers.filter(x => x !== id)" class="hover:text-red-900 text-xs font-bold leading-none cursor-pointer p-0.5">&times;</button>
+                                @if(!($canAssignFieldEngineer ?? false))
+                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                                        Dikunci — Diisi oleh Lead Engineer
                                     </span>
-                                </template>
+                                @else
+                                    <span class="text-[10.5px] font-bold text-[#8F0A0D]" x-show="selectedEngineers.length > 0" x-text="selectedEngineers.length + ' Dipilih'"></span>
+                                @endif
                             </div>
 
-                            {{-- Hidden Inputs --}}
-                            <template x-for="id in selectedEngineers" :key="id">
-                                <input type="hidden" name="assigned_engineer_ids[]" :value="id">
-                            </template>
+                            @if($canAssignFieldEngineer ?? false)
+                                {{-- Dropdown Trigger Button --}}
+                                <button type="button" 
+                                        @click="engineerDropdownOpen = !engineerDropdownOpen" 
+                                        class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#1E293B] flex items-center justify-between text-left focus:border-[#8F0A0D] transition shadow-2xs cursor-pointer">
+                                    <span class="truncate" x-text="
+                                        selectedEngineers.length === 0 
+                                            ? 'Pilih Engineer Lapangan' 
+                                            : (selectedEngineers.length === 1 
+                                                ? (allEngineerMap[selectedEngineers[0]] || '1 Engineer Dipilih') 
+                                                : selectedEngineers.length + ' Engineer Dipilih (' + selectedEngineers.map(id => allEngineerMap[id]).filter(Boolean).slice(0, 2).join(', ') + (selectedEngineers.length > 2 ? ' +' + (selectedEngineers.length - 2) : '') + ')')
+                                    "></span>
+                                    <svg class="w-4 h-4 text-slate-400 shrink-0 ml-1 transition-transform" :class="engineerDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                </button>
+
+                                {{-- Menu Dropdown Dikelompokkan Berdasarkan Divisi / Bidang Keahlian --}}
+                                <div x-show="engineerDropdownOpen" 
+                                     @click.outside="engineerDropdownOpen = false" 
+                                     x-transition:enter="transition ease-out duration-100"
+                                     x-transition:enter-start="opacity-0 translate-y-1"
+                                     x-transition:enter-end="opacity-100 translate-y-0"
+                                     x-transition:leave="transition ease-in duration-75"
+                                     x-transition:leave-start="opacity-100 translate-y-0"
+                                     x-transition:leave-end="opacity-0 translate-y-1"
+                                     class="absolute left-0 right-0 top-full mt-1 bg-white border border-[#CBD5E1] rounded-xl shadow-xl z-50 max-h-60 overflow-y-auto py-1 text-xs">
+                                    
+                                    @foreach($groupedEngineers as $groupName => $groupUsers)
+                                        <div class="px-3 py-1.5 font-bold text-[10px] uppercase tracking-wider text-slate-400 bg-slate-50 border-y border-slate-100 first:border-t-0">
+                                            {{ $groupName }}
+                                        </div>
+                                        @foreach($groupUsers as $eng)
+                                            <div @click="
+                                                    if (selectedEngineers.includes({{ $eng->id }})) {
+                                                        selectedEngineers = selectedEngineers.filter(id => id !== {{ $eng->id }});
+                                                    } else {
+                                                        selectedEngineers.push({{ $eng->id }});
+                                                    }
+                                                 "
+                                                 :class="selectedEngineers.includes({{ $eng->id }}) ? 'bg-red-50 text-[#8F0A0D] font-bold' : 'text-slate-700 hover:bg-slate-50'"
+                                                 class="px-3 py-2 cursor-pointer transition flex items-center justify-between border-b border-slate-50 last:border-b-0">
+                                                <div class="flex items-center gap-2.5">
+                                                    <input type="checkbox" :checked="selectedEngineers.includes({{ $eng->id }})" class="w-3.5 h-3.5 rounded text-[#8F0A0D] focus:ring-[#8F0A0D] cursor-pointer pointer-events-none">
+                                                    <span class="text-xs">{{ $eng->name }}</span>
+                                                </div>
+                                                @if($eng->position)
+                                                    <span class="text-[10px] text-slate-400 font-normal">{{ $eng->position }}</span>
+                                                @endif
+                                            </div>
+                                        @endforeach
+                                    @endforeach
+                                </div>
+
+                                {{-- Badge / Tag Engineer Terpilih --}}
+                                <div class="flex flex-wrap gap-1.5 mt-2" x-show="selectedEngineers.length > 0">
+                                    <template x-for="id in selectedEngineers" :key="id">
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-red-50 text-[#8F0A0D] border border-red-200 shadow-2xs">
+                                            <span x-text="allEngineerMap[id] || ('Engineer #' + id)"></span>
+                                            <button type="button" @click.stop="selectedEngineers = selectedEngineers.filter(x => x !== id)" class="hover:text-red-900 text-xs font-bold leading-none cursor-pointer p-0.5">&times;</button>
+                                        </span>
+                                    </template>
+                                </div>
+
+                                {{-- Hidden Inputs --}}
+                                <template x-for="id in selectedEngineers" :key="id">
+                                    <input type="hidden" name="assigned_engineer_ids[]" :value="id">
+                                </template>
+                            @else
+                                {{-- Read-Only Info untuk Tim MS (tetap mempertahankan data engineer lama bila sudah terisi) --}}
+                                <div class="w-full px-3 py-2.5 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-xs text-slate-700">
+                                    <template x-if="selectedEngineers.length > 0">
+                                        <div class="flex flex-wrap gap-1.5">
+                                            <template x-for="id in selectedEngineers" :key="id">
+                                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200" x-text="allEngineerMap[id] || ('Engineer #' + id)"></span>
+                                            </template>
+                                        </div>
+                                    </template>
+                                    <template x-if="selectedEngineers.length === 0 && activeCycle && activeCycle.assigned_engineer_id && activeCycle.assigned_engineer_id != activeCycle.pic_ms_id && activeCycle.assigned_engineer_id != activeCycle.lead_engineer_id">
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200" x-text="(activeCycle.assigned_engineer && activeCycle.assigned_engineer.name) ? activeCycle.assigned_engineer.name : (allEngineerMap[activeCycle.assigned_engineer_id] || 'Engineer Terpilih')"></span>
+                                    </template>
+                                    <template x-if="selectedEngineers.length === 0 && (!activeCycle || !activeCycle.assigned_engineer_id || activeCycle.assigned_engineer_id == activeCycle.pic_ms_id || activeCycle.assigned_engineer_id == activeCycle.lead_engineer_id)">
+                                        <span class="text-amber-700 font-semibold">Menunggu penugasan Engineer Lapangan dari Dashboard Lead Engineer</span>
+                                    </template>
+                                </div>
+                            @endif
                         </div>
 
                         {{-- UPLOAD BERKAS LAPORAN PM: SIMETRIS 2 SLOT (Laporan Utama & Berkas Pendukung/Foto/BAP) --}}
@@ -2542,13 +2567,19 @@
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             <div>
-                                <label class="block text-xs font-semibold text-[#334155] mb-1">PIC Managed Service</label>
-                                <select name="assigned_to" class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D] cursor-pointer">
-                                    <option value="">Pilih PIC Managed Service</option>
-                                    @foreach($picMsUsers as $eng)
-                                        <option value="{{ $eng->id }}">{{ $eng->name }}</option>
-                                    @endforeach
-                                </select>
+                                <label class="block text-xs font-semibold text-[#334155] mb-1">Engineer Pelaksana (Ditugaskan Lead)</label>
+                                @if($canAssignFieldEngineer ?? false)
+                                    <select name="assigned_to" class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D] cursor-pointer">
+                                        <option value="">-- Pilih Engineer Lapangan --</option>
+                                        @foreach($allEngineers ?? $picMsUsers as $eng)
+                                            <option value="{{ $eng->id }}">{{ $eng->name }}</option>
+                                        @endforeach
+                                    </select>
+                                @else
+                                    <div class="w-full px-3 py-2 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-xs font-semibold text-amber-700">
+                                        Akan diteruskan ke Dashboard Lead Engineer untuk penunjukan Teknisi
+                                    </div>
+                                @endif
                             </div>
 
                             <div>
@@ -2693,13 +2724,20 @@
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             <div>
-                                <label class="block text-xs font-semibold text-[#334155] mb-1">PIC Managed Service</label>
-                                <select name="assigned_to" :value="activeCmTicket ? activeCmTicket.assigned_to : ''" class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D] cursor-pointer">
-                                    <option value="">Pilih PIC Managed Service</option>
-                                    @foreach($picMsUsers as $eng)
-                                        <option value="{{ $eng->id }}">{{ $eng->name }}</option>
-                                    @endforeach
-                                </select>
+                                <label class="block text-xs font-semibold text-[#334155] mb-1">Engineer Pelaksana (Ditugaskan Lead)</label>
+                                @if($canAssignFieldEngineer ?? false)
+                                    <select name="assigned_to" :value="activeCmTicket ? activeCmTicket.assigned_to : ''" class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D] cursor-pointer">
+                                        <option value="">-- Pilih Engineer Lapangan --</option>
+                                        @foreach($allEngineers ?? $picMsUsers as $eng)
+                                            <option value="{{ $eng->id }}">{{ $eng->name }}</option>
+                                        @endforeach
+                                    </select>
+                                @else
+                                    <div class="w-full px-3 py-2 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-xs font-semibold">
+                                        <span :class="(activeCmTicket && activeCmTicket.assigned_engineer) ? 'text-emerald-700 font-bold' : 'text-amber-700'"
+                                              x-text="(activeCmTicket && activeCmTicket.assigned_engineer && activeCmTicket.assigned_engineer.name) ? activeCmTicket.assigned_engineer.name : 'Menunggu Penugasan Lead Engineer'"></span>
+                                    </div>
+                                @endif
                             </div>
 
                             <div>

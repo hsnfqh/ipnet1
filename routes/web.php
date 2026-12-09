@@ -1327,6 +1327,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/projects/{project}/update-client', [PmoController::class, 'updateClient'])->name('pmo.projects.update_client');
         Route::post('/projects/{project}/assign-division', [PmoController::class, 'assignDivision'])->name('pmo.projects.assign_division');
         Route::post('/projects/{project}/assign-team', [PmoController::class, 'assignTeam'])->name('pmo.projects.assign_team');
+        Route::post('/projects/{project}/assign-ms-delegation', [PmoController::class, 'assignMsDelegation'])->name('pmo.projects.assign_ms_delegation');
         Route::post('/projects/{project}/quick-task', [PmoController::class, 'quickStoreTask'])->name('pmo.projects.quick_task');
         Route::post('/projects/{project}/tasks', [PmoController::class, 'storeTask'])->name('pmo.projects.tasks.store');
         Route::get('/projects/{project}/tasks/template-excel', [PmoController::class, 'downloadTaskTemplateExcel'])->name('pmo.projects.tasks.template_excel');
@@ -1509,7 +1510,7 @@ Route::middleware(['auth'])->group(function () {
     })->where('any', '.*');
 
     // Modul 4: MANAGED SERVICE (SERVICE DELIVERY - OPERATE & MAINTAIN)
-    Route::prefix('managed-service')->middleware('role:Director|Direktur|HD / Direktur|Division Head|Kepala Divisi|Head of Division|Head Divisi|Group Leader|Group Leader Delivery & Operation|Group Leader Commercial & Solution|Lead Maintenance|Maintenance|PMO|Project Manager|Lead Engineer|Lead Divisi|Team Leader Engineering|Team Leader|Field Support (EOS)|Field Support|Managed Service|Field Engineer|Engineer')->group(function () {
+    Route::prefix('managed-service')->middleware('role:Director|Direktur|HD / Direktur|Division Head|Kepala Divisi|Head of Division|Head Divisi|Group Leader|Group Leader Delivery & Operation|Group Leader Commercial & Solution|Lead Maintenance|Maintenance|PMO|Project Manager|Field Support (EOS)|Field Support|Managed Service')->group(function () {
         Route::get('/', [\App\Http\Controllers\ManagedServiceController::class, 'dashboard'])->name('ms.dashboard');
         Route::get('/dashboard', [\App\Http\Controllers\ManagedServiceController::class, 'dashboard'])->name('ms.dashboard.alias');
 

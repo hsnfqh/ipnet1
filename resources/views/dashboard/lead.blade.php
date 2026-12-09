@@ -1013,8 +1013,84 @@
                                              $isMsLeadProj = ($p->handover_target === 'managed_service' || strtolower($p->stage ?? '') === 'operate');
                                              $isPmoDeliverProj = !$isMsLeadProj && (strtolower($p->stage ?? '') === 'deliver' || $p->handover_status === 'Approved');
                                              $leadProjUrl = $isMsLeadProj
-                                                 ? route('ms.projects.show', $p->id)
+                                                 ? route('projects.show', $p->id)
                                                  : ($isPmoDeliverProj ? route('pmo.projects.show', $p->id) : route('projects.show', $p->id));
+
+                                             $pmCyclesPayload = [];
+                                             $activeCmTicketsPayload = [];
+                                             $msUniqueEngNames = collect();
+                                             $unassignedPmCount = 0;
+                                             $unassignedCmCount = 0;
+
+                                             if ($isMsLeadProj) {
+                                                 $sortedCycles = ($p->pmCycles ?? collect())->sortBy('cycle_number')->values();
+                                                 foreach ($sortedCycles as $c) {
+                                                     $cEngIds = [];
+                                                     $cEngNames = [];
+                                                     if (is_array($c->assigned_engineers) && count($c->assigned_engineers) > 0) {
+                                                         foreach ($c->assigned_engineers as $ae) {
+                                                             if (!empty($ae['id'])) {
+                                                                 $cEngIds[] = (string) $ae['id'];
+                                                             }
+                                                             if (!empty($ae['name'])) {
+                                                                 $cEngNames[] = $ae['name'];
+                                                             }
+                                                         }
+                                                     } elseif (!empty($c->assigned_engineer_id)) {
+                                                         $cEngIds[] = (string) $c->assigned_engineer_id;
+                                                         if ($c->assignedEngineer) {
+                                                             $cEngNames[] = $c->assignedEngineer->name;
+                                                         }
+                                                     }
+                                                     $cIsCompleted = ($c->activity_status === 'Completed');
+                                                     if (!$cIsCompleted && count($cEngIds) === 0) {
+                                                         $unassignedPmCount++;
+                                                     }
+                                                     foreach ($cEngNames as $nm) {
+                                                         $msUniqueEngNames->push($nm);
+                                                     }
+                                                     $pmCyclesPayload[] = [
+                                                         'id'              => $c->id,
+                                                         'cycle_number'    => (int) $c->cycle_number,
+                                                         'period_label'    => $c->period_label ?: ('PM ' . $c->cycle_number),
+                                                         'scheduled_date'  => $c->scheduled_date ? \Carbon\Carbon::parse($c->scheduled_date)->format('d M Y') : 'Belum dijadwalkan',
+                                                         'activity_status' => $c->activity_status ?: 'Scheduled',
+                                                         'is_completed'    => $cIsCompleted,
+                                                         'assigned_ids'    => array_values(array_unique($cEngIds)),
+                                                         'assigned_names'  => array_values(array_unique($cEngNames)),
+                                                     ];
+                                                 }
+
+                                                 $activeTickets = ($p->managedServiceTickets ?? collect())
+                                                     ->whereNotIn('status', ['Resolved', 'Closed'])
+                                                     ->sortByDesc('incident_date')
+                                                     ->values();
+                                                 foreach ($activeTickets as $t) {
+                                                     if (empty($t->assigned_to)) {
+                                                         $unassignedCmCount++;
+                                                     } elseif ($t->assignedEngineer) {
+                                                         $msUniqueEngNames->push($t->assignedEngineer->name);
+                                                     }
+                                                     $activeCmTicketsPayload[] = [
+                                                         'id'            => $t->id,
+                                                         'ticket_number' => $t->ticket_number,
+                                                         'title'         => $t->title,
+                                                         'priority'      => $t->priority ?: 'Medium',
+                                                         'status'        => $t->status ?: 'Open',
+                                                         'incident_date' => $t->incident_date ? \Carbon\Carbon::parse($t->incident_date)->format('d M Y H:i') : '-',
+                                                         'assigned_to'   => $t->assigned_to ? (string) $t->assigned_to : '',
+                                                         'assigned_name' => $t->assignedEngineer ? $t->assignedEngineer->name : null,
+                                                     ];
+                                                 }
+
+                                                 foreach ($assignedEngs as $ae) {
+                                                     if (!empty($ae['name'])) {
+                                                         $msUniqueEngNames->push($ae['name']);
+                                                     }
+                                                 }
+                                                 $msUniqueEngNames = $msUniqueEngNames->filter()->unique()->values();
+                                             }
+                                             $hasMsAnyAssigned = $isMsLeadProj && ($msUniqueEngNames->count() > 0 || $isAssigned);
                                         @endphp
                                         <tr class="hover:bg-slate-50/70 transition-colors">
                                             {{-- Proyek & Klien --}}
@@ -1077,21 +1153,53 @@
 
                                             {{-- Tim Lapangan (Delegasi Lead) --}}
                                             <td class="py-3 px-4">
-                                                @if($isAssigned)
-                                                    <div class="space-y-1">
-                                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                                                            <svg class="w-3 h-3 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                                                            {{ count($assignedEngs) }} Personil Ditugaskan
+                                                @if($isMsLeadProj)
+                                                    @if($hasMsAnyAssigned)
+                                                        <div class="space-y-1">
+                                                            <div class="flex flex-wrap items-center gap-1">
+                                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                                                                    <svg class="w-3 h-3 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                                                    {{ $msUniqueEngNames->count() }} Personil Aktif
+                                                                </span>
+                                                                @if($unassignedPmCount > 0 || $unassignedCmCount > 0)
+                                                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80">
+                                                                        @if($unassignedPmCount > 0 && $unassignedCmCount > 0)
+                                                                            {{ $unassignedPmCount }} PM, {{ $unassignedCmCount }} CM belum
+                                                                        @elseif($unassignedPmCount > 0)
+                                                                            {{ $unassignedPmCount }} PM belum
+                                                                        @else
+                                                                            {{ $unassignedCmCount }} CM belum
+                                                                        @endif
+                                                                    </span>
+                                                                @endif
+                                                            </div>
+                                                            <p class="text-[10.5px] text-slate-600 font-medium line-clamp-1" title="{{ $msUniqueEngNames->implode(', ') }}">
+                                                                {{ $msUniqueEngNames->implode(', ') }}
+                                                            </p>
+                                                        </div>
+                                                    @else
+                                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200/70 text-amber-700 text-[11px] font-medium">
+                                                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                                                            <span>Menunggu Delegasi Lead</span>
                                                         </span>
-                                                        <p class="text-[10.5px] text-slate-600 font-medium line-clamp-1" title="{{ collect($assignedEngs)->pluck('name')->implode(', ') }}">
-                                                            {{ collect($assignedEngs)->pluck('name')->implode(', ') }}
-                                                        </p>
-                                                    </div>
+                                                    @endif
                                                 @else
-                                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200/70 text-amber-700 text-[11px] font-medium">
-                                                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-                                                        <span>Menunggu Delegasi Lead</span>
-                                                    </span>
+                                                    @if($isAssigned)
+                                                        <div class="space-y-1">
+                                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                                                                <svg class="w-3 h-3 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                                                {{ count($assignedEngs) }} Personil Ditugaskan
+                                                            </span>
+                                                            <p class="text-[10.5px] text-slate-600 font-medium line-clamp-1" title="{{ collect($assignedEngs)->pluck('name')->implode(', ') }}">
+                                                                {{ collect($assignedEngs)->pluck('name')->implode(', ') }}
+                                                            </p>
+                                                        </div>
+                                                    @else
+                                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200/70 text-amber-700 text-[11px] font-medium">
+                                                            <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                                                            <span>Menunggu Delegasi Lead</span>
+                                                        </span>
+                                                    @endif
                                                 @endif
                                             </td>
 
@@ -1111,21 +1219,31 @@
                                             {{-- Aksi --}}
                                             <td class="py-3 px-4 text-right whitespace-nowrap">
                                                 <div class="flex items-center justify-end gap-1.5">
+                                                    @php
+                                                        $btnHasTeam = $isMsLeadProj ? $hasMsAnyAssigned : $isAssigned;
+                                                        $btnLabel = $isMsLeadProj
+                                                            ? 'Kelola Tim & PM/CM'
+                                                            : ($isAssigned ? 'Kelola Tim' : 'Tugaskan Tim');
+                                                    @endphp
                                                     <button type="button" 
                                                             @click="openAssignModal({{ json_encode([
                                                                 'id' => $p->id,
                                                                 'name' => $p->name,
                                                                 'client' => $p->client,
                                                                 'so_code' => $p->so_code,
+                                                                'is_ms' => $isMsLeadProj,
+                                                                'pic_ms' => $p->msAcceptedBy ? $p->msAcceptedBy->name : 'Tim Managed Service',
                                                                 'pm' => $p->pm ? ['name' => $p->pm->name] : null,
-                                                                'handover_data' => $hd
+                                                                'handover_data' => $hd,
+                                                                'pm_cycles' => $pmCyclesPayload,
+                                                                'cm_tickets' => $activeCmTicketsPayload
                                                             ]) }})" 
-                                                            class="px-2.5 py-1.5 rounded-lg font-medium text-xs transition flex items-center gap-1.5 cursor-pointer border {{ $isAssigned ? 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200' : 'bg-[#8F0A0D] hover:bg-[#73080A] text-white border-transparent shadow-xs' }}"
-                                                            title="{{ $isAssigned ? 'Kelola Tim Proyek' : 'Delegasikan Personil Teknis' }}">
-                                                        <svg class="w-3.5 h-3.5 {{ $isAssigned ? 'text-emerald-600' : 'text-white' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                            class="px-2.5 py-1.5 rounded-lg font-medium text-xs transition flex items-center gap-1.5 cursor-pointer border {{ $btnHasTeam ? 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200' : 'bg-[#8F0A0D] hover:bg-[#73080A] text-white border-transparent shadow-xs' }}"
+                                                            title="{{ $isMsLeadProj ? 'Kelola Delegasi Engineer PM & CM' : ($isAssigned ? 'Kelola Tim Proyek' : 'Delegasikan Personil Teknis') }}">
+                                                        <svg class="w-3.5 h-3.5 {{ $btnHasTeam ? 'text-emerald-600' : 'text-white' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>
                                                         </svg>
-                                                        <span>{{ $isAssigned ? 'Kelola Tim' : 'Tugaskan Tim' }}</span>
+                                                        <span>{{ $btnLabel }}</span>
                                                     </button>
                                                     <a href="{{ $leadProjUrl }}" 
                                                        class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition cursor-pointer flex items-center justify-center" 
@@ -1142,41 +1260,48 @@
                     @endif
                 </div>
 
-                {{-- MODAL DELEGASI TIM TEKNIS PROYEK (LEAD ENGINEER) --}}
+                {{-- MODAL DELEGASI TIM TEKNIS PROYEK (LEAD ENGINEER: IMPLEMENTASI & MANAGED SERVICE) --}}
                 <div x-show="showAssignModal" 
                      x-transition.opacity
                      style="display: none;"
                      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-                    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto"
-                         @click.away="showAssignModal = false">
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto transition-all"
+                         :class="selectedProject?.is_ms ? 'max-w-2xl' : 'max-w-lg'"
+                         @click.away="showAssignModal = false; activePmDropdown = null">
                         
                         <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                             <div class="flex items-center gap-2.5">
-                                <div class="w-9 h-9 rounded-xl bg-red-50 text-[#8F0A0D] flex items-center justify-center shrink-0 border border-red-100">
+                                <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border"
+                                     :class="selectedProject?.is_ms ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-red-50 text-[#8F0A0D] border-red-100'">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>
                                     </svg>
                                 </div>
                                 <div>
-                                    <h3 class="text-sm font-bold text-slate-900">Delegasi Personil Tim Lapangan</h3>
-                                    <p class="text-xs text-slate-400 mt-0.5">Tentukan personil yang turun mengerjakan proyek</p>
+                                    <h3 class="text-sm font-bold text-slate-900" x-text="selectedProject?.is_ms ? 'Delegasi Engineer Managed Service (PM & CM)' : 'Delegasi Personil Tim Lapangan'"></h3>
+                                    <p class="text-xs text-slate-400 mt-0.5" x-text="selectedProject?.is_ms ? 'Tetapkan engineer per siklus PM maupun tiket CM aktif tanpa mengubah historis selesai' : 'Tentukan personil yang turun mengerjakan proyek'"></p>
                                 </div>
                             </div>
-                            <button type="button" @click="showAssignModal = false" class="text-slate-400 hover:text-slate-600 cursor-pointer p-1">
+                            <button type="button" @click="showAssignModal = false; activePmDropdown = null" class="text-slate-400 hover:text-slate-600 cursor-pointer p-1">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                             </button>
                         </div>
 
                         <!-- Ringkasan Proyek Terpilih -->
                         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
-                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Proyek Sasaran</p>
+                            <div class="flex items-center justify-between gap-2">
+                                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Proyek Sasaran</p>
+                                <span x-show="selectedProject?.is_ms" class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">Managed Service</span>
+                                <span x-show="selectedProject && !selectedProject.is_ms" class="text-[10px] font-bold px-2 py-0.5 rounded bg-red-50 text-[#8F0A0D] border border-red-200">Implementasi</span>
+                            </div>
                             <h4 class="text-xs font-bold text-slate-900" x-text="selectedProject ? selectedProject.name : '-'"></h4>
-                            <p class="text-[11px] text-slate-500" x-text="selectedProject ? (selectedProject.client + ' • PM: ' + (selectedProject.pm?.name || 'Belum Ditunjuk')) : ''"></p>
+                            <p class="text-[11px] text-slate-500" x-text="selectedProject ? (selectedProject.client + (selectedProject.is_ms ? (' • PIC MS: ' + (selectedProject.pic_ms || 'Tim Managed Service')) : (' • PM: ' + (selectedProject.pm?.name || 'Belum Ditunjuk')))) : ''"></p>
                         </div>
 
                         <!-- Form Pemilihan Personil -->
                         <form @submit.prevent="submitDelegation()" class="space-y-4">
-                            <div>
+                            <!-- MODE IMPLEMENTASI -->
+                            <div x-show="!selectedProject?.is_ms">
                                 <label class="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
                                     <span>Pilih Personil Teknisi Lapangan</span>
                                     <span class="text-[11px] font-normal text-slate-400" x-text="selectedEngineers.length + ' dipilih'"></span>
@@ -1202,6 +1327,138 @@
                                 </div>
                             </div>
 
+                            <!-- MODE MANAGED SERVICE (PM & CM) -->
+                            <div x-show="selectedProject?.is_ms" class="space-y-4">
+                                <!-- Info Historis -->
+                                <div class="px-3.5 py-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 flex items-start gap-2.5">
+                                    <svg class="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                                    </svg>
+                                    <p class="text-[11px] text-emerald-900 leading-relaxed">
+                                        Siklus PM berstatus <span class="font-bold">Completed</span> menjaga data engineer sebelumnya (tidak di-reset). Atur penugasan untuk siklus PM berikutnya maupun tiket CM aktif; hasil delegasi otomatis masuk ke jadwal &amp; task engineer terkait.
+                                    </p>
+                                </div>
+
+                                <!-- A. Siklus Preventive Maintenance (PM) -->
+                                <div class="space-y-2">
+                                    <div class="flex items-center justify-between">
+                                        <h5 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                                            A. Siklus Preventive Maintenance (PM)
+                                        </h5>
+                                        <span class="text-[11px] text-slate-400" x-text="(selectedProject?.pm_cycles?.length || 0) + ' Siklus'"></span>
+                                    </div>
+
+                                    <div class="border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-60 overflow-y-auto">
+                                        <template x-if="!selectedProject?.pm_cycles || selectedProject.pm_cycles.length === 0">
+                                            <div class="p-4 text-center text-xs text-slate-400">Belum ada siklus Preventive Maintenance yang dibuat oleh Tim MS.</div>
+                                        </template>
+                                        <template x-for="cycle in (selectedProject?.pm_cycles || [])" :key="cycle.id">
+                                            <div class="p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition"
+                                                 :class="cycle.is_completed ? 'bg-slate-50/80' : 'hover:bg-slate-50/60'">
+                                                <div class="min-w-0">
+                                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                                        <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200" x-text="'PM ' + cycle.cycle_number"></span>
+                                                        <span class="text-xs font-semibold text-slate-800" x-text="cycle.period_label"></span>
+                                                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border"
+                                                              :class="cycle.is_completed ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : (cycle.activity_status === 'In Progress' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-amber-50 text-amber-700 border-amber-200')"
+                                                              x-text="cycle.activity_status"></span>
+                                                    </div>
+                                                    <p class="text-[10.5px] text-slate-400 mt-0.5" x-text="'Jadwal: ' + cycle.scheduled_date"></p>
+                                                </div>
+
+                                                <!-- Completed: Read-only historical preservation -->
+                                                <template x-if="cycle.is_completed">
+                                                    <div class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-[11px] text-slate-600 shrink-0">
+                                                        <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                                                        </svg>
+                                                        <span class="font-medium truncate max-w-[200px]" x-text="cycle.assigned_names && cycle.assigned_names.length > 0 ? cycle.assigned_names.join(', ') : 'Data Historis Selesai'"></span>
+                                                    </div>
+                                                </template>
+
+                                                <!-- Editable multi-engineer selector for non-completed cycles -->
+                                                <template x-if="!cycle.is_completed">
+                                                    <div class="relative shrink-0 sm:w-60">
+                                                        <button type="button"
+                                                                @click="activePmDropdown = (activePmDropdown === cycle.id ? null : cycle.id)"
+                                                                class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:border-slate-300 text-left text-xs flex items-center justify-between gap-2 cursor-pointer">
+                                                            <span class="truncate font-medium"
+                                                                  :class="(pmAssignments[cycle.id] && pmAssignments[cycle.id].length > 0) ? 'text-slate-800' : 'text-slate-400'"
+                                                                  x-text="formatPmAssignedNames(cycle.id)"></span>
+                                                            <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                                                            </svg>
+                                                        </button>
+
+                                                        <div x-show="activePmDropdown === cycle.id"
+                                                             x-transition
+                                                             class="mt-1.5 p-2 rounded-xl border border-slate-200 bg-white shadow-lg space-y-1 max-h-44 overflow-y-auto z-20">
+                                                            @forelse($assignableEngineers ?? [] as $eng)
+                                                                <label class="flex items-center gap-2 px-2 py-1 rounded-lg hover:bg-slate-50 cursor-pointer">
+                                                                    <input type="checkbox"
+                                                                           value="{{ $eng->id }}"
+                                                                           x-model="pmAssignments[cycle.id]"
+                                                                           class="w-3.5 h-3.5 rounded text-[#8F0A0D] focus:ring-[#8F0A0D]/20 cursor-pointer">
+                                                                    <div class="min-w-0">
+                                                                        <p class="text-[11px] font-semibold text-slate-800 truncate">{{ $eng->name }}</p>
+                                                                        <p class="text-[9.5px] text-slate-400 truncate">{{ $eng->position ?? 'Field Engineer' }}</p>
+                                                                    </div>
+                                                                </label>
+                                                            @empty
+                                                                <p class="text-[11px] text-slate-400 p-2 text-center">Belum ada engineer tersedia.</p>
+                                                            @endforelse
+                                                        </div>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+
+                                <!-- B. Tiket Corrective Maintenance (CM Aktif) -->
+                                <div class="space-y-2">
+                                    <div class="flex items-center justify-between">
+                                        <h5 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-[#8F0A0D]"></span>
+                                            B. Tiket Corrective Maintenance (CM Aktif)
+                                        </h5>
+                                        <span class="text-[11px] text-slate-400" x-text="(selectedProject?.cm_tickets?.length || 0) + ' Tiket Aktif'"></span>
+                                    </div>
+
+                                    <div class="border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-48 overflow-y-auto">
+                                        <template x-if="!selectedProject?.cm_tickets || selectedProject.cm_tickets.length === 0">
+                                            <div class="p-3.5 text-center text-xs text-slate-400">Tidak ada tiket CM aktif (Open / In Progress / Pending Vendor) saat ini.</div>
+                                        </template>
+                                        <template x-for="ticket in (selectedProject?.cm_tickets || [])" :key="ticket.id">
+                                            <div class="p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-slate-50/60 transition">
+                                                <div class="min-w-0">
+                                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                                        <span class="text-[10.5px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200" x-text="ticket.ticket_number"></span>
+                                                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border"
+                                                              :class="ticket.priority === 'Critical' || ticket.priority === 'High' ? 'bg-red-50 text-[#8F0A0D] border-red-200' : 'bg-amber-50 text-amber-700 border-amber-200'"
+                                                              x-text="ticket.priority"></span>
+                                                        <span class="text-[10px] font-semibold text-slate-500" x-text="ticket.status"></span>
+                                                    </div>
+                                                    <p class="text-xs font-semibold text-slate-800 mt-0.5 truncate" x-text="ticket.title"></p>
+                                                    <p class="text-[10px] text-slate-400" x-text="'Laporan: ' + ticket.incident_date"></p>
+                                                </div>
+
+                                                <div class="shrink-0 sm:w-56">
+                                                    <select x-model="cmAssignments[ticket.id]"
+                                                            class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-800 outline-none focus:border-[#8F0A0D]">
+                                                        <option value="">-- Belum Ditugaskan --</option>
+                                                        @foreach($assignableEngineers ?? [] as $eng)
+                                                            <option value="{{ $eng->id }}">{{ $eng->name }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+
                             <div>
                                 <label class="block text-xs font-bold text-slate-700 mb-1">Catatan Delegasi dari Lead (Opsional)</label>
                                 <textarea x-model="notes" 
@@ -1212,14 +1469,14 @@
 
                             <div class="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
                                 <button type="button" 
-                                        @click="showAssignModal = false" 
+                                        @click="showAssignModal = false; activePmDropdown = null" 
                                         class="px-4 py-2 text-xs font-bold rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 transition cursor-pointer">
                                     Batal
                                 </button>
                                 <button type="submit" 
                                         :disabled="isSubmitting"
                                         class="px-4 py-2 text-xs font-bold rounded-xl bg-[#8F0A0D] hover:bg-[#73080A] text-white shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
-                                    <span x-text="isSubmitting ? 'Menyimpan...' : 'Simpan &amp; Delegasikan Tim'"></span>
+                                    <span x-text="isSubmitting ? 'Menyimpan...' : (selectedProject?.is_ms ? 'Simpan Delegasi PM & CM' : 'Simpan & Delegasikan Tim')"></span>
                                 </button>
                             </div>
                         </form>
@@ -1600,31 +1857,58 @@
     @endif
 
     function leadProjectDelegation() {
+        const engineerDirectory = @json(collect($assignableEngineers ?? [])->mapWithKeys(fn($e) => [(string) $e->id => $e->name]));
+
         return {
             showAssignModal: false,
             selectedProject: null,
             selectedEngineers: [],
             engineerRoles: {},
+            pmAssignments: {},
+            cmAssignments: {},
+            activePmDropdown: null,
             notes: '',
             isSubmitting: false,
+
+            formatPmAssignedNames(cycleId) {
+                const ids = this.pmAssignments[cycleId] || [];
+                if (!Array.isArray(ids) || ids.length === 0) {
+                    return 'Pilih Engineer...';
+                }
+                return ids.map(id => engineerDirectory[String(id)] || ('Engineer #' + id)).join(', ');
+            },
 
             openAssignModal(project) {
                 this.selectedProject = project;
                 this.selectedEngineers = [];
                 this.engineerRoles = {};
+                this.pmAssignments = {};
+                this.cmAssignments = {};
+                this.activePmDropdown = null;
                 this.notes = '';
 
                 const hd = project.handover_data || {};
-                const assigned = hd.assigned_engineers || [];
-                if (Array.isArray(assigned) && assigned.length > 0) {
-                    assigned.forEach(a => {
-                        if (a.id) {
-                            this.selectedEngineers.push(String(a.id));
-                            if (a.role) {
-                                this.engineerRoles[String(a.id)] = a.role;
-                            }
+                if (project.is_ms) {
+                    (project.pm_cycles || []).forEach(c => {
+                        if (!c.is_completed) {
+                            this.pmAssignments[c.id] = Array.isArray(c.assigned_ids) ? c.assigned_ids.map(String) : [];
                         }
                     });
+                    (project.cm_tickets || []).forEach(t => {
+                        this.cmAssignments[t.id] = t.assigned_to ? String(t.assigned_to) : '';
+                    });
+                } else {
+                    const assigned = hd.assigned_engineers || [];
+                    if (Array.isArray(assigned) && assigned.length > 0) {
+                        assigned.forEach(a => {
+                            if (a.id) {
+                                this.selectedEngineers.push(String(a.id));
+                                if (a.role) {
+                                    this.engineerRoles[String(a.id)] = a.role;
+                                }
+                            }
+                        });
+                    }
                 }
                 if (hd.team_delegation_notes) {
                     this.notes = hd.team_delegation_notes;
@@ -1633,7 +1917,9 @@
             },
 
             async submitDelegation() {
-                if (this.selectedEngineers.length === 0) {
+                const isMs = Boolean(this.selectedProject && this.selectedProject.is_ms);
+
+                if (!isMs && this.selectedEngineers.length === 0) {
                     if (typeof Swal !== 'undefined') {
                         Swal.fire({
                             icon: 'warning',
@@ -1649,29 +1935,42 @@
 
                 this.isSubmitting = true;
                 try {
-                    const response = await fetch(`/pmo/projects/${this.selectedProject.id}/assign-team`, {
+                    const endpoint = isMs
+                        ? `/pmo/projects/${this.selectedProject.id}/assign-ms-delegation`
+                        : `/pmo/projects/${this.selectedProject.id}/assign-team`;
+
+                    const payload = isMs
+                        ? {
+                            pm_assignments: this.pmAssignments,
+                            cm_assignments: this.cmAssignments,
+                            notes: this.notes
+                        }
+                        : {
+                            engineer_ids: this.selectedEngineers,
+                            roles: this.engineerRoles,
+                            notes: this.notes,
+                            scope_by_division: true
+                        };
+
+                    const response = await fetch(endpoint, {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
                             'Accept': 'application/json',
                             'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
                         },
-                        body: JSON.stringify({
-                            engineer_ids: this.selectedEngineers,
-                            roles: this.engineerRoles,
-                            notes: this.notes,
-                            scope_by_division: true
-                        })
+                        body: JSON.stringify(payload)
                     });
 
                     const data = await response.json();
                     if (response.ok && data.success) {
                         this.showAssignModal = false;
+                        this.activePmDropdown = null;
                         if (typeof Swal !== 'undefined') {
                             await Swal.fire({
                                 icon: 'success',
-                                title: 'Tim Berhasil Ditetapkan!',
-                                text: data.message || 'Personil teknis proyek berhasil ditetapkan dan akan tampil di dashboard PMO.',
+                                title: isMs ? 'Delegasi PM & CM Disimpan!' : 'Tim Berhasil Ditetapkan!',
+                                text: data.message || 'Personil teknis proyek berhasil ditetapkan.',
                                 confirmButtonColor: '#8F0A0D',
                                 confirmButtonText: 'OK, Mantap'
                             });

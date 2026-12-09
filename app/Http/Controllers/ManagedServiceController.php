@@ -43,6 +43,35 @@ class ManagedServiceController extends Controller
     }
 
     /**
+     * Hanya Lead Engineer / Manajerial Delivery (atau Admin/Director) yang berwenang
+     * menetapkan / mengubah Engineer Pelaksana Lapangan.
+     * Tim Managed Service (Eris / Maryo) tidak dapat memilih engineer langsung (read-only).
+     */
+    private function canAssignFieldEngineerFromMs($user = null): bool
+    {
+        $user = $user ?: auth()->user();
+        if (!$user || !method_exists($user, 'hasAnyRole')) {
+            return false;
+        }
+
+        return $user->hasAnyRole([
+            'Lead Engineer',
+            'Lead Engineer Network',
+            'Lead Security',
+            'Team Leader Engineering',
+            'Team Leader',
+            'Lead Divisi',
+            'Group Leader',
+            'Group Leader Delivery & Operation',
+            'Director',
+            'Direktur',
+            'HD / Direktur',
+            'Super Admin',
+            'Admin',
+        ]);
+    }
+
+    /**
      * Ambil daftar personil Managed Service yang berstatus Active (mis. Eris Maryon, Maryo Alexander Bahas).
      * Akun yang berstatus Inactive (seperti Doris) otomatis tidak dimunculkan pada pilihan.
      */
@@ -1364,7 +1393,8 @@ class ManagedServiceController extends Controller
             $projects = Project::whereNotIn('name', ['DAY OFF', 'Day Off'])->orderBy('name')->get();
             $assets = collect([]);
             $engineers = $this->getActiveManagedServiceUsers(['id', 'name']);
-            return view('managed_service.tickets', compact('tickets', 'clients', 'projects', 'assets', 'engineers'));
+            $canAssignFieldEngineer = $this->canAssignFieldEngineerFromMs();
+            return view('managed_service.tickets', compact('tickets', 'clients', 'projects', 'assets', 'engineers', 'canAssignFieldEngineer'));
         }
 
         $query = ManagedServiceTicket::with(['assignedEngineer', 'asset.project', 'project']);
@@ -1412,8 +1442,9 @@ class ManagedServiceController extends Controller
         $assets   = ManagedServiceAsset::orderBy('device_name')->get();
         $projects = Project::whereNotIn('name', ['DAY OFF', 'Day Off'])->orderBy('name')->get();
         $engineers = $this->getActiveManagedServiceUsers(['id', 'name']);
+        $canAssignFieldEngineer = $this->canAssignFieldEngineerFromMs();
 
-        return view('managed_service.tickets', compact('tickets', 'clients', 'assets', 'projects', 'engineers'));
+        return view('managed_service.tickets', compact('tickets', 'clients', 'assets', 'projects', 'engineers', 'canAssignFieldEngineer'));
     }
 
     public function storeTicket(Request $request)
@@ -1564,6 +1595,9 @@ class ManagedServiceController extends Controller
         };
         $validated['sla_deadline'] = $ticketDate->copy()->addHours($slaHours);
         $validated['sla_met'] = true;
+        if (!$this->canAssignFieldEngineerFromMs()) {
+            $validated['assigned_to'] = null;
+        }
 
         $ticket = ManagedServiceTicket::create($validated);
         if ($ticket) {
@@ -1590,6 +1624,9 @@ class ManagedServiceController extends Controller
 
         if (array_key_exists('title', $validated)) {
             $validated['title'] = trim($validated['title']);
+        }
+        if (!$this->canAssignFieldEngineerFromMs()) {
+            unset($validated['assigned_to']);
         }
 
         if (in_array($validated['status'], ['Resolved', 'Closed']) && !$ticket->resolved_at) {
@@ -1673,7 +1710,7 @@ class ManagedServiceController extends Controller
 
         $deadlineDate = $ticket->sla_deadline ? $ticket->sla_deadline->format('Y-m-d') : now()->toDateString();
         $deadlineTime = $ticket->sla_deadline ? $ticket->sla_deadline->format('H:i:00') : '10:00:00';
-        $assignedUserId = $ticket->assigned_to ?: ($ticket->created_by ?: (auth()->id() ?: 1));
+        $assignedUserId = $ticket->assigned_to ?: null;
 
         $existingTask = Task::where('title', 'like', "[{$ticket->ticket_number}]%")->first();
         $taskPayload = [
@@ -1696,8 +1733,12 @@ class ManagedServiceController extends Controller
             $task = Task::create($taskPayload);
         }
 
-        if ($assignedUserId && Schema::hasTable('task_user')) {
-            $task->engineers()->sync([$assignedUserId]);
+        if (Schema::hasTable('task_user')) {
+            if ($assignedUserId) {
+                $task->engineers()->sync([$assignedUserId]);
+            } else {
+                $task->engineers()->detach();
+            }
         }
 
         // Sinkronisasi ke Schedule (Jadwal Kerja)
@@ -1722,8 +1763,12 @@ class ManagedServiceController extends Controller
             $schedule = Schedule::create($schedulePayload);
         }
 
-        if ($assignedUserId && Schema::hasTable('schedule_user')) {
-            $schedule->engineers()->sync([(int) $assignedUserId]);
+        if (Schema::hasTable('schedule_user')) {
+            if ($assignedUserId) {
+                $schedule->engineers()->sync([(int) $assignedUserId]);
+            } else {
+                $schedule->engineers()->detach();
+            }
         }
     }
 
@@ -2933,15 +2978,20 @@ class ManagedServiceController extends Controller
             })
             ->first();
 
-        // Cari engineer default: dari cycle, atau dari penugasan tim oleh Lead di project
-        $engineerId = $cycle->assigned_engineer_id;
-        if (empty($engineerId) && $project && is_array($project->handover_data)) {
-            $assigned = $project->handover_data['assigned_engineers'] ?? [];
-            if (!empty($assigned) && isset($assigned[0]['id'])) {
-                $engineerId = (int) $assigned[0]['id'];
-                $cycle->update(['assigned_engineer_id' => $engineerId]);
+        // Ambil daftar ID engineer dari penugasan siklus PM (hanya dari siklus itu sendiri, tidak auto-fill lintas siklus)
+        $cycleEngineerIds = [];
+        if (!empty($cycle->assigned_engineers) && is_array($cycle->assigned_engineers)) {
+            foreach ($cycle->assigned_engineers as $ce) {
+                if (!empty($ce['id'])) {
+                    $cycleEngineerIds[] = (int) $ce['id'];
+                }
             }
         }
+        if ($cycle->assigned_engineer_id && !in_array((int) $cycle->assigned_engineer_id, $cycleEngineerIds, true)) {
+            array_unshift($cycleEngineerIds, (int) $cycle->assigned_engineer_id);
+        }
+        $cycleEngineerIds = array_values(array_unique(array_filter($cycleEngineerIds)));
+        $engineerId = !empty($cycleEngineerIds) ? $cycleEngineerIds[0] : null;
 
         $scheduleData = [
             'project_id'  => $cycle->project_id,
@@ -2960,6 +3010,7 @@ class ManagedServiceController extends Controller
             if ($schedule->engineer_id && empty($cycle->assigned_engineer_id)) {
                 $cycle->update(['assigned_engineer_id' => $schedule->engineer_id]);
                 $scheduleData['engineer_id'] = $schedule->engineer_id;
+                $cycleEngineerIds = [(int) $schedule->engineer_id];
             }
             $schedule->update($scheduleData);
         } else {
@@ -2967,8 +3018,9 @@ class ManagedServiceController extends Controller
             $schedule = Schedule::create($scheduleData);
         }
 
-        if ($schedule->engineer_id && Schema::hasTable('schedule_user')) {
-            $schedule->engineers()->sync([(int) $schedule->engineer_id]);
+        if (Schema::hasTable('schedule_user')) {
+            $syncSchedIds = !empty($cycleEngineerIds) ? $cycleEngineerIds : ($schedule->engineer_id ? [(int) $schedule->engineer_id] : []);
+            $schedule->engineers()->sync($syncSchedIds);
         }
 
         // Otomatis buat atau update Task di tabel tasks agar masuk ke "Team Tasks" (Penugasan & Aktivitas Lapangan)
@@ -3017,11 +3069,9 @@ class ManagedServiceController extends Controller
                 $pmTask = Task::create($taskData);
             }
 
-            if ($engineerId && Schema::hasTable('task_user')) {
-                \Illuminate\Support\Facades\DB::table('task_user')->updateOrInsert(
-                    ['task_id' => $pmTask->id, 'user_id' => $engineerId],
-                    ['created_at' => now(), 'updated_at' => now()]
-                );
+            if (Schema::hasTable('task_user')) {
+                $syncTaskIds = !empty($cycleEngineerIds) ? $cycleEngineerIds : ($engineerId ? [(int) $engineerId] : []);
+                $pmTask->engineers()->sync($syncTaskIds);
             }
         }
 
@@ -4595,12 +4645,15 @@ class ManagedServiceController extends Controller
             ->values();
         }
 
+        $canAssignFieldEngineer = $this->canAssignFieldEngineerFromMs();
+
         return view('managed_service.project_detail', compact(
             'project', 'allProjects', 'documents', 'additionalDocs', 'availableDocCount', 'cmQuota', 'cmUsed', 'cmRemaining', 'cmTickets',
             'pmCycles', 'pmCompleted', 'pmTotal', 'pmProgress', 'engineers', 'groupedEngineers', 'allEngineers', 'picMsUsers', 'leadEngineers', 'activeTab',
             'daysInMonth', 'totalPeriodHours', 'targetSla', 'totalProjDowntimeHours', 'downtimeDeviceList',
             'projectSlaUptime', 'maxAllowedDowntimeHours', 'remainingBufferHours', 'isSlaMet',
-            'cmResolvedCount', 'cmSlaMetCount', 'cmSlaCompliancePercent', 'cmAvgDurationHours'
+            'cmResolvedCount', 'cmSlaMetCount', 'cmSlaCompliancePercent', 'cmAvgDurationHours',
+            'canAssignFieldEngineer'
         ));
     }
 
@@ -5045,21 +5098,29 @@ class ManagedServiceController extends Controller
         $validated['pic_ms_id'] = $request->filled('pic_ms_id') ? $request->input('pic_ms_id') : null;
         $validated['lead_engineer_id'] = $request->filled('lead_engineer_id') ? $request->input('lead_engineer_id') : null;
 
-        // Multi-engineer assignment
-        $engineerIds = $request->input('assigned_engineer_ids', []);
-        if (!empty($engineerIds)) {
-            $assignedUsers = User::whereIn('id', $engineerIds)->get(['id', 'name', 'position']);
-            $assignedArray = $assignedUsers->map(fn($u) => [
-                'id'       => $u->id,
-                'name'     => $u->name,
-                'position' => $u->position,
-            ])->toArray();
+        // Multi-engineer assignment: hanya dapat diubah oleh Lead Engineer / Manajerial Delivery.
+        // Jika diupdate oleh Tim MS (Eris / Maryo), pertahankan data engineer sebelumnya agar tidak hilang/ter-reset.
+        if ($this->canAssignFieldEngineerFromMs()) {
+            $engineerIds = $request->input('assigned_engineer_ids', []);
+            if (empty($engineerIds) && $request->filled('assigned_engineer_id')) {
+                $engineerIds = [(int) $request->input('assigned_engineer_id')];
+            }
+            if (!empty($engineerIds)) {
+                $assignedUsers = User::whereIn('id', $engineerIds)->get(['id', 'name', 'position']);
+                $assignedArray = $assignedUsers->map(fn($u) => [
+                    'id'       => $u->id,
+                    'name'     => $u->name,
+                    'position' => $u->position,
+                ])->toArray();
 
-            $validated['assigned_engineers'] = $assignedArray;
-            $validated['assigned_engineer_id'] = $engineerIds[0];
+                $validated['assigned_engineers'] = $assignedArray;
+                $validated['assigned_engineer_id'] = $engineerIds[0];
+            } else {
+                $validated['assigned_engineers'] = [];
+                $validated['assigned_engineer_id'] = null;
+            }
         } else {
-            $validated['assigned_engineers'] = [];
-            $validated['assigned_engineer_id'] = null;
+            unset($validated['assigned_engineer_id'], $validated['assigned_engineer_ids'], $validated['assigned_engineers']);
         }
 
         // Multi-report files handling
@@ -5332,7 +5393,7 @@ class ManagedServiceController extends Controller
             'source'          => 'Portal',
             'reported_by'     => $reportedBy,
             'contact_phone'   => $contactPhone,
-            'assigned_to'     => $validated['assigned_to'] ?: auth()->id(),
+            'assigned_to'     => $this->canAssignFieldEngineerFromMs() ? ($validated['assigned_to'] ?? null) : null,
             'attachment_path' => $attachmentPath,
             'sla_deadline'    => $ticketDate->copy()->addHours($slaHours),
             'resolved_at'     => $resolvedAt,
@@ -5410,7 +5471,7 @@ class ManagedServiceController extends Controller
             } catch (\Throwable $e) {}
         }
 
-        if (array_key_exists('assigned_to', $validated)) {
+        if ($this->canAssignFieldEngineerFromMs() && array_key_exists('assigned_to', $validated)) {
             $ticket->assigned_to = $validated['assigned_to'];
         }
 

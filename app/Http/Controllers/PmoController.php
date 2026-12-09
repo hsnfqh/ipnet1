@@ -3645,6 +3645,245 @@ class PmoController extends Controller
     }
 
     /**
+     * Delegasi Personil Tim Lapangan per Siklus PM & Tiket CM (khusus proyek Managed Service) oleh Lead Engineer.
+     * Menjaga utuh data historis pada siklus PM yang sudah Completed atau tiket yang sudah Resolved/Closed.
+     */
+    public function assignMsDelegation(Request $request, Project $project)
+    {
+        $authUser = auth()->user();
+        $canAssignResource = $authUser && (
+            ScopeHelper::isTeamLeader($authUser) ||
+            ScopeHelper::isGroupLeader($authUser) ||
+            $authUser->hasAnyRole(['Director', 'Direktur', 'HD / Direktur', 'Super Admin', 'Admin'])
+        );
+
+        if (!$canAssignResource) {
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Akses ditolak: Hanya Lead Engineer yang berhak menetapkan delegasi engineer PM/CM.',
+                ], 403);
+            }
+            return back()->with('error', 'Akses ditolak: Hanya Lead Engineer yang berhak menetapkan delegasi engineer PM/CM.');
+        }
+
+        $validated = $request->validate([
+            'pm_assignments'   => 'nullable|array',
+            'pm_assignments.*' => 'nullable',
+            'cm_assignments'   => 'nullable|array',
+            'cm_assignments.*' => 'nullable|integer|exists:users,id',
+            'notes'            => 'nullable|string|max:1000',
+        ]);
+
+        $pmInput = $request->input('pm_assignments', []);
+        $cmInput = $request->input('cm_assignments', []);
+
+        // Kumpulkan semua ID user yang valid dari input PM & CM
+        $requestedIds = collect();
+        foreach ($pmInput as $raw) {
+            $arr = is_array($raw) ? $raw : (empty($raw) ? [] : [$raw]);
+            foreach ($arr as $val) {
+                $intVal = (int) $val;
+                if ($intVal > 0) {
+                    $requestedIds->push($intVal);
+                }
+            }
+        }
+        foreach ($cmInput as $val) {
+            $intVal = (int) $val;
+            if ($intVal > 0) {
+                $requestedIds->push($intVal);
+            }
+        }
+
+        $usersById = User::with('division')
+            ->whereIn('id', $requestedIds->unique()->values()->all())
+            ->get()
+            ->keyBy('id');
+
+        $leadName = $authUser ? $authUser->name : 'Lead Engineer';
+        $updatedPmCount = 0;
+        $updatedCmCount = 0;
+
+        // A. Proses delegasi per Siklus PM (kecuali yang sudah Completed)
+        if (\Illuminate\Support\Facades\Schema::hasTable('managed_service_pm_cycles')) {
+            foreach ($pmInput as $cycleId => $rawEngs) {
+                $cycle = \App\Models\ManagedServicePmCycle::where('project_id', $project->id)->find((int) $cycleId);
+                if (!$cycle || $cycle->activity_status === 'Completed') {
+                    continue;
+                }
+
+                $prevIds = [];
+                if (is_array($cycle->assigned_engineers) && !empty($cycle->assigned_engineers)) {
+                    foreach ($cycle->assigned_engineers as $ae) {
+                        if (!empty($ae['id'])) {
+                            $prevIds[] = (int) $ae['id'];
+                        }
+                    }
+                } elseif (!empty($cycle->assigned_engineer_id)) {
+                    $prevIds[] = (int) $cycle->assigned_engineer_id;
+                }
+                $prevIds = array_values(array_unique($prevIds));
+
+                $rawArr = is_array($rawEngs) ? $rawEngs : (empty($rawEngs) ? [] : [$rawEngs]);
+                $validIds = collect($rawArr)
+                    ->map(fn($v) => (int) $v)
+                    ->filter(fn($v) => $v > 0 && $usersById->has($v))
+                    ->unique()
+                    ->values()
+                    ->all();
+
+                $assignedEngObjects = [];
+                foreach ($validIds as $uid) {
+                    $u = $usersById->get($uid);
+                    if ($u) {
+                        $assignedEngObjects[] = [
+                            'id'       => $u->id,
+                            'name'     => $u->name,
+                            'position' => $u->position ?: 'Field Engineer',
+                        ];
+                    }
+                }
+
+                $cycle->assigned_engineer_id = $validIds[0] ?? null;
+                $cycle->assigned_engineers = !empty($assignedEngObjects) ? $assignedEngObjects : null;
+                if (empty($cycle->lead_engineer_id) && $authUser) {
+                    $cycle->lead_engineer_id = $authUser->id;
+                }
+                $cycle->save();
+
+                \App\Http\Controllers\ManagedServiceController::syncPmCycleToSchedule($cycle);
+                $updatedPmCount++;
+
+                $newlyAdded = array_diff($validIds, $prevIds);
+                foreach ($newlyAdded as $newUid) {
+                    try {
+                        $pmLabel = $cycle->period_label ?: ('PM ' . $cycle->cycle_number);
+                        \App\Models\Notification::create([
+                            'user_id' => $newUid,
+                            'title'   => 'Penugasan PM ' . $cycle->cycle_number . ': ' . $project->name,
+                            'message' => "Anda ditugaskan oleh {$leadName} untuk menangani PM {$cycle->cycle_number} ({$pmLabel}) pada proyek '{$project->name}'.",
+                            'type'    => 'project_assignment',
+                            'url'     => route('tasks.index'),
+                            'is_read' => false,
+                        ]);
+                    } catch (\Throwable $e) {}
+                }
+            }
+        }
+
+        // B. Proses delegasi per Tiket CM Aktif (Open / In Progress / Pending Vendor)
+        if (\Illuminate\Support\Facades\Schema::hasTable('managed_service_tickets')) {
+            foreach ($cmInput as $ticketId => $rawEngId) {
+                $ticket = \App\Models\ManagedServiceTicket::where('project_id', $project->id)->find((int) $ticketId);
+                if (!$ticket || in_array($ticket->status, ['Resolved', 'Closed'], true)) {
+                    continue;
+                }
+
+                $newEngId = !empty($rawEngId) && $usersById->has((int) $rawEngId) ? (int) $rawEngId : null;
+                $prevEngId = $ticket->assigned_to ? (int) $ticket->assigned_to : null;
+
+                if ($newEngId !== $prevEngId) {
+                    $ticket->assigned_to = $newEngId;
+                    $ticket->save();
+
+                    \App\Http\Controllers\ManagedServiceController::syncTicketToTaskAndSchedule($ticket);
+                    $updatedCmCount++;
+
+                    if ($newEngId) {
+                        try {
+                            \App\Models\Notification::create([
+                                'user_id' => $newEngId,
+                                'title'   => 'Penugasan Tiket CM: ' . $ticket->ticket_number,
+                                'message' => "Anda ditugaskan oleh {$leadName} untuk menangani tiket CM {$ticket->ticket_number} ({$ticket->title}) pada proyek '{$project->name}'.",
+                                'type'    => 'project_assignment',
+                                'url'     => route('tasks.index'),
+                                'is_read' => false,
+                            ]);
+                        } catch (\Throwable $e) {}
+                    }
+                }
+            }
+        }
+
+        // C. Rekap ulang daftar personil aktif pada handover_data['assigned_engineers'] tanpa menghilangkan metadata lain
+        $handoverData = is_array($project->handover_data) ? $project->handover_data : [];
+        $existingById = [];
+        foreach ((is_array($handoverData['assigned_engineers'] ?? null) ? $handoverData['assigned_engineers'] : []) as $item) {
+            if (!empty($item['id'])) {
+                $existingById[(int) $item['id']] = $item;
+            }
+        }
+
+        $allAssignedIds = collect();
+        if (\Illuminate\Support\Facades\Schema::hasTable('managed_service_pm_cycles')) {
+            $cycles = \App\Models\ManagedServicePmCycle::where('project_id', $project->id)->get();
+            foreach ($cycles as $c) {
+                if (!empty($c->assigned_engineer_id)) {
+                    $allAssignedIds->push((int) $c->assigned_engineer_id);
+                }
+                if (is_array($c->assigned_engineers)) {
+                    foreach ($c->assigned_engineers as $ae) {
+                        if (!empty($ae['id'])) {
+                            $allAssignedIds->push((int) $ae['id']);
+                        }
+                    }
+                }
+            }
+        }
+        if (\Illuminate\Support\Facades\Schema::hasTable('managed_service_tickets')) {
+            $ticketAssigneeIds = \App\Models\ManagedServiceTicket::where('project_id', $project->id)
+                ->whereNotNull('assigned_to')
+                ->whereNotIn('status', ['Resolved', 'Closed'])
+                ->pluck('assigned_to');
+            foreach ($ticketAssigneeIds as $tid) {
+                if ($tid) {
+                    $allAssignedIds->push((int) $tid);
+                }
+            }
+        }
+
+        $allUniqueIds = $allAssignedIds->filter(fn($id) => $id > 0)->unique()->values()->all();
+        $assignedUsers = User::with('division')->whereIn('id', $allUniqueIds)->get();
+        $mergedAssignedList = [];
+        foreach ($assignedUsers as $eng) {
+            $prevMeta = $existingById[$eng->id] ?? null;
+            $mergedAssignedList[] = [
+                'id'          => $eng->id,
+                'name'        => $eng->name,
+                'email'       => $eng->email,
+                'position'    => $eng->position ?: 'Field Engineer',
+                'role'        => $prevMeta['role'] ?? null,
+                'division'    => $eng->division ? preg_replace('/^Divisi\s+/i', 'Tim ', $eng->division->name) : 'Tim Teknis',
+                'assigned_at' => $prevMeta['assigned_at'] ?? now()->format('d M Y H:i'),
+                'assigned_by' => $prevMeta['assigned_by'] ?? $leadName,
+            ];
+        }
+
+        $handoverData['assigned_engineers'] = $mergedAssignedList;
+        if (!empty($validated['notes'])) {
+            $handoverData['team_delegation_notes'] = $validated['notes'];
+        }
+        $handoverData['team_delegated_at'] = now()->format('d M Y H:i');
+        $handoverData['team_delegated_by_id'] = auth()->id();
+        $handoverData['team_delegated_by_name'] = $leadName;
+
+        $project->handover_data = $handoverData;
+        $project->save();
+
+        $summaryMsg = "Delegasi Managed Service berhasil disimpan ({$updatedPmCount} siklus PM, {$updatedCmCount} tiket CM diperbarui).";
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'success'            => true,
+                'message'            => $summaryMsg,
+                'assigned_engineers' => $mergedAssignedList,
+            ]);
+        }
+
+        return back()->with('success', $summaryMsg);
+    }
+
+    /**
      * PM Membuat & Mendelegasikan Task Teknis (WBS) Cepat ke Personil Proyek
      */
     /**
