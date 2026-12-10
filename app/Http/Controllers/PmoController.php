@@ -1439,12 +1439,12 @@ class PmoController extends Controller
         }
 
         // 1. Hitung total bobot dan earned EV aktual dari parsedTasks secara dinamis
-        // Rumus Sesuai Gambar 4: Actual Cumulative = sum of (task completion % x activity weight)
+        // Rumus Acuan S-Curve: Actual Progress = SUM(Weight * Task Progress%)
         $totalEarnedEV = 0.0;
         foreach ($parsedTasks as $pt) {
             $totalEarnedEV += ($pt['bobot'] * ($pt['progress'] / 100.0));
         }
-        $actualEV = round($totalEarnedEV, 2);
+        $actualEV = round($totalEarnedEV, 1);
 
         // Update progress project di DB jika berubah
         if (abs((float) $project->progress - $actualEV) > 0.01 && $totalTaskCount > 0) {
@@ -1454,7 +1454,7 @@ class PmoController extends Controller
 
         $currentProgressPercent = $actualEV > 0 ? $actualEV : (float) ($project->progress ?: 0.0);
 
-        // 1. Matriks Weekly Weight (plan) per task (Waterfall & Hybrid Distribution)
+        // 1. Matriks Weekly Weight (Plan) per task berdasarkan proporsi irisan hari terhadap bucket mingguan W1..Wn
         $weeklyWeightMatrix = [];
         $totalWeeklyWeightPlan = array_fill(1, $totalWeeks, 0.0);
 
@@ -1469,12 +1469,10 @@ class PmoController extends Controller
             $taskAllocatedWeight = 0.0;
             $lastActiveWeek = null;
 
-            // Jika task memiliki minggu target WBS yang eksplisit (misal Week = 1, 2, atau 3) dan durasi <= 7 hari:
-            // Alokasikan langsung bobot penuh ke minggu tersebut agar persis sesuai tabel WBS dan kurva S!
-            $targetWeek = (int) ($pt['week'] ?? 0);
-            if ($targetWeek >= 1 && $targetWeek <= $totalWeeks && $duration <= 7) {
+            if ($duration <= 0) {
+                $milestoneWeek = max(1, min($totalWeeks, (int) ceil(($tStartDay + 1) / 7)));
                 for ($w = 1; $w <= $totalWeeks; $w++) {
-                    $wDist[$w] = ($w === $targetWeek) ? $bobot : 0.0;
+                    $wDist[$w] = ($w === $milestoneWeek) ? $bobot : 0.0;
                 }
             } else {
                 for ($w = 1; $w <= $totalWeeks; $w++) {
@@ -1485,7 +1483,7 @@ class PmoController extends Controller
                     $overlapDays = max(0, $overlapEnd - $overlapStart);
 
                     $wVal = 0.0;
-                    if ($duration > 0 && $overlapDays > 0) {
+                    if ($overlapDays > 0) {
                         $wVal = round(($overlapDays / $duration) * $bobot, 2);
                         $lastActiveWeek = $w;
                     }
@@ -1493,7 +1491,7 @@ class PmoController extends Controller
                     $taskAllocatedWeight += $wVal;
                 }
 
-                // Normalisasi pembulatan per baris task agar check tepat = bobot task
+                // Normalisasi pembulatan per baris task agar total baris tepat = bobot task
                 if ($lastActiveWeek !== null && abs($taskAllocatedWeight - $bobot) > 0.001) {
                     $diff = round($bobot - $taskAllocatedWeight, 2);
                     $wDist[$lastActiveWeek] = round($wDist[$lastActiveWeek] + $diff, 2);
@@ -1558,54 +1556,48 @@ class PmoController extends Controller
             ];
         }
         $totalActualProgressSum = round($totalActualProgressSum, 1);
-        $actualEV = $totalActualProgressSum;
 
-        // 3. Hitung Progres Aktual Mingguan (Actual Weekly) dari pembobotan task WBS yang selesai
-        // Mengikuti distribusi bobot mingguan task (Weekly Weight) x % progres task aktual
-        $actualWeeklyCalculated = array_fill(1, $totalWeeks, 0.0);
-        foreach ($weeklyWeightMatrix as $row) {
-            $tId = $row['id'];
-            $ptMatch = collect($parsedTasks)->firstWhere('id', $tId);
-            $tProg = $ptMatch ? ($ptMatch['progress'] / 100.0) : 0.0;
-            
-            for ($w = 1; $w <= $totalWeeks; $w++) {
-                $wPlan = $row['weeks'][$w] ?? 0.0;
-                if ($wPlan > 0 && $tProg > 0) {
-                    $actualWeeklyCalculated[$w] += ($wPlan * $tProg);
-                }
-            }
-        }
-        for ($w = 1; $w <= $totalWeeks; $w++) {
-            $actualWeeklyCalculated[$w] = round($actualWeeklyCalculated[$w], 1);
-        }
-
-        // Tentukan minggu aktif tertinggi yang memiliki capaian progres riil
-        $maxActiveWeek = 0;
-        for ($w = 1; $w <= $totalWeeks; $w++) {
-            if ($actualWeeklyCalculated[$w] > 0) {
-                $maxActiveWeek = $w;
-            }
-        }
+        // 3. Tentukan Active Timeline Bucket berdasarkan tanggal hari ini vs Project Start Date (Day 0)
+        // Sesuai acuan: Actual Progress (totalEarnedEV) dicatat pada minggu pelaporan aktif,
+        // sedangkan minggu masa depan bernilai null (#N/A) agar tidak merembet ke W2..Wn.
+        $todayStart = now()->startOfDay();
+        $daysElapsed = $todayStart->lt($wbsStartDate)
+            ? 0
+            : (int) $wbsStartDate->diffInDays($todayStart);
+        $activeBucketWeek = max(1, min($totalWeeks, (int) floor($daysElapsed / 7) + 1));
 
         // Distribusi Kurva S Mingguan (Actual Cumulative per Week)
         $actualCumulativePerWeek = [];
+        $actualWeeklyCalculated = array_fill(1, $totalWeeks, 0.0);
         $weekReportedFlags = array_fill(1, $totalWeeks, 0);
         $savedWeekly = $handoverData['s_curve_weekly'] ?? [];
-        $accumActual = 0.0;
+        $prevCum = 0.0;
 
         for ($w = 1; $w <= $totalWeeks; $w++) {
-            $accumActual = round($accumActual + $actualWeeklyCalculated[$w], 1);
-            
-            // Cek apakah ada manual override dari PM untuk minggu ini
-            if (isset($savedWeekly[$w]['actual']) && $savedWeekly[$w]['actual'] !== null && $savedWeekly[$w]['actual'] !== '') {
-                $actualCumulativePerWeek[$w] = (float) $savedWeekly[$w]['actual'];
+            $hasManualSaved = isset($savedWeekly[$w]['actual']) && $savedWeekly[$w]['actual'] !== null && $savedWeekly[$w]['actual'] !== '';
+
+            if ($w < $activeBucketWeek) {
+                $val = $hasManualSaved ? min(100.0, (float) $savedWeekly[$w]['actual']) : $prevCum;
+                $actualCumulativePerWeek[$w] = round($val, 1);
+                $actualWeeklyCalculated[$w] = round($actualCumulativePerWeek[$w] - $prevCum, 1);
+                $prevCum = $actualCumulativePerWeek[$w];
                 $weekReportedFlags[$w] = 1;
-            } elseif ($w <= $maxActiveWeek || ($w == 1 && $actualEV > 0)) {
-                // Minggu aktif berjalan yang sudah memiliki progres
-                $actualCumulativePerWeek[$w] = min(100.0, $accumActual);
+            } elseif ($w === $activeBucketWeek) {
+                $val = $actualEV > 0
+                    ? min(100.0, $actualEV)
+                    : ($hasManualSaved ? min(100.0, (float) $savedWeekly[$w]['actual']) : 0.0);
+                $actualCumulativePerWeek[$w] = round($val, 1);
+                $actualWeeklyCalculated[$w] = round($actualCumulativePerWeek[$w] - $prevCum, 1);
+                $prevCum = $actualCumulativePerWeek[$w];
+                $weekReportedFlags[$w] = 1;
+            } elseif ($hasManualSaved) {
+                $val = min(100.0, (float) $savedWeekly[$w]['actual']);
+                $actualCumulativePerWeek[$w] = round($val, 1);
+                $actualWeeklyCalculated[$w] = round($actualCumulativePerWeek[$w] - $prevCum, 1);
+                $prevCum = $actualCumulativePerWeek[$w];
                 $weekReportedFlags[$w] = 1;
             } else {
-                // Minggu masa depan yang belum dilaporkan / belum berjalan
+                // Minggu masa depan yang belum berjalan (#N/A)
                 $actualCumulativePerWeek[$w] = null;
                 $weekReportedFlags[$w] = 0;
             }
@@ -1614,21 +1606,18 @@ class PmoController extends Controller
         $actualProgressInputMatrix = [];
         $actualProgressCalcMatrix = [];
 
-        // Tentukan minggu aktif tertinggi yang dilaporkan
-        $maxReportedWeek = 0;
+        $maxReportedWeek = $activeBucketWeek;
         for ($w = $totalWeeks; $w >= 1; $w--) {
             if ($weekReportedFlags[$w] == 1) {
                 $maxReportedWeek = $w;
                 break;
             }
         }
-        if ($maxReportedWeek === 0 && $totalEarnedEV > 0) {
-            $maxReportedWeek = 1;
-            $weekReportedFlags[1] = 1;
-        }
 
-        $currentWeek = max(1, min($totalWeeks, $maxReportedWeek ?: 1));
-        $currentProgressPercent = $maxReportedWeek > 0 ? $actualCumulativePerWeek[$maxReportedWeek] : ($actualEV > 0 ? $actualEV : (float) ($project->progress ?: 0.0));
+        $currentWeek = $activeBucketWeek;
+        $currentProgressPercent = $actualEV > 0
+            ? $actualEV
+            : ($actualCumulativePerWeek[$maxReportedWeek] ?? (float) ($project->progress ?: 0.0));
 
         if (abs((float) $project->progress - $currentProgressPercent) > 0.01) {
             $project->progress = $currentProgressPercent;
