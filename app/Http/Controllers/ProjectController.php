@@ -41,7 +41,14 @@ class ProjectController extends Controller
         $canEditProgress = !$isExecutive && (\App\Helpers\ScopeHelper::isTeamLeader($user) || \App\Helpers\ScopeHelper::isManagerial($user));
         $scopeIds        = \App\Helpers\ScopeHelper::getScopeUserIds($user);
 
-        $baseQuery = Project::with(['tasks.engineer:id,name', 'creator:id,name', 'division:id,name', 'pm:id,name', 'msAcceptedBy:id,name'])
+        $projectRelations = ['tasks.engineer:id,name', 'creator:id,name', 'division:id,name', 'pm:id,name', 'msAcceptedBy:id,name'];
+        if (\Illuminate\Support\Facades\Schema::hasTable('managed_service_pm_cycles')) {
+            $projectRelations[] = 'pmCycles.assignedEngineer:id,name';
+        }
+        if (\Illuminate\Support\Facades\Schema::hasTable('managed_service_tickets')) {
+            $projectRelations[] = 'managedServiceTickets.assignedEngineer:id,name';
+        }
+        $baseQuery = Project::with($projectRelations)
             ->whereNotIn('name', [
                 'DAY OFF', 'Day Off', 'Day Off / Cuti', 'CUTI', 'Cuti',
                 'SLA aa', 'SLA a', 'Layanan SLA & Maintenance Support', 'Cisco Training', 'Internal / Umum'
