@@ -748,15 +748,6 @@
                     </td>
                 </tr>
             @endforelse
-            @if($boqExportList->count() > 0)
-                <tr style="background-color: #F1F5F9; font-weight: bold;">
-                    <td colspan="4" class="text-right font-bold" style="padding-right: 8px;">TOTAL REKAPITULASI BOQ ({{ $boqExportList->count() }} ITEM)</td>
-                    <td class="text-center font-bold" style="color: #000000; font-size: 7.8pt;">
-                        {{ \App\Models\ProjectBoqItem::formatQty($boqExportTotalQty) }}
-                    </td>
-                    <td class="text-center font-bold">Total Qty</td>
-                </tr>
-            @endif
         </tbody>
     </table>
     @endif
