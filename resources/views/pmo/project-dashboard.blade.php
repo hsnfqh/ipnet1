@@ -933,11 +933,16 @@
                             <tbody class="divide-y divide-slate-100 bg-white">
                                 @php
                                     $totDur = 0;
+                                    $maxFinishDay = 0;
                                     $totActW = 0.0;
                                 @endphp
                                 @forelse($weeklyWeightMatrix as $idx => $row)
                                     @php
                                         $totDur += $row['duration'];
+                                        $rowFinishDay = (int) ($row['finish_day'] ?? 0);
+                                        if ($rowFinishDay > $maxFinishDay) {
+                                            $maxFinishDay = $rowFinishDay;
+                                        }
                                         $totActW += $row['weight'];
                                         $t = $project->tasks->firstWhere('id', $row['id']) ?? $project->tasks->firstWhere('title', $row['title']);
                                         $dWeight = isset($row['daily_weight']) && $row['daily_weight'] !== null
@@ -1044,12 +1049,16 @@
                                 @endforelse
                             </tbody>
                             <tfoot class="sticky bottom-0 z-10 bg-slate-50 border-t-2 border-slate-200 font-bold text-xs text-slate-800 shadow-xs">
+                                @php
+                                    $effectiveTotalDuration = $maxFinishDay > 0 ? $maxFinishDay : $totDur;
+                                    $effectiveTotalWeeks = max(1, (int) ceil($effectiveTotalDuration / 7));
+                                @endphp
                                 <tr>
                                     <td class="py-2.5 px-4 uppercase tracking-wider text-[11px] text-slate-600">
                                         Total Rekap Schedule ({{ count($weeklyWeightMatrix) }} Tasks)
                                     </td>
                                     <td class="py-2.5 px-3 text-center text-slate-800 font-bold text-xs">
-                                        {{ $totDur }} {{ $scheduleType === 'hybrid' ? 'Mandays' : 'Hari' }}
+                                        {{ $scheduleType === 'hybrid' ? $totDur . ' Mandays' : $effectiveTotalDuration . ' Hari' }}
                                     </td>
                                     @if($scheduleType === 'hybrid')
                                         <td colspan="4" class="py-2.5 px-3 text-center text-slate-600 font-semibold text-xs">
@@ -1057,7 +1066,7 @@
                                         </td>
                                     @else
                                         <td colspan="3" class="py-2.5 px-3 text-center text-slate-400 font-normal text-xs">
-                                            Day 0 s/d Day {{ $totDur }} ({{ $totalWeeks }} Minggu)
+                                            Day 0 s/d Day {{ $effectiveTotalDuration }} ({{ $effectiveTotalWeeks }} Minggu)
                                         </td>
                                     @endif
                                     <td class="py-2.5 px-3 text-right text-blue-800 font-bold text-xs">
