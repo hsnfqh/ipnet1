@@ -4410,14 +4410,26 @@ class ManagedServiceController extends Controller
 
         // Hubungkan otomatis tiket CM/Incident yang sebelumnya belum memiliki project_id namun nama kliennya cocok dengan proyek ini
         $projectClientClean = mb_strtolower(trim((string) ($project->client ?? '')));
-        if ($projectClientClean !== '' && $projectClientClean !== 'internal / umum') {
-            ManagedServiceTicket::whereNull('project_id')
+        if (mb_strlen($projectClientClean) >= 4 && $projectClientClean !== 'internal / umum') {
+            $unlinkedTickets = ManagedServiceTicket::whereNull('project_id')
                 ->where(function ($q) {
                     $q->where('type', 'like', '%Corrective%')
                       ->orWhere('type', 'like', '%Incident%');
                 })
-                ->whereRaw('LOWER(TRIM(client_name)) = ?', [$projectClientClean])
-                ->update(['project_id' => $project->id]);
+                ->get();
+
+            $linkedAny = false;
+            foreach ($unlinkedTickets as $ut) {
+                $utClient = mb_strtolower(trim((string) ($ut->client_name ?? '')));
+                if (mb_strlen($utClient) >= 4 && ($utClient === $projectClientClean || str_contains($projectClientClean, $utClient) || str_contains($utClient, $projectClientClean))) {
+                    $ut->project_id = $project->id;
+                    $ut->save();
+                    $linkedAny = true;
+                }
+            }
+            if ($linkedAny) {
+                $project->unsetRelation('managedServiceTickets');
+            }
         }
 
         $cmTickets = $project->managedServiceTickets()
