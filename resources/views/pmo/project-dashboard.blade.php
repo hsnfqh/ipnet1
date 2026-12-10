@@ -3932,7 +3932,7 @@
         // 1. S-Curve Dual Line Chart (Plan Kumulatif vs Actual Kumulatif)
         const sCurveLabels = {!! json_encode($sCurveLabels ?? []) !!};
         const sCurvePlan = {!! json_encode($sCurvePlan ?? []) !!};
-        const sCurveActual = {!! json_encode($sCurveActual ?? []) !!};
+        let sCurveActual = {!! json_encode($sCurveActual ?? []) !!};
 
         const sCurveCanvas = document.getElementById('sCurveDualLineChart');
         window.sCurveChartInstance = null;
@@ -4086,16 +4086,13 @@
 
             const taskWeeklyMatrix = {!! json_encode($weeklyWeightMatrix ?? []) !!};
             const totalWeeksCount = {{ (int) ($totalWeeks ?? 5) }};
+            const activeBucketWeek = {{ (int) ($currentWeek ?? 1) }};
+            const savedWeeklyHistory = {!! json_encode($project->handover_data['s_curve_weekly'] ?? []) !!};
             const planCumulativeMap = {!! json_encode($totalWeeklyWeightCum ?? []) !!};
             const currentTargetPlan = {{ $planValAtCurrentWeek !== null ? (float)$planValAtCurrentWeek : 'null' }};
 
             window.updateLiveSCurveActual = function(taskProgressMap) {
                 if (!taskProgressMap) return;
-
-                let weeklyActual = {};
-                for (let w = 1; w <= totalWeeksCount; w++) {
-                    weeklyActual[w] = 0.0;
-                }
 
                 let overallSum = 0.0;
                 taskWeeklyMatrix.forEach(row => {
@@ -4103,31 +4100,16 @@
                     const progRatio = isNaN(p) ? 0 : Math.max(0, Math.min(100, p)) / 100.0;
                     const taskWeight = parseFloat(row.weight) || 0;
                     overallSum += (taskWeight * progRatio);
-
-                    if (progRatio > 0 && row.weeks) {
-                        for (let w = 1; w <= totalWeeksCount; w++) {
-                            const wWeight = parseFloat(row.weeks[w]) || 0;
-                            if (wWeight > 0) {
-                                weeklyActual[w] += (wWeight * progRatio);
-                            }
-                        }
-                    }
                 });
+                const overallRounded = Math.min(100.0, Math.round(overallSum * 10) / 10);
 
-                let maxActWeek = 0;
-                for (let w = 1; w <= totalWeeksCount; w++) {
-                    weeklyActual[w] = Math.round(weeklyActual[w] * 10) / 10;
-                    if (weeklyActual[w] > 0) {
-                        maxActWeek = w;
-                    }
-                }
-
-                let accum = 0.0;
+                let prevCum = 0.0;
                 let chartActualData = [0.0]; // Week 0 selalu dimulai dari titik nol (0.0%)
 
                 for (let w = 1; w <= totalWeeksCount; w++) {
-                    accum = Math.round((accum + weeklyActual[w]) * 10) / 10;
                     const planCum = planCumulativeMap[w] !== undefined ? parseFloat(planCumulativeMap[w]) : 0.0;
+                    const savedObj = savedWeeklyHistory ? savedWeeklyHistory[w] : null;
+                    const hasManualSaved = savedObj && savedObj.actual !== undefined && savedObj.actual !== null && savedObj.actual !== '';
 
                     const elActWeekly = document.getElementById(`scurve-actual-weekly-w${w}`);
                     const elActCum = document.getElementById(`scurve-actual-cum-w${w}`);
@@ -4135,24 +4117,45 @@
                     const elHlp = document.getElementById(`scurve-helper-w${w}`);
                     const elTab2Cum = document.getElementById(`tab2-actual-cum-w${w}`);
 
-                    if (w <= maxActWeek || (w === 1 && overallSum > 0)) {
-                        const dev = Math.round((accum - planCum) * 10) / 10;
+                    let isRecorded = false;
+                    let actCum = null;
+
+                    if (w < activeBucketWeek) {
+                        actCum = hasManualSaved ? Math.min(100.0, parseFloat(savedObj.actual)) : prevCum;
+                        actCum = Math.round(actCum * 10) / 10;
+                        isRecorded = true;
+                    } else if (w === activeBucketWeek) {
+                        actCum = overallRounded > 0
+                            ? overallRounded
+                            : (hasManualSaved ? Math.min(100.0, parseFloat(savedObj.actual)) : 0.0);
+                        actCum = Math.round(actCum * 10) / 10;
+                        isRecorded = true;
+                    } else if (hasManualSaved) {
+                        actCum = Math.min(100.0, parseFloat(savedObj.actual));
+                        actCum = Math.round(actCum * 10) / 10;
+                        isRecorded = true;
+                    }
+
+                    if (isRecorded && actCum !== null) {
+                        const actWeekly = Math.round((actCum - prevCum) * 10) / 10;
+                        prevCum = actCum;
+                        const dev = Math.round((actCum - planCum) * 10) / 10;
                         const devStr = (dev > 0 ? '+' : '') + dev.toFixed(1) + '%';
 
-                        if (elActWeekly) elActWeekly.textContent = weeklyActual[w].toFixed(1) + '%';
-                        if (elActCum) elActCum.textContent = accum.toFixed(1) + '%';
+                        if (elActWeekly) elActWeekly.textContent = actWeekly.toFixed(1) + '%';
+                        if (elActCum) elActCum.textContent = actCum.toFixed(1) + '%';
                         if (elDev) {
                             elDev.textContent = devStr;
                             elDev.className = dev < 0 ? 'py-2.5 px-3 text-right font-bold text-rose-700' : 'py-2.5 px-3 text-right font-bold text-slate-800';
                         }
                         if (elHlp) {
-                            elHlp.textContent = accum.toFixed(1) + '%';
+                            elHlp.textContent = actCum.toFixed(1) + '%';
                             elHlp.className = 'py-2.5 px-3 text-right text-xs font-bold text-slate-800';
                         }
                         if (elTab2Cum) {
-                            elTab2Cum.textContent = accum.toFixed(2) + '%';
+                            elTab2Cum.textContent = actCum.toFixed(2) + '%';
                         }
-                        chartActualData.push(accum);
+                        chartActualData.push(actCum);
                     } else {
                         if (elActWeekly) elActWeekly.textContent = '';
                         if (elActCum) elActCum.textContent = '';
@@ -4168,8 +4171,9 @@
                     }
                 }
 
+                sCurveActual = chartActualData;
                 if (sCurveChartInstance && sCurveChartInstance.data.datasets[1]) {
-                    sCurveChartInstance.data.datasets[1].data = chartActualData;
+                    sCurveChartInstance.data.datasets[1].data = sCurveActual;
                     sCurveChartInstance.update();
                 }
 
