@@ -3981,7 +3981,7 @@ class PmoController extends Controller
             $item = [
                 'id'              => $project->id,
                 'is_ms'           => true,
-                'category'        => 'MANAGED SERVICE • TIER ' . strtoupper((string) $tier),
+                'category'        => 'MANAGED SERVICE',
                 'name'            => $project->name,
                 'client'          => $project->client ?: '-',
                 'location'        => $project->location ?: 'On-Site Klien',

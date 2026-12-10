@@ -1342,16 +1342,6 @@
 
                             <!-- MODE MANAGED SERVICE (PM & CM) -->
                             <div x-show="selectedProject?.is_ms" class="space-y-4">
-                                <!-- Info Historis -->
-                                <div class="px-3.5 py-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 flex items-start gap-2.5">
-                                    <svg class="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
-                                    </svg>
-                                    <p class="text-[11px] text-emerald-900 leading-relaxed">
-                                        Siklus PM berstatus <span class="font-bold">Completed</span> menjaga data engineer sebelumnya (tidak di-reset). Atur penugasan untuk siklus PM berikutnya maupun tiket CM aktif; hasil delegasi otomatis masuk ke jadwal &amp; task engineer terkait.
-                                    </p>
-                                </div>
-
                                 <!-- A. Siklus Preventive Maintenance (PM) -->
                                 <div class="space-y-2">
                                     <div class="flex items-center justify-between">
