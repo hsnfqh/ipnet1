@@ -1333,6 +1333,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/projects/{project}/tasks/template-excel', [PmoController::class, 'downloadTaskTemplateExcel'])->name('pmo.projects.tasks.template_excel');
         Route::post('/projects/{project}/tasks/import-excel', [PmoController::class, 'importTasksExcel'])->name('pmo.projects.tasks.import_excel');
         Route::get('/projects/{project}/export-pdf', [PmoController::class, 'exportPdf'])->name('pmo.projects.export_pdf');
+        Route::get('/projects/{project}/lead-detail-summary', [PmoController::class, 'leadDetailSummary'])->name('pmo.projects.lead_detail_summary');
+        Route::get('/projects/{project}/ms-export-pdf', [\App\Http\Controllers\ManagedServiceController::class, 'exportProjectPdf'])->name('lead.ms.export_pdf');
         Route::post('/tasks/{task}/update', [PmoController::class, 'updateTask'])->name('pmo.tasks.update');
         Route::post('/tasks/{task}/delete', [PmoController::class, 'destroyTask'])->name('pmo.tasks.destroy_post');
         Route::delete('/tasks/{task}', [PmoController::class, 'destroyTask'])->name('pmo.tasks.destroy');

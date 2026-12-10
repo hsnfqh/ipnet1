@@ -1091,6 +1091,14 @@
                                                  $msUniqueEngNames = $msUniqueEngNames->filter()->unique()->values();
                                              }
                                              $hasMsAnyAssigned = $isMsLeadProj && ($msUniqueEngNames->count() > 0 || $isAssigned);
+                                             $detailSeedPayload = [
+                                                 'id'       => $p->id,
+                                                 'name'     => $p->name,
+                                                 'client'   => $p->client ?: '-',
+                                                 'location' => $p->location ?: 'On-Site Klien',
+                                                 'is_ms'    => $isMsLeadProj,
+                                                 'category' => $isMsLeadProj ? 'MANAGED SERVICE' : 'PMO IMPLEMENTASI',
+                                             ];
                                         @endphp
                                         <tr class="hover:bg-slate-50/70 transition-colors">
                                             {{-- Proyek & Klien --}}
@@ -1101,9 +1109,11 @@
                                                     </div>
                                                     <div class="min-w-0">
                                                         <div class="flex items-center gap-1.5 flex-wrap">
-                                                            <a href="{{ $leadProjUrl }}" class="font-semibold text-slate-800 text-[13px] hover:text-[#8F0A0D] transition line-clamp-1">
+                                                            <button type="button"
+                                                                    @click="openDetailModal({{ $p->id }}, {{ json_encode($detailSeedPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP) }})"
+                                                                    class="text-left font-semibold text-slate-800 text-[13px] hover:text-[#8F0A0D] hover:underline transition line-clamp-1 cursor-pointer">
                                                                 {{ $p->name }}
-                                                            </a>
+                                                            </button>
                                                             @if(!empty($p->so_code))
                                                                 <span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 font-medium border border-slate-200">
                                                                     {{ $p->so_code }}
@@ -1245,11 +1255,12 @@
                                                         </svg>
                                                         <span>{{ $btnLabel }}</span>
                                                     </button>
-                                                    <a href="{{ $leadProjUrl }}" 
-                                                       class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition cursor-pointer flex items-center justify-center" 
-                                                       title="Lihat Detail Proyek &amp; Task WBS">
+                                                    <button type="button"
+                                                            @click="openDetailModal({{ $p->id }}, {{ json_encode($detailSeedPayload, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP) }})"
+                                                            class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-500 hover:text-[#8F0A0D] transition cursor-pointer flex items-center justify-center" 
+                                                            title="Lihat Detail Proyek, BOQ &amp; Export PDF">
                                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
-                                                    </a>
+                                                    </button>
                                                 </div>
                                             </td>
                                         </tr>
@@ -1259,6 +1270,8 @@
                         </div>
                     @endif
                 </div>
+
+                @include('dashboard.partials.lead_project_detail_modal')
 
                 {{-- MODAL DELEGASI TIM TEKNIS PROYEK (LEAD ENGINEER: IMPLEMENTASI & MANAGED SERVICE) --}}
                 <div x-show="showAssignModal" 
@@ -1861,6 +1874,9 @@
 
         return {
             showAssignModal: false,
+            detailModalOpen: false,
+            detailLoading: false,
+            detailItem: null,
             selectedProject: null,
             selectedEngineers: [],
             engineerRoles: {},
@@ -1869,6 +1885,26 @@
             activePmDropdown: null,
             notes: '',
             isSubmitting: false,
+
+            async openDetailModal(projectId, seed = null) {
+                this.detailItem = seed || { id: projectId, name: 'Memuat...', client: '-', location: '-' };
+                this.detailLoading = true;
+                this.detailModalOpen = true;
+
+                try {
+                    const res = await fetch(`/pmo/projects/${projectId}/lead-detail-summary`, {
+                        headers: { 'Accept': 'application/json' }
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.success && data.item) {
+                        this.detailItem = data.item;
+                    }
+                } catch (e) {
+                    console.error('Gagal memuat ringkasan detail proyek:', e);
+                } finally {
+                    this.detailLoading = false;
+                }
+            },
 
             formatPmAssignedNames(cycleId) {
                 const ids = this.pmAssignments[cycleId] || [];

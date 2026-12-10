@@ -130,7 +130,11 @@
                                     {{-- Nama Project & Tipe --}}
                                     <td class="py-3 px-4">
                                         <div class="flex items-center gap-1.5 flex-wrap">
-                                            <a :href="'/projects/' + project.id" class="font-medium text-[#1E293B] hover:text-[#8F0A0D] hover:underline text-[13px] leading-snug transition-colors" x-text="project.name"></a>
+                                            @if($isLead ?? false)
+                                                <button type="button" @click="openDetailModal(project)" class="text-left font-medium text-[#1E293B] hover:text-[#8F0A0D] hover:underline text-[13px] leading-snug transition-colors cursor-pointer" x-text="project.name"></button>
+                                            @else
+                                                <a :href="'/projects/' + project.id" class="font-medium text-[#1E293B] hover:text-[#8F0A0D] hover:underline text-[13px] leading-snug transition-colors" x-text="project.name"></a>
+                                            @endif
                                             <template x-if="project.sla_tier">
                                                 <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-extrabold border"
                                                       :class="{
@@ -216,6 +220,14 @@
                                                     class="p-1.5 rounded-lg transition cursor-pointer flex items-center justify-center">
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                                     <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>
+                                                </svg>
+                                            </button>
+                                            <button type="button"
+                                                    @click="openDetailModal(project)"
+                                                    title="Lihat Detail Proyek, BOQ &amp; Export PDF"
+                                                    class="p-1.5 rounded-lg text-slate-500 bg-slate-50 hover:bg-slate-100 hover:text-[#8F0A0D] transition cursor-pointer flex items-center justify-center">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
                                                 </svg>
                                             </button>
                                             @endif
@@ -996,6 +1008,7 @@
                     </div>
                 </div>
             </template>
+            @include('dashboard.partials.lead_project_detail_modal')
             @endif
         </div>
     </div>
@@ -1019,6 +1032,9 @@
             confirmOpen: false,
             confirmData: null,
             showAssignModal: false,
+            detailModalOpen: false,
+            detailLoading: false,
+            detailItem: null,
             selectedAssignProject: null,
             selectedEngineers: [],
             pmAssignments: {},
@@ -1298,6 +1314,35 @@
                 if (isNaN(d.getTime())) return String(dateStr);
                 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
                 return `${String(d.getDate()).padStart(2, '0')} ${months[d.getMonth()]} ${d.getFullYear()}`;
+            },
+
+            async openDetailModal(project) {
+                if (!project) return;
+                const isMs = this.isManagedServiceProject(project);
+                this.detailItem = {
+                    id: project.id,
+                    name: project.name,
+                    client: project.client || '-',
+                    location: project.location || 'On-Site Klien',
+                    is_ms: isMs,
+                    category: isMs ? 'MANAGED SERVICE' : 'PMO IMPLEMENTASI'
+                };
+                this.detailLoading = true;
+                this.detailModalOpen = true;
+
+                try {
+                    const res = await fetch(`/pmo/projects/${project.id}/lead-detail-summary`, {
+                        headers: { 'Accept': 'application/json' }
+                    });
+                    const data = await res.json();
+                    if (res.ok && data.success && data.item) {
+                        this.detailItem = data.item;
+                    }
+                } catch (e) {
+                    console.error('Gagal memuat ringkasan detail proyek:', e);
+                } finally {
+                    this.detailLoading = false;
+                }
             },
 
             hasAssignedEngineers(project) {

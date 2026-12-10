@@ -3892,6 +3892,198 @@ class PmoController extends Controller
     }
 
     /**
+     * Ringkasan Detail Proyek Read-Only untuk Pop-up Lead Engineer (PMO & Managed Service, termasuk BOQ, tanpa Expenses)
+     */
+    public function leadDetailSummary(Request $request, Project $project)
+    {
+        $project->load(['pm:id,name', 'division:id,name', 'msAcceptedBy:id,name']);
+
+        $isMs = ($project->handover_target === 'managed_service')
+            || strtolower($project->stage ?? '') === 'operate'
+            || in_array($project->ms_handover_status, ['Accepted', 'Approved'], true);
+
+        $dash = $this->prepareProjectDashboardData($project, $request);
+
+        // BOQ Items & Locations (read-only, tanpa nominal biaya)
+        $boqItemsCollection = $dash['boqItems'] ?? collect();
+        $boqItems = collect($boqItemsCollection)->map(function ($b, $idx) {
+            return [
+                'item_no'       => $b['item_no'] ?? ($idx + 1),
+                'brand'         => $b['brand'] ?? '-',
+                'item'          => $b['item'] ?? '-',
+                'description'   => $b['description'] ?? '-',
+                'qty'           => $b['qty'] ?? 0,
+                'formatted_qty' => $b['formatted_qty'] ?? \App\Models\ProjectBoqItem::formatQty($b['qty'] ?? 0),
+                'unit'          => $b['unit'] ?? 'pcs',
+            ];
+        })->values()->all();
+
+        $boqTotalQty = collect($boqItems)->sum(fn($b) => (float) ($b['qty'] ?? 0));
+        $boqLocations = collect($dash['boqLocations'] ?? [])->map(function ($loc) {
+            return [
+                'location_name' => $loc['location_name'] ?? '-',
+                'address'       => $loc['address'] ?? '-',
+            ];
+        })->values()->all();
+
+        if ($isMs) {
+            $cycles = \Illuminate\Support\Facades\Schema::hasTable('managed_service_pm_cycles')
+                ? \App\Models\ManagedServicePmCycle::with('assignedEngineer:id,name')->where('project_id', $project->id)->orderBy('cycle_number')->get()
+                : collect();
+            $tickets = \Illuminate\Support\Facades\Schema::hasTable('managed_service_tickets')
+                ? \App\Models\ManagedServiceTicket::with('assignedEngineer:id,name')->where('project_id', $project->id)->get()
+                : collect();
+
+            $totalCycles = $cycles->count();
+            $completedCycles = $cycles->where('activity_status', 'Completed')->count();
+            $pmPercent = $totalCycles > 0 ? (int) round(($completedCycles / $totalCycles) * 100) : (int) ($project->progress ?? 0);
+
+            $activeTickets = $tickets->whereNotIn('status', ['Resolved', 'Closed'])->count();
+            $closedTickets = $tickets->whereIn('status', ['Resolved', 'Closed'])->count();
+
+            $targetSla = (float) ($project->target_sla ?? 99.5);
+            $slaMetCount = $tickets->where('is_sla_breached', false)->count();
+            $slaPct = $tickets->count() > 0 ? round(($slaMetCount / $tickets->count()) * 100, 1) : 100.0;
+            $isSlaMet = $slaPct >= $targetSla || $tickets->where('is_sla_breached', true)->count() === 0;
+
+            $sdmNames = collect();
+            foreach ($cycles as $c) {
+                if (is_array($c->assigned_engineers) && count($c->assigned_engineers) > 0) {
+                    foreach ($c->assigned_engineers as $ae) {
+                        if (!empty($ae['name'])) {
+                            $sdmNames->push($ae['name']);
+                        }
+                    }
+                } elseif ($c->assignedEngineer) {
+                    $sdmNames->push($c->assignedEngineer->name);
+                }
+            }
+            foreach ($tickets->whereNotIn('status', ['Resolved', 'Closed']) as $t) {
+                if ($t->assignedEngineer) {
+                    $sdmNames->push($t->assignedEngineer->name);
+                }
+            }
+            foreach (($dash['assignedEngineers'] ?? []) as $ae) {
+                if (!empty($ae['name'])) {
+                    $sdmNames->push($ae['name']);
+                }
+            }
+            $sdmNamesList = $sdmNames->filter()->unique()->values()->all();
+
+            $startDate = $project->start_date ? \Carbon\Carbon::parse($project->start_date) : null;
+            $deadlineDate = $project->deadline ? \Carbon\Carbon::parse($project->deadline) : null;
+            $totalDays = ($startDate && $deadlineDate) ? max(1, (int) round($startDate->diffInDays($deadlineDate)) + 1) : null;
+            $daysRemMs = $deadlineDate ? (int) now()->startOfDay()->diffInDays($deadlineDate->copy()->startOfDay(), false) : null;
+
+            $tier = $project->sla_tier ?: ($project->handover_data['sla_tier'] ?? 'Gold');
+            $freqLabel = $project->pm_frequency ?: ($project->handover_data['pm_frequency'] ?? '1 Tahun');
+
+            $item = [
+                'id'              => $project->id,
+                'is_ms'           => true,
+                'category'        => 'MANAGED SERVICE • TIER ' . strtoupper((string) $tier),
+                'name'            => $project->name,
+                'client'          => $project->client ?: '-',
+                'location'        => $project->location ?: 'On-Site Klien',
+                'duration_label'  => $totalDays ? ($totalDays . ' Hari Kontrak') : $freqLabel,
+                'date_range_label'=> ($startDate ? $startDate->format('d M Y') : '-') . ' s/d ' . ($deadlineDate ? $deadlineDate->format('d M Y') : '-'),
+                'days_rem_label'  => $daysRemMs !== null
+                    ? ($daysRemMs < 0 ? 'Berakhir ' . abs($daysRemMs) . ' Hari lalu' : $daysRemMs . ' Hari Sisa')
+                    : 'Kontrak Berjalan',
+                'pm_role_label'   => 'PIC MS',
+                'pm_name'         => $project->msAcceptedBy ? $project->msAcceptedBy->name : 'Tim Managed Service',
+                'sdm_names'       => $sdmNamesList,
+                'progress_pct'    => $pmPercent,
+                'progress_sub'    => "{$completedCycles} / {$totalCycles} Siklus PM • Tiket CM: {$activeTickets} Aktif / {$closedTickets} Closed",
+                'health_status'   => $isSlaMet ? ("SLA Terpenuhi ({$slaPct}%)") : ("Perlu Perhatian ({$slaPct}%)"),
+                'last_doc_number' => 'SLA Report #' . $project->id,
+                'boq_items'       => $boqItems,
+                'boq_total_items' => count($boqItems),
+                'boq_total_qty'   => \App\Models\ProjectBoqItem::formatQty($boqTotalQty),
+                'boq_locations'   => $boqLocations,
+                'exports'         => [
+                    [
+                        'label' => 'Laporan Kinerja & SLA Proyek (PDF)',
+                        'desc'  => 'Rekap siklus Preventive Maintenance, Tiket CM & kepatuhan SLA',
+                        'url'   => route('lead.ms.export_pdf', ['project' => $project->id]),
+                        'badge' => 'PDF SLA',
+                    ],
+                    [
+                        'label' => 'Daftar BOQ Proyek (PDF)',
+                        'desc'  => 'Daftar Bill of Quantities (Brand, Item, Spesifikasi, Qty & Unit)',
+                        'url'   => route('pmo.projects.export_pdf', ['project' => $project->id, 'type' => 'boq', 'readonly' => 1]),
+                        'badge' => 'BOQ',
+                    ],
+                ],
+            ];
+        } else {
+            $totalProjectDays = (int) ($dash['totalProjectDays'] ?? 30);
+            $wbsStartDate = $dash['wbsStartDate'] ?? null;
+            $wbsEndDate = $dash['wbsEndDate'] ?? null;
+            $daysRem = $dash['daysRemaining'] ?? null;
+            $actualProgress = round((float) ($dash['actualEV'] ?? $project->progress ?? 0), 1);
+            $health = $dash['healthStatusText'] ?? 'On-Track';
+            $sdmNamesList = collect($dash['assignedEngineers'] ?? [])->pluck('name')->filter()->unique()->values()->all();
+
+            $item = [
+                'id'              => $project->id,
+                'is_ms'           => false,
+                'category'        => 'PMO IMPLEMENTASI',
+                'name'            => $project->name,
+                'client'          => $project->client ?: '-',
+                'location'        => $project->location ?: 'On-Site Klien',
+                'duration_label'  => $totalProjectDays . ' Hari Total',
+                'date_range_label'=> ($wbsStartDate ? $wbsStartDate->format('d M Y') : '-') . ' s/d ' . ($wbsEndDate ? $wbsEndDate->format('d M Y') : '-'),
+                'days_rem_label'  => ($daysRem !== null && $health !== 'Completed')
+                    ? ($daysRem < 0 ? 'Terlambat ' . abs((int) $daysRem) . ' Hari' : ((int) $daysRem) . ' Hari Sisa')
+                    : ($health === 'Completed' ? 'Selesai' : '-'),
+                'pm_role_label'   => 'PIC / PM',
+                'pm_name'         => $project->pm ? $project->pm->name : 'Belum Ditentukan',
+                'sdm_names'       => $sdmNamesList,
+                'progress_pct'    => $actualProgress,
+                'progress_sub'    => ($dash['completedTasks'] ?? 0) . ' / ' . ($dash['totalTasks'] ?? 0) . ' Tasks selesai',
+                'health_status'   => $health,
+                'last_doc_number' => $dash['lastDocNumber'] ?: '-',
+                'boq_items'       => $boqItems,
+                'boq_total_items' => count($boqItems),
+                'boq_total_qty'   => \App\Models\ProjectBoqItem::formatQty($boqTotalQty),
+                'boq_locations'   => $boqLocations,
+                'exports'         => [
+                    [
+                        'label' => 'Laporan Kemajuan & WBS (PDF)',
+                        'desc'  => 'Kurva S & WBS Deliverables Schedule (Tanpa Expenses)',
+                        'url'   => route('pmo.projects.export_pdf', ['project' => $project->id, 'type' => 'client', 'readonly' => 1]),
+                        'badge' => 'WBS & Kurva S',
+                    ],
+                    [
+                        'label' => 'Weekly Progress & WBS (PDF)',
+                        'desc'  => 'Rincian jadwal kerja & status deliverable mingguan',
+                        'url'   => route('pmo.projects.export_pdf', ['project' => $project->id, 'type' => 'weekly', 'readonly' => 1]),
+                        'badge' => 'WBS',
+                    ],
+                    [
+                        'label' => 'Laporan Kurva S (PDF)',
+                        'desc'  => 'Grafik Kurva S & capaian progres kumulatif',
+                        'url'   => route('pmo.projects.export_pdf', ['project' => $project->id, 'type' => 'scurve', 'readonly' => 1]),
+                        'badge' => 'Kurva S',
+                    ],
+                    [
+                        'label' => 'Daftar BOQ Proyek (PDF)',
+                        'desc'  => 'Daftar Bill of Quantities (Brand, Item, Spesifikasi, Qty & Unit)',
+                        'url'   => route('pmo.projects.export_pdf', ['project' => $project->id, 'type' => 'boq', 'readonly' => 1]),
+                        'badge' => 'BOQ',
+                    ],
+                ],
+            ];
+        }
+
+        return response()->json([
+            'success' => true,
+            'item'    => $item,
+        ]);
+    }
+
+    /**
      * PM Membuat & Mendelegasikan Task Teknis (WBS) Cepat ke Personil Proyek
      */
     /**
