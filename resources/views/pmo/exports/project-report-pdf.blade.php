@@ -37,12 +37,13 @@
             vertical-align: middle;
         }
         .doc-title {
-            font-size: 12pt;
+            font-size: 10.5pt;
             font-weight: bold;
             color: #000000;
             text-transform: uppercase;
-            letter-spacing: 0.4px;
+            letter-spacing: 0.2px;
             text-align: center;
+            white-space: nowrap;
         }
         .doc-subtitle {
             font-size: 8pt;
@@ -266,18 +267,18 @@
     {{-- KOP SURAT / DOKUMEN HEADER --}}
     <table class="doc-header-table">
         <tr>
-            <td style="width: 15%; text-align: left; vertical-align: middle;">
+            <td style="width: 10%; text-align: left; vertical-align: middle;">
                 @if(!empty($logoBase64))
-                    <img src="{{ $logoBase64 }}" alt="Logo IPNET" style="height: 38px; width: auto; max-width: 78px; display: block;">
+                    <img src="{{ $logoBase64 }}" alt="Logo IPNET" style="height: 36px; width: auto; max-width: 50px; display: block;">
                 @else
-                    <span style="font-weight: bold; font-size: 9pt; color: #8F0A0D;">PT IP NETWORK SOLUSINDO</span>
+                    <span style="font-weight: bold; font-size: 8.5pt; color: #8F0A0D;">PT IP NETWORK SOLUSINDO</span>
                 @endif
             </td>
-            <td style="width: 70%; text-align: center; vertical-align: middle;">
+            <td style="width: 80%; text-align: center; vertical-align: middle;">
                 <div class="doc-title">{{ $docTitle ?? 'LAPORAN LENGKAP PENGENDALIAN & KEMAJUAN PROYEK' }}</div>
                 <div class="doc-subtitle">{{ $docSubtitle ?? (!empty($hideExpenses) ? 'S-CURVE PROGRESS & WBS DELIVERABLES SCHEDULE' : 'S-CURVE PROGRESS, WBS DELIVERABLES & EXPENSES REALIZATION') }}</div>
             </td>
-            <td style="width: 15%;">&nbsp;</td>
+            <td style="width: 10%;">&nbsp;</td>
         </tr>
     </table>
 
