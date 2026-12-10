@@ -169,6 +169,20 @@
             padding: 1px 2.5px;
             white-space: nowrap;
         }
+        .scurve-matrix-table th,
+        .scurve-matrix-table td {
+            font-size: 5.5pt;
+            padding: 2.5px 1px;
+            white-space: nowrap;
+            word-wrap: normal;
+            overflow-wrap: normal;
+        }
+        .scurve-matrix-table th.param-col,
+        .scurve-matrix-table td.label-cell {
+            font-size: 6pt;
+            padding: 2.5px 3.5px;
+            white-space: normal;
+        }
         .split-section-title {
             font-size: 6.4pt;
             padding: 3px 5px;
@@ -252,17 +266,18 @@
     {{-- KOP SURAT / DOKUMEN HEADER --}}
     <table class="doc-header-table">
         <tr>
-            <td style="width: 18%; text-align: left; vertical-align: middle;">
+            <td style="width: 15%; text-align: left; vertical-align: middle;">
                 @if(!empty($logoBase64))
-                    <img src="{{ $logoBase64 }}" alt="Logo IPNET" style="height: 38px; width: auto; max-width: 90px; display: block;">
+                    <img src="{{ $logoBase64 }}" alt="Logo IPNET" style="height: 38px; width: auto; max-width: 78px; display: block;">
                 @else
-                    <span style="font-weight: bold; font-size: 11pt; color: #8F0A0D;">PT IP NETWORK SOLUSINDO</span>
+                    <span style="font-weight: bold; font-size: 9pt; color: #8F0A0D;">PT IP NETWORK SOLUSINDO</span>
                 @endif
             </td>
-            <td style="width: 82%; text-align: center; vertical-align: middle;">
-                <div class="doc-title">{{ $docTitle ?? (!empty($hideExpenses) ? 'LAPORAN KEMAJUAN PROYEK' : 'LAPORAN PENGENDALIAN PROYEK & KEUANGAN') }}</div>
-                <div class="doc-subtitle">{{ $docSubtitle ?? (!empty($hideExpenses) ? 'S-CURVE PROGRESS & WBS DELIVERABLES SCHEDULE' : 'S-CURVE PROGRESS, WBS DELIVERABLES & EXPENSES TRACKING') }}</div>
+            <td style="width: 70%; text-align: center; vertical-align: middle;">
+                <div class="doc-title">{{ $docTitle ?? 'LAPORAN LENGKAP PENGENDALIAN & KEMAJUAN PROYEK' }}</div>
+                <div class="doc-subtitle">{{ $docSubtitle ?? (!empty($hideExpenses) ? 'S-CURVE PROGRESS & WBS DELIVERABLES SCHEDULE' : 'S-CURVE PROGRESS, WBS DELIVERABLES & EXPENSES REALIZATION') }}</div>
             </td>
+            <td style="width: 15%;">&nbsp;</td>
         </tr>
     </table>
 
@@ -343,46 +358,8 @@
         <tr>
             <td class="label-cell">Periode Pelaksanaan</td>
             <td>{{ $projectTimelineText }}</td>
-            <td class="label-cell">Status &amp; Kesehatan</td>
-            <td>
-                @php
-                    $spStatus = strtolower((string) ($summaryProgress['status'] ?? ''));
-                    $hsLower  = strtolower((string) ($healthStatus ?? ''));
-                    if ($spStatus === 'red' || $hsLower === 'delayed') {
-                        $healthBadgeClass = 'badge-danger';
-                        $healthBadgeLabel = 'RED — AWAS';
-                    } elseif ($spStatus === 'yellow' || $hsLower === 'at-risk' || $hsLower === 'warning') {
-                        $healthBadgeClass = 'badge-warning';
-                        $healthBadgeLabel = 'YELLOW — PERHATIAN';
-                    } else {
-                        $healthBadgeClass = 'badge-success';
-                        $healthBadgeLabel = 'GREEN — AMAN';
-                    }
-                @endphp
-                <span class="badge {{ $healthBadgeClass }}">
-                    {{ $healthBadgeLabel }}
-                </span>
-                ({{ $project->status ?: 'In Progress' }})
-            </td>
-        </tr>
-        <tr>
             <td class="label-cell">Project Manager (PM)</td>
             <td>{{ $project->pm ? $project->pm->name : 'PM IPNET' }}</td>
-            <td class="label-cell">Tim Teknis Pelaksana</td>
-            <td>
-                @if(!empty($project->handover_data['assigned_teams']) && is_array($project->handover_data['assigned_teams']))
-                    {{ implode(', ', $project->handover_data['assigned_teams']) }}
-                @elseif($project->division)
-                    {{ $project->division->name }}
-                @else
-                    Tim Engineering IPNET
-                @endif
-                @if(!empty($assignedEngineers) && count($assignedEngineers) > 0)
-                    <div style="font-size: 6.3pt; color: #475569; margin-top: 2px;">
-                        Engineer: {{ collect($assignedEngineers)->pluck('name')->implode(', ') }}
-                    </div>
-                @endif
-            </td>
         </tr>
         @if(empty($hideDocNumber) && !empty($docNumber))
         <tr>
@@ -435,14 +412,14 @@
     </table>
 
     {{-- MATRIKS MINGGUAN KURVA S (DI ATAS GRAFIK KURVA S) --}}
-    <table class="report-table" style="margin-bottom: 6px;">
+    <table class="report-table scurve-matrix-table" style="margin-bottom: 6px;">
         <thead>
             <tr>
-                <th style="width: 18%; text-align: left;">Parameter Kurva S</th>
+                <th class="param-col" style="width: 16%; text-align: left;">Parameter Kurva S</th>
                 @for($w = 1; $w <= min($totalWeeks, 14); $w++)
-                    <th style="width: {{ 72 / min($totalWeeks, 14) }}%;">W{{ $w }}</th>
+                    <th style="width: {{ 75 / min($totalWeeks, 14) }}%;">W{{ $w }}</th>
                 @endfor
-                <th style="width: 10%;">Total</th>
+                <th style="width: 9%;">Total</th>
             </tr>
         </thead>
         <tbody>

@@ -590,8 +590,8 @@ class PmoController extends Controller
             $docSubtitle = 'BILL OF QUANTITIES (BRAND, ITEM, DESCRIPTION, QTY & UNIT)';
             $docIntro    = 'Dokumen resmi daftar Bill of Quantities (BOQ) pelaksanaan proyek PT IP Network Solusindo. Mencakup rincian nomor, brand, nama item/perangkat, deskripsi spesifikasi teknis, kuantitas, dan satuan unit.';
         } elseif (!$showExpenses && !$showBoq) {
-            $prefix      = 'Laporan-Kemajuan-Proyek-Klien';
-            $docTitle    = 'LAPORAN KEMAJUAN PROYEK (KLIEN)';
+            $prefix      = 'Laporan-Kemajuan-Proyek';
+            $docTitle    = 'LAPORAN LENGKAP PENGENDALIAN & KEMAJUAN PROYEK';
             $docSubtitle = 'S-CURVE PROGRESS & WBS DELIVERABLES SCHEDULE';
             $docIntro    = 'Dokumen resmi laporan kemajuan teknis pelaksanaan proyek PT IP Network Solusindo. Mencakup capaian progres fisik mingguan (S-Curve & Actual Cumulative) serta rincian pencapaian jadwal WBS deliverables.';
         } else {
