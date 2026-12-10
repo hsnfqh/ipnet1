@@ -394,8 +394,16 @@ class DashboardController extends Controller
             $projectWith[] = 'managedServiceTickets.assignedEngineer';
         }
         $projectsQuery = Project::with($projectWith)
-            ->whereNotIn('name', ['DAY OFF', 'Day Off', 'Day Off / Cuti', 'CUTI', 'Cuti'])
-            ->where('client', '!=', 'Internal / Umum')
+            ->whereNotIn('name', [
+                'DAY OFF', 'Day Off', 'Day Off / Cuti', 'CUTI', 'Cuti',
+                'SLA aa', 'SLA a', 'Layanan SLA & Maintenance Support', 'Cisco Training', 'Internal / Umum'
+            ])
+            ->where(function($q) {
+                $q->whereNull('client')->orWhere('client', '!=', 'Internal / Umum');
+            })
+            ->where(function($q) {
+                $q->whereNull('project_type')->orWhere('project_type', '!=', 'Meeting / Internal');
+            })
             ->whereNotIn('status', ['Draft', 'draft'])
             ->where('stage', '!=', 'Draft');
         if ($scopeIds !== null) {
@@ -436,6 +444,14 @@ class DashboardController extends Controller
                 || ($p->handover_target === 'managed_service' && in_array($p->ms_handover_status, ['Accepted', 'Approved']))
                 || in_array($p->ms_handover_status, ['Accepted', 'Approved']);
         })->values();
+
+        // Sinkronkan statistik tugas dengan portofolio proyek aktif Lead Engineer (tanpa tugas proyek dummy/arsip)
+        $leadProjectIds = $leadProjects->pluck('id')->all();
+        $activeScopeTasks = $tasks->filter(fn($t) => in_array($t->project_id, $leadProjectIds))->values();
+
+        $realTasksCompleted = $activeScopeTasks->filter(fn($t) => in_array(strtolower(trim((string) $t->status)), ['completed', 'done', 'closed'], true))->count();
+        $realTasksInProgress = $activeScopeTasks->filter(fn($t) => in_array(strtolower(trim((string) $t->status)), ['in progress', 'on progress', 'waiting review', 'revision'], true))->count();
+        $realTasksAssigned = max(0, $activeScopeTasks->count() - $realTasksCompleted - $realTasksInProgress);
 
         $hasScheduleUser = \Illuminate\Support\Facades\Schema::hasTable('schedule_user');
         $scheduleRelations = ['project', 'engineer', 'creator'];
@@ -566,7 +582,8 @@ class DashboardController extends Controller
             }
         }
 
-        $incompleteTasksWithDeadline = $tasks->where('status', '!=', 'Completed')
+        $incompleteTasksWithDeadline = $activeScopeTasks
+            ->filter(fn($t) => !in_array(strtolower(trim((string) $t->status)), ['completed', 'done', 'closed'], true))
             ->whereNotNull('deadline');
 
         $upcomingDeadline = $incompleteTasksWithDeadline
@@ -644,15 +661,15 @@ class DashboardController extends Controller
 
         $data = [
             'isExecutive'            => false,
-            'projectsCount'          => $projects->count(),
-            'tasksCount'             => $tasks->count(),
-            'tasksAssigned'          => $tasks->where('status', 'Assigned')->count(),
-            'tasksInProgress'        => $tasks->where('status', 'In Progress')->count(),
-            'tasksCompleted'         => $tasks->where('status', 'Completed')->count(),
+            'projectsCount'          => $leadProjects->count(),
+            'tasksCount'             => $activeScopeTasks->count(),
+            'tasksAssigned'          => $realTasksAssigned,
+            'tasksInProgress'        => $realTasksInProgress,
+            'tasksCompleted'         => $realTasksCompleted,
             'upcomingDeadline'       => $upcomingDeadline,
             'overdueTasksCount'      => $overdueTasksCount,
-            'recentProjects'         => $projects->sortByDesc('created_at')->take(4)->values(),
-            'recentTasks'            => $tasks->sortByDesc('created_at')->take(4)->values(),
+            'recentProjects'         => $leadProjects->sortByDesc('created_at')->take(4)->values(),
+            'recentTasks'            => $activeScopeTasks->sortByDesc('created_at')->take(4)->values(),
             'recentSchedules'        => $recentSchedules->values(),
             'projectProgressData'    => $projectProgressData,
             'statusData'             => $statusData,
