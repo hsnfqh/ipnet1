@@ -1599,6 +1599,32 @@ class ManagedServiceController extends Controller
             $validated['assigned_to'] = null;
         }
 
+        // Otomatis hubungkan ke proyek Managed Service jika project_id belum dipilih manual
+        if (empty($validated['project_id']) && !empty($validated['asset_id'])) {
+            $assetRec = ManagedServiceAsset::find($validated['asset_id']);
+            if ($assetRec && $assetRec->project_id) {
+                $validated['project_id'] = $assetRec->project_id;
+            }
+        }
+        if (empty($validated['project_id']) && !empty($validated['client_name'])) {
+            $clientNeedle = mb_strtolower(trim((string) $validated['client_name']));
+            $msProjectsPool = Project::where(function ($q) {
+                    $q->where('handover_target', 'managed_service')
+                      ->orWhere('stage', 'Operate')
+                      ->orWhereIn('ms_handover_status', ['Accepted', 'Approved']);
+                })
+                ->orderByDesc('updated_at')
+                ->get(['id', 'name', 'client']);
+
+            $matchedProj = $msProjectsPool->first(fn($p) => mb_strtolower(trim((string) ($p->client ?? ''))) === $clientNeedle)
+                ?? $msProjectsPool->first(fn($p) => $p->client && (str_contains(mb_strtolower($p->client), $clientNeedle) || str_contains($clientNeedle, mb_strtolower($p->client))))
+                ?? $msProjectsPool->first(fn($p) => $p->name && str_contains(mb_strtolower($p->name), $clientNeedle));
+
+            if ($matchedProj) {
+                $validated['project_id'] = $matchedProj->id;
+            }
+        }
+
         $ticket = ManagedServiceTicket::create($validated);
         if ($ticket) {
             self::syncTicketToTaskAndSchedule($ticket);
@@ -4382,6 +4408,18 @@ class ManagedServiceController extends Controller
 
         $availableDocCount = count(array_filter($documents, fn($d) => !empty($d['file_path'])));
 
+        // Hubungkan otomatis tiket CM/Incident yang sebelumnya belum memiliki project_id namun nama kliennya cocok dengan proyek ini
+        $projectClientClean = mb_strtolower(trim((string) ($project->client ?? '')));
+        if ($projectClientClean !== '' && $projectClientClean !== 'internal / umum') {
+            ManagedServiceTicket::whereNull('project_id')
+                ->where(function ($q) {
+                    $q->where('type', 'like', '%Corrective%')
+                      ->orWhere('type', 'like', '%Incident%');
+                })
+                ->whereRaw('LOWER(TRIM(client_name)) = ?', [$projectClientClean])
+                ->update(['project_id' => $project->id]);
+        }
+
         $cmTickets = $project->managedServiceTickets()
             ->where(function($q) {
                 $q->where('type', 'like', '%Corrective%')
@@ -4410,9 +4448,11 @@ class ManagedServiceController extends Controller
             $expectedNum = 'CM-PROJ-' . $project->id . '-' . $year . '-' . str_pad($ticketSeq, 3, '0', STR_PAD_LEFT);
             $needsSave = false;
 
-            if ($t->ticket_number !== $expectedNum) {
-                $t->ticket_number = $expectedNum;
-                $needsSave = true;
+            if (empty($t->ticket_number) || str_starts_with((string) $t->ticket_number, 'CM-PROJ-')) {
+                if ($t->ticket_number !== $expectedNum) {
+                    $t->ticket_number = $expectedNum;
+                    $needsSave = true;
+                }
             }
 
             // Normalisasi 4 level prioritas standar: Critical, High, Medium, Low

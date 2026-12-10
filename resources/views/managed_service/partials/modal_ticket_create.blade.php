@@ -81,6 +81,24 @@
                                 </datalist>
                             </div>
 
+                            {{-- Proyek Managed Service Terkait (Agar terhubung ke tab CM Proyek) --}}
+                            @if(isset($projects) && count($projects) > 0)
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-1.5">
+                                    Proyek Managed Service Terkait (CM)
+                                </label>
+                                <select name="project_id"
+                                        class="w-full px-4 py-2.5 text-xs sm:text-[13px] font-semibold text-slate-800 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl outline-none focus:bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 transition shadow-2xs">
+                                    <option value="">-- Otomatis cocokkan berdasarkan Nama Perusahaan / Klien --</option>
+                                    @foreach($projects as $projOpt)
+                                        <option value="{{ $projOpt->id }}">
+                                            {{ $projOpt->name }}{{ $projOpt->client ? (' (' . $projOpt->client . ')') : '' }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            @endif
+
                             {{-- Nama PIC & Email --}}
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                                 <div>
