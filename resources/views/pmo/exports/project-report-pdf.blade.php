@@ -412,48 +412,67 @@
         </tbody>
     </table>
 
-    {{-- MATRIKS MINGGUAN KURVA S (DI ATAS GRAFIK KURVA S) --}}
-    <table class="report-table scurve-matrix-table" style="margin-bottom: 6px;">
-        <thead>
-            <tr>
-                <th class="param-col" style="width: 16%; text-align: left;">Parameter Kurva S</th>
-                @for($w = 1; $w <= min($totalWeeks, 14); $w++)
-                    <th style="width: {{ 75 / min($totalWeeks, 14) }}%;">W{{ $w }}</th>
-                @endfor
-                <th style="width: 9%;">Total</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td class="label-cell">Target Plan Mingguan (%)</td>
-                @for($w = 1; $w <= min($totalWeeks, 14); $w++)
-                    <td class="text-center">{{ number_format($totalWeeklyWeightPlan[$w] ?? 0, 2) }}%</td>
-                @endfor
-                <td class="text-center font-bold">{{ number_format(array_sum($totalWeeklyWeightPlan), 2) }}%</td>
-            </tr>
-            <tr style="background-color: #F8FAFC;">
-                <td class="label-cell font-bold" style="color: #1E3A8A;">Plan Kumulatif (%)</td>
-                @for($w = 1; $w <= min($totalWeeks, 14); $w++)
-                    <td class="text-center font-bold" style="color: #1E3A8A;">{{ number_format($totalWeeklyWeightCum[$w] ?? 0, 2) }}%</td>
-                @endfor
-                <td class="text-center font-bold" style="color: #1E3A8A;">100.00%</td>
-            </tr>
-            <tr>
-                <td class="label-cell font-bold" style="color: #047857;">Actual Kumulatif (%)</td>
-                @php $lastAct = 0; @endphp
-                @for($w = 1; $w <= min($totalWeeks, 14); $w++)
-                    @php 
-                        $valAct = $actualCumulativePerWeek[$w] ?? null;
-                        if ($valAct !== null && $valAct > 0) { $lastAct = $valAct; }
-                    @endphp
-                    <td class="text-center font-bold" style="color: #047857;">
-                        {{ $valAct !== null ? number_format($valAct, 2) . '%' : ($w <= $currentWeek ? number_format($lastAct, 2) . '%' : '-') }}
-                    </td>
-                @endfor
-                <td class="text-center font-bold" style="color: #047857;">{{ number_format($actualEV, 2) }}%</td>
-            </tr>
-        </tbody>
-    </table>
+    {{-- MATRIKS MINGGUAN KURVA S (DI ATAS GRAFIK KURVA S, OTOMATIS TERBAGI PER 14 MINGGU AGAR RAPIH & LENGKAP S/D TOTAL WEEKS) --}}
+    @php
+        $totalScurveWeeks = max(1, (int) $totalWeeks);
+        $scurveWeekChunks = array_chunk(range(1, $totalScurveWeeks), 14);
+        $lastAct = 0;
+    @endphp
+    @foreach($scurveWeekChunks as $chunkIdx => $weekChunk)
+        @php
+            $isLastChunk = ($chunkIdx === count($scurveWeekChunks) - 1);
+            $chunkCount = count($weekChunk);
+            $weekColSpanWidth = ($isLastChunk ? 75 : 84) / max(1, $chunkCount);
+        @endphp
+        <table class="report-table scurve-matrix-table" style="margin-bottom: {{ $isLastChunk ? '6px' : '4px' }};">
+            <thead>
+                <tr>
+                    <th class="param-col" style="width: 16%; text-align: left;">Parameter Kurva S</th>
+                    @foreach($weekChunk as $w)
+                        <th style="width: {{ $weekColSpanWidth }}%;">W{{ $w }}</th>
+                    @endforeach
+                    @if($isLastChunk)
+                        <th style="width: 9%;">Total</th>
+                    @endif
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td class="label-cell">Target Plan Mingguan (%)</td>
+                    @foreach($weekChunk as $w)
+                        <td class="text-center">{{ number_format($totalWeeklyWeightPlan[$w] ?? 0, 2) }}%</td>
+                    @endforeach
+                    @if($isLastChunk)
+                        <td class="text-center font-bold">{{ number_format(array_sum($totalWeeklyWeightPlan), 2) }}%</td>
+                    @endif
+                </tr>
+                <tr style="background-color: #F8FAFC;">
+                    <td class="label-cell font-bold" style="color: #1E3A8A;">Plan Kumulatif (%)</td>
+                    @foreach($weekChunk as $w)
+                        <td class="text-center font-bold" style="color: #1E3A8A;">{{ number_format($totalWeeklyWeightCum[$w] ?? 0, 2) }}%</td>
+                    @endforeach
+                    @if($isLastChunk)
+                        <td class="text-center font-bold" style="color: #1E3A8A;">100.00%</td>
+                    @endif
+                </tr>
+                <tr>
+                    <td class="label-cell font-bold" style="color: #047857;">Actual Kumulatif (%)</td>
+                    @foreach($weekChunk as $w)
+                        @php 
+                            $valAct = $actualCumulativePerWeek[$w] ?? null;
+                            if ($valAct !== null && $valAct > 0) { $lastAct = $valAct; }
+                        @endphp
+                        <td class="text-center font-bold" style="color: #047857;">
+                            {{ $valAct !== null ? number_format($valAct, 2) . '%' : ($w <= $currentWeek ? number_format($lastAct, 2) . '%' : '-') }}
+                        </td>
+                    @endforeach
+                    @if($isLastChunk)
+                        <td class="text-center font-bold" style="color: #047857;">{{ number_format($actualEV, 2) }}%</td>
+                    @endif
+                </tr>
+            </tbody>
+        </table>
+    @endforeach
 
     @php
         $totBobot = 0.0;

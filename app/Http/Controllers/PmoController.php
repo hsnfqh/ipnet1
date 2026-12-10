@@ -753,8 +753,8 @@ class PmoController extends Controller
             return '';
         }
 
-        $maxWeeks = max(1, min($totalWeeks, 14));
-        $w = $compact ? 640 : 1000;
+        $maxWeeks = max(1, $totalWeeks);
+        $w = $compact ? ($maxWeeks > 16 ? 820 : 640) : 1000;
         $h = $compact ? 340 : 260;
 
         $im = @imagecreatetruecolor($w, $h);
@@ -851,7 +851,9 @@ class PmoController extends Controller
 
         // 3. Vertical Gridlines & X-Axis Labels (W0, W1, ... Wn)
         imageline($im, $plotLeft, $plotTop, $plotLeft, $yZero, $cBorder);
-        $drawText(9, $plotLeft - 10, $yZero + 22, $cTextMuted, 'W0');
+        $xLabelFontSize = $maxWeeks > 20 ? 7.5 : ($maxWeeks > 14 ? 8 : 9);
+        $xLabelStep = $maxWeeks > 34 ? 2 : 1;
+        $drawText($xLabelFontSize, $plotLeft - 8, $yZero + 20, $cTextMuted, 'W0');
 
         for ($week = 1; $week <= $maxWeeks; $week++) {
             $wx = (int) round($plotLeft + ($week * $stepX));
@@ -859,8 +861,11 @@ class PmoController extends Controller
                 imageline($im, $wx, $dy, $wx, min($dy + 4, $yZero), $cGridV);
             }
             $isCurrent = ($week === $currentWeek);
-            $wColor = $isCurrent ? $cTextRed : $cTextDark;
-            $drawText(9, $wx - 10, $yZero + 22, $wColor, 'W' . $week);
+            if ($week % $xLabelStep === 0 || $week === $maxWeeks || $isCurrent) {
+                $wColor = $isCurrent ? $cTextRed : $cTextDark;
+                $xOffset = $week >= 10 ? 10 : 7;
+                $drawText($xLabelFontSize, $wx - $xOffset, $yZero + 20, $wColor, 'W' . $week);
+            }
         }
 
         // 4. Coordinates for Plan Line
@@ -922,6 +927,9 @@ class PmoController extends Controller
 
             imagefilledrectangle($im, $bx1, $by1, $bx2, $by2, $cActualLine);
             $drawText(9, $bx1 + 8, $by1 + 14, $cWhite, $badgeText);
+        } elseif (count($actCoords) === 1) {
+            imagefilledellipse($im, $actCoords[0][0], $actCoords[0][1], 9, 9, $cActualLine);
+            imagefilledellipse($im, $actCoords[0][0], $actCoords[0][1], 5, 5, $cWhite);
         }
 
         ob_start();
