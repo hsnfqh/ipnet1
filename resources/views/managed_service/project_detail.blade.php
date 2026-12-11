@@ -198,6 +198,7 @@
         cmRemovedAttachmentPaths: [],
         cmNewSuratTugasFiles: [],
         isDeletingFile: false,
+        cmPicMsId: '',
 
         openViewTicket(t) {
             this.viewCmTicket = t;
@@ -206,6 +207,7 @@
 
         openEditTicket(t) {
             this.activeCmTicket = t;
+            this.cmPicMsId = t.created_by ? String(t.created_by) : '';
             this.cmStartTime = t.start_time || (t.incident_date ? String(t.incident_date).substring(11, 16) : '') || '09:00';
             this.cmEndTime = t.end_time || '';
             this.cmDurationHours = t.duration_hours !== null && t.duration_hours !== undefined ? t.duration_hours : '';
@@ -1570,9 +1572,21 @@
                                                 </div>
                                             </td>
                                             <td class="py-3.5 px-4 whitespace-nowrap">
-                                                @if($t->assignedEngineer)
-                                                    <div class="flex items-center gap-2 max-w-[130px]" title="{{ $t->assignedEngineer->name }}">
-                                                        <div class="w-6 h-6 rounded-full bg-blue-100 text-blue-700 font-bold text-[10px] flex items-center justify-center shrink-0">
+                                                @if($t->creator)
+                                                    <div class="flex flex-col gap-0.5 max-w-[150px]">
+                                                        <div class="flex items-center gap-2" title="{{ $t->creator->name }}">
+                                                            <div class="w-6 h-6 rounded-full bg-blue-100 text-blue-700 font-bold text-[10px] flex items-center justify-center shrink-0">
+                                                                {{ strtoupper(substr($t->creator->name, 0, 1)) }}
+                                                            </div>
+                                                            <span class="text-xs font-semibold text-slate-700 truncate">{{ $t->creator->name }}</span>
+                                                        </div>
+                                                        @if($t->assignedEngineer)
+                                                            <span class="text-[10px] text-emerald-700 font-medium truncate pl-8" title="Engineer: {{ $t->assignedEngineer->name }}">Eng: {{ $t->assignedEngineer->name }}</span>
+                                                        @endif
+                                                    </div>
+                                                @elseif($t->assignedEngineer)
+                                                    <div class="flex items-center gap-2 max-w-[150px]" title="Engineer: {{ $t->assignedEngineer->name }}">
+                                                        <div class="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px] flex items-center justify-center shrink-0">
                                                             {{ strtoupper(substr($t->assignedEngineer->name, 0, 1)) }}
                                                         </div>
                                                         <span class="text-xs font-semibold text-slate-700 truncate">{{ $t->assignedEngineer->name }}</span>
@@ -2780,7 +2794,7 @@
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             <div>
                                 <label class="block text-xs font-semibold text-[#334155] mb-1">PIC Managed Service</label>
-                                <select name="pic_ms_id" :value="activeCmTicket && activeCmTicket.created_by ? String(activeCmTicket.created_by) : ''" class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D] cursor-pointer">
+                                <select name="pic_ms_id" x-model="cmPicMsId" class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D] cursor-pointer">
                                     <option value="">-- Pilih PIC Managed Service --</option>
                                     @foreach($picMsUsers ?? [] as $pic)
                                         <option value="{{ $pic->id }}">{{ $pic->name }}</option>

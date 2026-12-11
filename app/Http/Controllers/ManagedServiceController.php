@@ -4567,6 +4567,7 @@ class ManagedServiceController extends Controller
         }
 
         $cmTickets = $project->managedServiceTickets()
+            ->with(['assignedEngineer:id,name', 'creator:id,name'])
             ->where(function($q) {
                 $q->where('type', 'like', '%Corrective%')
                   ->orWhere('type', 'like', '%Incident%');
