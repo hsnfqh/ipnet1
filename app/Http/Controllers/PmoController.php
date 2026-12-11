@@ -1174,8 +1174,14 @@ class PmoController extends Controller
         $estimateDuration = $handoverData['estimate_project_duration'] ?? null;
         $executionWeeks = $handoverData['execution_weeks'] ?? null;
 
-        // Parse Activity List Tasks (WBS Breakdown) & Hubungkan ke Kurva S
-        $tasksList = $project->tasks()->orderBy('id')->get();
+        // Parse Activity List Tasks (WBS Breakdown) & Hubungkan ke Kurva S (kecualikan task pecahan internal Team Tasks Lead)
+        $tasksList = $project->tasks()
+            ->where(function ($q) {
+                $q->whereNull('description')
+                  ->orWhere('description', 'not like', '%[TeamTask]%');
+            })
+            ->orderBy('id')
+            ->get();
         $totalTaskCount = $tasksList->count();
 
         $parsedTasks = [];

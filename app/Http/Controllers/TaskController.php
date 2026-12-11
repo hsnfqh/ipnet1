@@ -27,9 +27,8 @@ class TaskController extends Controller
         $isDirektur   = $user->hasAnyRole(['Director', 'Direktur', 'HD / Direktur']) || $isHariyadi;
         $isSupervisor = ScopeHelper::isGlobal($user) || $isSusanto;
         $isPmo        = ScopeHelper::isPmo($user);
-        // Di halaman Team Tasks, Lead Engineer hanya memantau progres kegiatan teknisi (monitoring only).
-        // Penugasan tim teknis dilakukan Lead pada aksi proyek, dan pembagian tugas (WBS) dilakukan oleh PM.
-        $canManage    = !$isExecutive && !$isPmo && !$isTeamLeader && ScopeHelper::canManageTasks($user);
+        // Lead Engineer / Team Leader dapat membuat & menugaskan task per engineer (mengambil dari proyek implementasi/aktif)
+        $canManage    = !$isExecutive && !$isPmo && ($isTeamLeader || ScopeHelper::canManageTasks($user));
         $scopeIds     = ScopeHelper::getScopeUserIds($user);
         $hasTaskUser  = Schema::hasTable('task_user');
 
@@ -205,19 +204,46 @@ class TaskController extends Controller
             })
             ->values();
 
-        // Pastikan deskripsi yang ditampilkan ke view selalu bersih tanpa teks boilerplate
+        // Pastikan deskripsi yang ditampilkan ke view selalu bersih tanpa teks boilerplate/tag internal
         $tasks->each(function($t) {
             if ($t->description) {
-                $cleaned = trim(preg_replace('/(\[Dibuat otomatis dari Jadwal[^\]]*\]|Task dibuat dari jadwal:[^\n\r]*)/i', '', $t->description));
+                $cleaned = trim(preg_replace('/(\[Dibuat otomatis dari Jadwal[^\]]*\]|Task dibuat dari jadwal:[^\n\r]*|\[TeamTask\])/i', '', $t->description));
                 $t->description = $cleaned !== '' ? $cleaned : null;
             }
         });
 
-        // Project khusus untuk modal Buat & Assign Task: semua project yang relevan dengan divisi/scope user
+        // Ranah Lead Engineer hanya menampilkan Engineer pelaksana sebagai PIC (jangan tampilkan PM/MS seperti Rizki atau Eris)
+        $engineers = ScopeHelper::getAssignableEngineers($user);
+        $validEngineerIds = $engineers->pluck('id')->map(fn($id) => (int) $id)->all();
+        if ($isTeamLeader && !empty($validEngineerIds)) {
+            $tasks->each(function ($t) use ($validEngineerIds, $hasTaskUser) {
+                if ($t->engineer_id && !in_array((int) $t->engineer_id, $validEngineerIds, true)) {
+                    $t->engineer_id = null;
+                    $t->setRelation('engineer', null);
+                }
+                if ($hasTaskUser && $t->relationLoaded('engineers')) {
+                    $filteredEngs = $t->engineers->filter(fn($e) => in_array((int) $e->id, $validEngineerIds, true))->values();
+                    $t->setRelation('engineers', $filteredEngs);
+                    if (!$t->engineer_id && $filteredEngs->isNotEmpty()) {
+                        $t->engineer_id = $filteredEngs->first()->id;
+                        $t->setRelation('engineer', $filteredEngs->first());
+                    }
+                }
+            });
+        }
+
+        // Project khusus untuk modal Buat & Assign Task: proyek implementasi/aktif yang relevan dengan scope Lead Engineer
         $divisionId = $user->division_id;
         $isGlobal   = ScopeHelper::isGlobal($user);
 
         $formProjectsQuery = Project::query()
+            ->whereNotIn('name', [
+                'DAY OFF', 'Day Off', 'Day Off / Cuti', 'CUTI', 'Cuti',
+                'SLA aa', 'SLA a', 'Layanan SLA & Maintenance Support', 'Cisco Training', 'Internal / Umum'
+            ])
+            ->where(function($q) {
+                $q->whereNull('client')->orWhere('client', '!=', 'Internal / Umum');
+            })
             ->whereNotIn('status', ['Draft', 'draft'])
             ->where('stage', '!=', 'Draft');
 
@@ -227,7 +253,11 @@ class TaskController extends Controller
 
             $formProjectsQuery->where(function($q) use ($divisionId, $user, $projectIdsWithTeamTasks) {
                 $q->where('division_id', $divisionId)
-                  ->orWhere('created_by', $user->id);
+                  ->orWhere('division_id', 4)
+                  ->orWhereNull('division_id')
+                  ->orWhere('created_by', $user->id)
+                  ->orWhereIn('handover_status', ['Approved', 'Conditional'])
+                  ->orWhereIn('stage', ['Deliver', 'Execution', 'Operate']);
                 if ($projectIdsWithTeamTasks->isNotEmpty()) {
                     $q->orWhereIn('id', $projectIdsWithTeamTasks);
                 }
@@ -245,7 +275,6 @@ class TaskController extends Controller
             $projects = $formProjects->merge($boardProjects)->unique('id')->values();
         }
 
-        $engineers = ScopeHelper::getAssignableEngineers($user);
         $currentUserId = $user->id;
         $isPmo = ScopeHelper::isPmo($user);
         $isEngineer = $user->hasAnyRole(['Network Engineer', 'Security Engineer', 'Field Support (EOS)', 'Field Support', 'Engineer', 'Maintenance', 'Engineer L1', 'Engineer L2']);
@@ -352,6 +381,14 @@ class TaskController extends Controller
         }
         unset($data['engineer_ids']);
         
+        // Tandai tugas yang dibuat dari Team Tasks agar tidak mengubah/mengacaukan WBS & Kurva S kumulatif di dashboard PMO
+        if (!ScopeHelper::isPmo(auth()->user())) {
+            $desc = trim((string) ($data['description'] ?? ''));
+            if (!str_contains($desc, '[TeamTask]')) {
+                $data['description'] = $desc !== '' ? ($desc . "\n[TeamTask]") : '[TeamTask]';
+            }
+        }
+
         $hasTaskUser = Schema::hasTable('task_user');
         $task = Task::create($data);
         if ($hasTaskUser && !empty($engineerIds)) {
@@ -414,10 +451,10 @@ class TaskController extends Controller
         // Izin update diberikan kepada Team Leader, PM, Tim Maintenance, ATAU Teknisi yang ditugaskan
         abort_unless($isLead || $isAssignee || $canUpdateProgressScale, 403, 'Anda tidak memiliki wewenang untuk memperbarui task ini.');
 
-        // Jika user bukan PM / Tim Maintenance (misal teknisi pelaksana atau lead engineer):
-        // Kendali skala progres (percentage) hanya di PM & Maintenance!
-        // Teknisi hanya bisa ubah status ke Assigned/In Progress/Waiting Review, upload bukti/foto, dan catatan teknis.
-        if (!$canUpdateProgressScale) {
+        // Jika user adalah teknisi pelaksana biasa (bukan PM / Tim Maintenance / Lead Engineer), hanya bisa ubah status & catatan.
+        // Lead Engineer dapat mengelola penugasan engineer, judul, jadwal, prioritas, namun skala persentase progres tetap dikunci ke PM / Maintenance.
+        $canManageTaskFields = $canUpdateProgressScale || $isLead || ScopeHelper::isTeamLeader($user);
+        if (!$canManageTaskFields) {
             if ($request->input('status') === 'Completed') {
                 $request->merge(['status' => 'Waiting Review']);
             }
@@ -427,9 +464,11 @@ class TaskController extends Controller
                 'doc_file'      => \App\Helpers\FileUploadHelper::fileValidationRule(51200),
             ];
             $validated = $request->validate($rules);
-            // Kunci skala persentase progres agar tidak dapat diubah selain oleh PM / Tim Maintenance
             unset($validated['progress']);
         } else {
+            if (!$canUpdateProgressScale && $request->input('status') === 'Completed') {
+                $request->merge(['status' => 'Waiting Review']);
+            }
             $rules = [
                 'title'             => 'sometimes|required|string|max:255',
                 'project_id'        => 'sometimes|required',
@@ -451,6 +490,15 @@ class TaskController extends Controller
                 $rules['project_id'] .= '|exists:projects,id';
             }
             $validated = $request->validate($rules);
+            if (!$canUpdateProgressScale) {
+                unset($validated['progress']);
+            }
+        }
+        if (array_key_exists('description', $validated) && str_contains((string) $task->description, '[TeamTask]')) {
+            $descEdited = trim((string) ($validated['description'] ?? ''));
+            if (!str_contains($descEdited, '[TeamTask]')) {
+                $validated['description'] = $descEdited !== '' ? ($descEdited . "\n[TeamTask]") : '[TeamTask]';
+            }
         }
 
         // Kelola project 'other' / project baru jika diedit
@@ -716,6 +764,7 @@ class TaskController extends Controller
     {
         $user     = auth()->user();
         $scopeIds = ScopeHelper::getScopeUserIds($user);
+
         $hasTaskUser = Schema::hasTable('task_user');
         $isStrictPersonalEngineer = !ScopeHelper::isGlobal($user)
             && !ScopeHelper::isTeamLeader($user)

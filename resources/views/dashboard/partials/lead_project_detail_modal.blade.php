@@ -16,7 +16,7 @@
                     <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border"
                           :class="detailItem?.is_ms ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-red-50 text-[#8F0A0D] border-red-200'"
                           x-text="detailItem?.category || 'DETAIL PROYEK'"></span>
-                    <h3 class="text-base font-extrabold text-slate-900 mt-1.5 leading-snug" x-text="detailItem?.name || '-'"></h3>
+                    <h3 class="text-base font-bold text-slate-900 mt-1.5 leading-snug" x-text="detailItem?.name || '-'"></h3>
                     <p class="text-xs text-slate-500 mt-0.5">
                         <span class="font-semibold text-slate-700" x-text="detailItem?.client || '-'"></span>
                         <span> &bull; </span>
@@ -44,16 +44,16 @@
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                         {{-- 1. Durasi Project --}}
                         <div class="p-4 rounded-xl border border-slate-200 bg-white space-y-1">
-                            <div class="text-[10.5px] font-bold text-slate-500 uppercase tracking-wider">Durasi Project</div>
-                            <div class="text-lg font-black text-slate-900" x-text="detailItem?.duration_label || '-'"></div>
+                            <div class="text-[10.5px] font-semibold text-slate-500 uppercase tracking-wider">Durasi Project</div>
+                            <div class="text-base font-bold text-slate-800" x-text="detailItem?.duration_label || '-'"></div>
                             <div class="text-[11px] text-slate-500" x-text="detailItem?.date_range_label || '-'"></div>
-                            <div class="text-[11px] font-bold text-emerald-700" x-text="detailItem?.days_rem_label || '-'"></div>
+                            <div class="text-[11px] font-semibold text-emerald-700" x-text="detailItem?.days_rem_label || '-'"></div>
                         </div>
 
                         {{-- 2. Resources --}}
                         <div class="p-4 rounded-xl border border-slate-200 bg-white space-y-1.5">
-                            <div class="text-[10.5px] font-bold text-slate-500 uppercase tracking-wider">Resources</div>
-                            <div class="text-xs font-bold text-slate-800">
+                            <div class="text-[10.5px] font-semibold text-slate-500 uppercase tracking-wider">Resources</div>
+                            <div class="text-xs font-semibold text-slate-800">
                                 <span x-text="(detailItem?.pm_role_label || 'PIC / PM') + ':'"></span>
                                 <span class="text-[#8F0A0D]" x-text="detailItem?.pm_name || '-'"></span>
                             </div>
@@ -69,10 +69,10 @@
 
                         {{-- 3. Progress & Status --}}
                         <div class="p-4 rounded-xl border border-slate-200 bg-white space-y-1.5">
-                            <div class="text-[10.5px] font-bold text-slate-500 uppercase tracking-wider">Progress &amp; Status</div>
+                            <div class="text-[10.5px] font-semibold text-slate-500 uppercase tracking-wider">Progress &amp; Status</div>
                             <div class="flex flex-wrap items-center justify-between gap-1.5">
-                                <span class="text-lg font-black text-[#8F0A0D]" x-text="(detailItem?.progress_pct ?? 0) + '%'"></span>
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap" x-text="detailItem?.health_status || '-'"></span>
+                                <span class="text-base font-bold text-[#8F0A0D]" x-text="(detailItem?.progress_pct ?? 0) + '%'"></span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap" x-text="detailItem?.health_status || '-'"></span>
                             </div>
                             <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden border border-slate-200">
                                 <div class="h-2 rounded-full bg-[#8F0A0D]" :style="'width:' + Math.min(100, detailItem?.progress_pct ?? 0) + '%'"></div>
