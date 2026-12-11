@@ -798,7 +798,7 @@
                      style="position:fixed; inset:0; background:rgba(14,13,18,0.6); z-index:99999; display:flex; align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(2px);"
                      @click.self="modalOpen = false">
 
-                    <div style="background:white; border-radius:18px; width:600px; max-width:100%; max-height:90vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 50px rgba(14,13,18,0.18); position:relative; animation:jkwFadeUp 0.18s ease; border:1px solid #E2E8F0;">
+                    <div style="background:white; border-radius:18px; width:600px; max-width:100%; max-height:90vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 50px rgba(14,13,18,0.18); margin:auto; position:relative; animation:jkwFadeUp 0.18s ease; border:1px solid #E2E8F0;">
                         <!-- Fixed Modal Header (Tidak Ikut Scroll) -->
                         <div class="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-[#F8FAFC] shrink-0">
                             <div class="min-w-0 pr-3">
