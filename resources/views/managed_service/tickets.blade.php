@@ -274,6 +274,15 @@
                                         <div class="font-mono font-bold text-[#B91C1C] leading-snug">
                                             {{ $t->sla_deadline ? $t->sla_deadline->format('d M Y') : '—' }}
                                         </div>
+                                        @if($t->start_time || $t->end_time || $t->duration_hours !== null)
+                                            <div class="text-[10.5px] font-semibold text-slate-600 mt-1">
+                                                {{ $t->start_time ?: '—' }} s/d {{ $t->end_time ?: '...' }}
+                                            </div>
+                                            @if($t->duration_hours !== null)
+                                                <div class="text-[10px] font-bold text-blue-700">Durasi: {{ $t->duration_hours }} Jam</div>
+                                            @endif
+                                        @endif
+                                    </td>
                                     </td>
                                     <td class="py-3.5 px-2 align-top text-center">
                                         @if($t->status === 'Resolved')
@@ -411,9 +420,9 @@
 
                         <div>
                             <label class="block font-bold text-[#475569] uppercase tracking-wider text-[11px] mb-1.5">Judul / Subjek Tiket <span class="text-[#8F0A0D]">*</span></label>
-                            <input type="text" name="title" x-model="activeTicket.title" required maxlength="255"
-                                   placeholder="Masukkan judul atau ringkasan kendala..."
-                                   class="w-full px-3.5 py-2.5 bg-white border border-[#CBD5E1] rounded-xl text-[12.5px] font-semibold text-[#1E293B] focus:outline-none focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 transition">
+                            <textarea name="title" x-model="activeTicket.title" rows="2" required maxlength="255"
+                                      placeholder="Masukkan judul atau ringkasan kendala..."
+                                      class="w-full px-3.5 py-2.5 bg-white border border-[#CBD5E1] rounded-xl text-[12.5px] font-semibold text-[#1E293B] leading-relaxed focus:outline-none focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 transition resize-none"></textarea>
                         </div>
 
                         <div>
@@ -425,6 +434,25 @@
                                 <option value="Resolved">Resolved (Terselesaikan)</option>
                                 <option value="Closed">Closed (Ditutup)</option>
                             </select>
+                        </div>
+
+                        <!-- Waktu & Durasi Penanganan (Sinkron dengan CM Proyek) -->
+                        <div class="grid grid-cols-3 gap-2.5 p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                            <div>
+                                <label class="block font-bold text-[#475569] uppercase tracking-wider text-[10px] mb-1">Jam Mulai</label>
+                                <input type="time" name="start_time" x-model="activeTicket.start_time" @input="calculateUpdateTicketDuration()"
+                                       class="w-full px-2.5 py-1.5 bg-white border border-[#CBD5E1] rounded-lg text-xs font-bold text-[#1E293B] outline-none focus:border-[#8F0A0D]">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-[#475569] uppercase tracking-wider text-[10px] mb-1">Jam Selesai</label>
+                                <input type="time" name="end_time" x-model="activeTicket.end_time" @input="calculateUpdateTicketDuration()"
+                                       class="w-full px-2.5 py-1.5 bg-white border border-[#CBD5E1] rounded-lg text-xs font-bold text-[#1E293B] outline-none focus:border-[#8F0A0D]">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-[#475569] uppercase tracking-wider text-[10px] mb-1">Durasi (Jam)</label>
+                                <input type="number" step="0.1" min="0" name="duration_hours" x-model="activeTicket.duration_hours" placeholder="Otomatis"
+                                       class="w-full px-2.5 py-1.5 bg-white border border-[#CBD5E1] rounded-lg text-xs font-bold text-blue-700 outline-none focus:border-[#8F0A0D]">
+                            </div>
                         </div>
 
                         <div>
@@ -842,12 +870,24 @@
             },
             openUpdateModal(ticket) {
                 this.activeTicket = { ...ticket };
+                if (!this.activeTicket.start_time && this.activeTicket.incident_date) {
+                    this.activeTicket.start_time = String(this.activeTicket.incident_date).substring(11, 16) || '';
+                }
                 this.removedAttachmentPaths = [];
                 this.newUpdateFiles = [];
                 if (this.$refs.updateAttachmentsInput) {
                     this.$refs.updateAttachmentsInput.value = '';
                 }
                 this.isUpdateModalOpen = true;
+            },
+            calculateUpdateTicketDuration() {
+                if (this.activeTicket.start_time && this.activeTicket.end_time) {
+                    const [sh, sm] = this.activeTicket.start_time.split(':').map(Number);
+                    const [eh, em] = this.activeTicket.end_time.split(':').map(Number);
+                    let diffMins = (eh * 60 + em) - (sh * 60 + sm);
+                    if (diffMins < 0) diffMins += 24 * 60;
+                    this.activeTicket.duration_hours = (diffMins / 60).toFixed(1);
+                }
             },
             getVisibleExistingAttachments() {
                 const raw = (this.activeTicket.all_attachments && this.activeTicket.all_attachments.length > 0)

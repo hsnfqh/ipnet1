@@ -291,6 +291,25 @@
                                           class="w-full px-4 py-2.5 text-xs sm:text-[13px] font-medium text-slate-800 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl outline-none focus:bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 transition resize-none shadow-2xs"></textarea>
                             </div>
 
+                            {{-- Waktu & Durasi Penanganan (Sinkron dengan CM Proyek) --}}
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Jam Mulai Penanganan</label>
+                                    <input type="time" name="start_time" x-model="createStartTime" @input="calculateCreateDuration()"
+                                           class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs font-bold text-[#1E293B] outline-none focus:border-[#8F0A0D]">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Jam Selesai <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                                    <input type="time" name="end_time" x-model="createEndTime" @input="calculateCreateDuration()"
+                                           class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs font-bold text-[#1E293B] outline-none focus:border-[#8F0A0D]">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Durasi Penanganan (Jam)</label>
+                                    <input type="number" step="0.1" min="0" name="duration_hours" x-model="createDurationHours" placeholder="Otomatis"
+                                           class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs font-bold text-blue-700 outline-none focus:border-[#8F0A0D]">
+                                </div>
+                            </div>
+
                             @if($canAssignFieldEngineer ?? false)
                                 @php
                                     $engList = $engineers ?? ($maintenanceEngineers ?? collect([]));
@@ -427,11 +446,23 @@
             selectedCategories: normalizedCats,
             categoryError: '',
             selectedPriority: initPriority || 'Critical',
+            createStartTime: '{{ date("H:i") }}',
+            createEndTime: '',
+            createDurationHours: '',
             queuedFiles: [],
             fileError: '',
             maxFiles: 10,
             maxFileSize: 10 * 1024 * 1024,
             allowedExts: ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx', 'zip'],
+            calculateCreateDuration() {
+                if (this.createStartTime && this.createEndTime) {
+                    const [sh, sm] = this.createStartTime.split(':').map(Number);
+                    const [eh, em] = this.createEndTime.split(':').map(Number);
+                    let diffMins = (eh * 60 + em) - (sh * 60 + sm);
+                    if (diffMins < 0) diffMins += 24 * 60;
+                    this.createDurationHours = (diffMins / 60).toFixed(1);
+                }
+            },
             formatFileSize(bytes) {
                 if (!bytes) return '';
                 if (bytes < 1024) return bytes + ' B';

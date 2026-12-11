@@ -1465,6 +1465,9 @@ class ManagedServiceController extends Controller
             'priority'      => 'required|string',
             'created_at'    => 'nullable|date',
             'incident_date' => 'nullable',
+            'start_time'    => 'nullable|string|max:20',
+            'end_time'      => 'nullable|string|max:20',
+            'duration_hours'=> 'nullable|numeric|min:0',
             'reported_by'   => 'nullable|string|max:255',
             'contact_email' => 'nullable|email|max:255',
             'contact_phone' => 'nullable|string|max:50',
@@ -1569,6 +1572,26 @@ class ManagedServiceController extends Controller
         $validated['incident_date'] = $ticketDate;
         $validated['created_at'] = $ticketDate;
 
+        // Sinkronkan jam mulai, jam selesai & durasi penanganan agar konsisten dengan CM Proyek
+        $validated['start_time'] = !empty($validated['start_time']) ? trim((string) $validated['start_time']) : $ticketDate->format('H:i');
+        $validated['end_time'] = !empty($validated['end_time']) ? trim((string) $validated['end_time']) : null;
+        if (isset($validated['duration_hours']) && $validated['duration_hours'] !== '' && $validated['duration_hours'] !== null) {
+            $validated['duration_hours'] = (float) $validated['duration_hours'];
+        } elseif (!empty($validated['start_time']) && !empty($validated['end_time'])) {
+            try {
+                $sTime = \Carbon\Carbon::createFromFormat('H:i', substr($validated['start_time'], 0, 5));
+                $eTime = \Carbon\Carbon::createFromFormat('H:i', substr($validated['end_time'], 0, 5));
+                if ($eTime->lt($sTime)) {
+                    $eTime->addDay();
+                }
+                $validated['duration_hours'] = round($sTime->diffInMinutes($eTime) / 60, 2);
+            } catch (\Throwable $e) {
+                $validated['duration_hours'] = null;
+            }
+        } else {
+            $validated['duration_hours'] = null;
+        }
+
         // Generate Ticket Number (Format: TCK-YYYYMM-XXXX atau CM/PM)
         $yearMonth = date('Ym');
         $prefix = "TCK-{$yearMonth}-";
@@ -1647,6 +1670,9 @@ class ManagedServiceController extends Controller
             'title'              => 'sometimes|required|string|max:255',
             'status'             => 'required|string|in:Open,In Progress,Pending Vendor,Resolved,Closed',
             'assigned_to'        => 'nullable|exists:users,id',
+            'start_time'         => 'nullable|string|max:20',
+            'end_time'           => 'nullable|string|max:20',
+            'duration_hours'     => 'nullable|numeric|min:0',
             'resolution_notes'   => 'nullable|string',
             'root_cause'         => 'nullable|string|max:255',
             'attachment'         => $fileRule,
@@ -1743,6 +1769,34 @@ class ManagedServiceController extends Controller
             } else {
                 $validated['sla_met'] = true;
             }
+        }
+
+        // Hitung / sinkronkan jam mulai, jam selesai & durasi penanganan
+        $effectiveStart = !empty($validated['start_time']) ? trim((string) $validated['start_time']) : ($ticket->start_time ?: ($ticket->incident_date ? \Carbon\Carbon::parse($ticket->incident_date)->format('H:i') : null));
+        $effectiveEnd   = array_key_exists('end_time', $validated)
+            ? (!empty($validated['end_time']) ? trim((string) $validated['end_time']) : null)
+            : $ticket->end_time;
+        if (in_array($validated['status'], ['Resolved', 'Closed']) && empty($effectiveEnd)) {
+            $effectiveEnd = now()->format('H:i');
+        }
+        $validated['start_time'] = $effectiveStart;
+        $validated['end_time']   = $effectiveEnd;
+
+        if (isset($validated['duration_hours']) && $validated['duration_hours'] !== '' && $validated['duration_hours'] !== null) {
+            $validated['duration_hours'] = (float) $validated['duration_hours'];
+        } elseif (!empty($effectiveStart) && !empty($effectiveEnd)) {
+            try {
+                $sTime = \Carbon\Carbon::createFromFormat('H:i', substr($effectiveStart, 0, 5));
+                $eTime = \Carbon\Carbon::createFromFormat('H:i', substr($effectiveEnd, 0, 5));
+                if ($eTime->lt($sTime)) {
+                    $eTime->addDay();
+                }
+                $validated['duration_hours'] = round($sTime->diffInMinutes($eTime) / 60, 2);
+            } catch (\Throwable $e) {
+                $validated['duration_hours'] = $ticket->duration_hours;
+            }
+        } elseif (!array_key_exists('duration_hours', $validated)) {
+            $validated['duration_hours'] = $ticket->duration_hours;
         }
 
         $ticket->update($validated);

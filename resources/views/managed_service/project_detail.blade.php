@@ -1496,8 +1496,11 @@
                                                     <div class="flex items-center gap-1.5 text-xs text-[#1E293B]">
                                                         <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                                                         <span class="font-bold">
-                                                            @if($t->start_time || $t->end_time)
-                                                                {{ $t->start_time ?: '—' }} s/d {{ $t->end_time ?: '...' }}
+                                                            @php
+                                                                $displayStartTime = $t->start_time ?: ($t->incident_date ? \Carbon\Carbon::parse($t->incident_date)->format('H:i') : null);
+                                                            @endphp
+                                                            @if($displayStartTime || $t->end_time)
+                                                                {{ $displayStartTime ?: '—' }} s/d {{ $t->end_time ?: '...' }}
                                                             @else
                                                                 {{ $t->incident_date ? \Carbon\Carbon::parse($t->incident_date)->format('d/m/Y') : '—' }}
                                                             @endif
