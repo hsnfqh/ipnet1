@@ -199,6 +199,18 @@
         cmNewSuratTugasFiles: [],
         isDeletingFile: false,
         cmPicMsId: '',
+        picMsUserIds: @json(($picMsUsers ?? collect())->pluck('id')->map(fn($v) => (int)$v)->values()),
+
+        getAssignedFieldEngineerName(t) {
+            if (!t || !t.assigned_engineer || !t.assigned_engineer.name) {
+                return '';
+            }
+            const engId = Number(t.assigned_engineer.id || t.assigned_to || 0);
+            if (engId && this.picMsUserIds.includes(engId)) {
+                return '';
+            }
+            return t.assigned_engineer.name;
+        },
 
         openViewTicket(t) {
             this.viewCmTicket = t;
@@ -1573,23 +1585,11 @@
                                             </td>
                                             <td class="py-3.5 px-4 whitespace-nowrap">
                                                 @if($t->creator)
-                                                    <div class="flex flex-col gap-0.5 max-w-[150px]">
-                                                        <div class="flex items-center gap-2" title="{{ $t->creator->name }}">
-                                                            <div class="w-6 h-6 rounded-full bg-blue-100 text-blue-700 font-bold text-[10px] flex items-center justify-center shrink-0">
-                                                                {{ strtoupper(substr($t->creator->name, 0, 1)) }}
-                                                            </div>
-                                                            <span class="text-xs font-semibold text-slate-700 truncate">{{ $t->creator->name }}</span>
+                                                    <div class="flex items-center gap-2 max-w-[150px]" title="{{ $t->creator->name }}">
+                                                        <div class="w-6 h-6 rounded-full bg-blue-100 text-blue-700 font-bold text-[10px] flex items-center justify-center shrink-0">
+                                                            {{ strtoupper(substr($t->creator->name, 0, 1)) }}
                                                         </div>
-                                                        @if($t->assignedEngineer)
-                                                            <span class="text-[10px] text-emerald-700 font-medium truncate pl-8" title="Engineer: {{ $t->assignedEngineer->name }}">Eng: {{ $t->assignedEngineer->name }}</span>
-                                                        @endif
-                                                    </div>
-                                                @elseif($t->assignedEngineer)
-                                                    <div class="flex items-center gap-2 max-w-[150px]" title="Engineer: {{ $t->assignedEngineer->name }}">
-                                                        <div class="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px] flex items-center justify-center shrink-0">
-                                                            {{ strtoupper(substr($t->assignedEngineer->name, 0, 1)) }}
-                                                        </div>
-                                                        <span class="text-xs font-semibold text-slate-700 truncate">{{ $t->assignedEngineer->name }}</span>
+                                                        <span class="text-xs font-semibold text-slate-700 truncate">{{ $t->creator->name }}</span>
                                                     </div>
                                                 @else
                                                     <span class="text-xs text-slate-400 italic">Belum ada PIC</span>
@@ -2819,8 +2819,8 @@
                                 </select>
                             @else
                                 <div class="w-full px-3 py-2 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-xs font-semibold">
-                                    <span :class="(activeCmTicket && activeCmTicket.assigned_engineer) ? 'text-emerald-700 font-bold' : 'text-amber-700'"
-                                          x-text="(activeCmTicket && activeCmTicket.assigned_engineer && activeCmTicket.assigned_engineer.name) ? activeCmTicket.assigned_engineer.name : 'Menunggu Penugasan Lead Engineer'"></span>
+                                    <span :class="getAssignedFieldEngineerName(activeCmTicket) ? 'text-emerald-700 font-bold' : 'text-amber-700'"
+                                          x-text="getAssignedFieldEngineerName(activeCmTicket) || 'Menunggu Penugasan Lead Engineer'"></span>
                                 </div>
                             @endif
                         </div>
@@ -2990,7 +2990,7 @@
                         </div>
                         <div class="p-3 bg-white rounded-xl border border-slate-200">
                             <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Engineer Pelaksana</span>
-                            <span class="font-bold text-slate-800 mt-1 block truncate" x-text="(viewCmTicket && viewCmTicket.assigned_engineer) ? viewCmTicket.assigned_engineer.name : 'Menunggu Penugasan Lead Engineer'"></span>
+                            <span class="font-bold text-slate-800 mt-1 block truncate" x-text="getAssignedFieldEngineerName(viewCmTicket) || 'Menunggu Penugasan Lead Engineer'"></span>
                         </div>
                         <div class="p-3 bg-white rounded-xl border border-slate-200">
                             <span class="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Pelapor & Kontak</span>
