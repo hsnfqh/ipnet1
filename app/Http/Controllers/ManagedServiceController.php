@@ -1640,12 +1640,22 @@ class ManagedServiceController extends Controller
             return redirect()->route('ms.tickets.index')->with('info', 'Tiket tidak ditemukan atau sudah dihapus.');
         }
 
+        $allowedExt = ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx', 'zip'];
+        $fileRule = FileUploadHelper::fileValidationRule(10240, $allowedExt);
+
         $validated = $request->validate([
-            'title'            => 'sometimes|required|string|max:255',
-            'status'           => 'required|string|in:Open,In Progress,Pending Vendor,Resolved,Closed',
-            'assigned_to'      => 'nullable|exists:users,id',
-            'resolution_notes' => 'nullable|string',
-            'root_cause'       => 'nullable|string|max:255',
+            'title'              => 'sometimes|required|string|max:255',
+            'status'             => 'required|string|in:Open,In Progress,Pending Vendor,Resolved,Closed',
+            'assigned_to'        => 'nullable|exists:users,id',
+            'resolution_notes'   => 'nullable|string',
+            'root_cause'         => 'nullable|string|max:255',
+            'attachment'         => $fileRule,
+            'attachments'        => 'nullable|array|max:10',
+            'attachments.*'      => $fileRule,
+            'remove_attachments' => 'nullable|array',
+            'remove_attachments.*' => 'nullable|string',
+        ], [
+            'attachments.max' => 'Maksimal 10 file lampiran baru dalam satu pembaruan.',
         ]);
 
         if (array_key_exists('title', $validated)) {
@@ -1653,6 +1663,76 @@ class ManagedServiceController extends Controller
         }
         if (!$this->canAssignFieldEngineerFromMs()) {
             unset($validated['assigned_to']);
+        }
+
+        // Kelola lampiran (pertahankan lampiran lama kecuali yang ditandai hapus + tambahkan lampiran baru)
+        $removePaths = array_map(
+            fn($p) => ltrim(trim((string) $p), '/'),
+            (array) $request->input('remove_attachments', [])
+        );
+
+        $keptAttachments = [];
+        foreach ($ticket->all_attachments as $existingAtt) {
+            $ePath = ltrim((string) ($existingAtt['path'] ?? ''), '/');
+            if ($ePath === '' || in_array($ePath, $removePaths, true)) {
+                continue;
+            }
+            $keptAttachments[] = [
+                'path' => $ePath,
+                'name' => $existingAtt['name'] ?? basename($ePath),
+                'size' => $existingAtt['size'] ?? null,
+                'ext'  => strtoupper((string) ($existingAtt['ext'] ?? pathinfo($ePath, PATHINFO_EXTENSION) ?: 'FILE')),
+            ];
+        }
+
+        $uploadedFiles = [];
+        if ($request->hasFile('attachments')) {
+            $multi = $request->file('attachments');
+            if (is_array($multi)) {
+                foreach ($multi as $f) {
+                    if ($f && $f->isValid()) {
+                        $uploadedFiles[] = $f;
+                    }
+                }
+            } elseif ($multi && $multi->isValid()) {
+                $uploadedFiles[] = $multi;
+            }
+        }
+        if ($request->hasFile('attachment') && $request->file('attachment')->isValid()) {
+            $uploadedFiles[] = $request->file('attachment');
+        }
+
+        foreach ($uploadedFiles as $file) {
+            $origName = $file->getClientOriginalName();
+            $origExt  = strtolower((string) $file->getClientOriginalExtension());
+            $origSize = null;
+            try {
+                $origSize = $file->getSize();
+            } catch (\Throwable $e) {
+                $origSize = null;
+            }
+
+            $storedPath = FileUploadHelper::storePublicly($file, 'client_tickets');
+            if ($storedPath) {
+                if ($origSize === null) {
+                    $diskPath = storage_path('app/public/' . $storedPath);
+                    if (is_file($diskPath)) {
+                        $origSize = @filesize($diskPath) ?: null;
+                    }
+                }
+                $keptAttachments[] = [
+                    'path' => ltrim($storedPath, '/'),
+                    'name' => $origName ?: basename($storedPath),
+                    'size' => $origSize,
+                    'ext'  => strtoupper($origExt ?: 'FILE'),
+                ];
+            }
+        }
+
+        unset($validated['attachment'], $validated['attachments'], $validated['remove_attachments']);
+        $validated['attachment_path'] = $keptAttachments[0]['path'] ?? null;
+        if (Schema::hasColumn('managed_service_tickets', 'attachments')) {
+            $validated['attachments'] = !empty($keptAttachments) ? $keptAttachments : null;
         }
 
         if (in_array($validated['status'], ['Resolved', 'Closed']) && !$ticket->resolved_at) {

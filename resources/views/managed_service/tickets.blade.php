@@ -375,7 +375,7 @@
                 </div>
 
                 <!-- Form with Scrollable Body & Fixed Footer -->
-                <form :action="'/managed-service/tickets/' + activeTicket.id" method="POST" class="flex flex-col flex-1 min-h-0 overflow-hidden">
+                <form :action="'/managed-service/tickets/' + activeTicket.id" method="POST" enctype="multipart/form-data" class="flex flex-col flex-1 min-h-0 overflow-hidden">
                     @csrf
                     @method('PUT')
 
@@ -454,6 +454,79 @@
                             <label class="block font-bold text-[#475569] uppercase tracking-wider text-[11px] mb-1.5">Catatan Tindakan & Resolusi</label>
                             <textarea name="resolution_notes" x-model="activeTicket.resolution_notes" rows="3" placeholder="Tuliskan tindakan teknis yang telah diambil..."
                                       class="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl text-[12.5px] font-medium text-[#1E293B] focus:bg-white focus:outline-none focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D]/20 transition resize-none"></textarea>
+                        </div>
+
+                        <!-- Kelola Lampiran Bukti (Hapus / Pertahankan / Tambah > 1 File) -->
+                        <div class="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <label class="block font-bold text-[#475569] uppercase tracking-wider text-[11px]">
+                                    Lampiran Bukti &amp; Dokumen <span class="text-[#94A3B8] font-normal lowercase">(bisa &gt; 1 file)</span>
+                                </label>
+                                <span class="text-[10.5px] font-semibold text-slate-500"
+                                      x-text="getVisibleExistingAttachments().length + ' tersimpan'"></span>
+                            </div>
+
+                            <!-- Hidden inputs untuk lampiran lama yang ditandai hapus -->
+                            <template x-for="remPath in removedAttachmentPaths" :key="'rem-' + remPath">
+                                <input type="hidden" name="remove_attachments[]" :value="remPath">
+                            </template>
+
+                            <!-- Daftar Lampiran Saat Ini -->
+                            <template x-if="getVisibleExistingAttachments().length > 0">
+                                <div class="space-y-1.5">
+                                    <template x-for="(att, aIdx) in getVisibleExistingAttachments()" :key="att.path || aIdx">
+                                        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white border border-[#CBD5E1] text-[11.5px]">
+                                            <a :href="att.url" target="_blank" class="flex items-center gap-1.5 min-w-0 flex-1 text-[#1E293B] hover:text-[#8F0A0D] font-semibold">
+                                                <svg class="w-3.5 h-3.5 text-[#8F0A0D] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+                                                <span class="truncate" x-text="att.name || 'Lampiran'"></span>
+                                            </a>
+                                            <button type="button"
+                                                    @click="markAttachmentRemoved(att.path)"
+                                                    title="Hapus lampiran ini"
+                                                    class="px-2 py-0.5 rounded-md text-[10.5px] font-bold text-rose-600 hover:bg-rose-50 border border-rose-200 transition cursor-pointer shrink-0">
+                                                Hapus
+                                            </button>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+
+                            <!-- Upload Lampiran Baru (Multiple) -->
+                            <div>
+                                <label class="w-full p-3 rounded-xl border border-dashed border-[#CBD5E1] hover:border-[#8F0A0D] bg-white flex items-center gap-3 cursor-pointer transition">
+                                    <div class="w-8 h-8 rounded-lg bg-red-50 text-[#8F0A0D] flex items-center justify-center shrink-0">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                                        </svg>
+                                    </div>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="font-bold text-[#1E293B] text-[12px]">Tambah Lampiran Baru (Bisa Pilih &gt; 1 File)</div>
+                                        <div class="text-[10.5px] text-[#94A3B8]">JPG, PNG, WEBP, PDF, DOC, DOCX, atau ZIP (Maks 10MB/file)</div>
+                                    </div>
+                                    <input type="file"
+                                           name="attachments[]"
+                                           x-ref="updateAttachmentsInput"
+                                           multiple
+                                           accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.zip"
+                                           @change="handleUpdateFilesChange($event)"
+                                           class="hidden">
+                                </label>
+
+                                <template x-if="newUpdateFiles.length > 0">
+                                    <div class="mt-2 space-y-1">
+                                        <template x-for="(nf, nIdx) in newUpdateFiles" :key="'new-' + nIdx">
+                                            <div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900">
+                                                <span class="truncate font-semibold" x-text="'+ ' + nf.name"></span>
+                                                <button type="button"
+                                                        @click="removeNewUpdateFile(nIdx)"
+                                                        class="text-rose-600 hover:underline font-bold shrink-0 cursor-pointer">
+                                                    Batal
+                                                </button>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
                         </div>
                     </div>
 
@@ -758,6 +831,8 @@
             isDetailModalOpen: false,
             activeTicket: {},
             ticketToDelete: null,
+            removedAttachmentPaths: [],
+            newUpdateFiles: [],
             openCreateModal() {
                 this.isCreateModalOpen = true;
             },
@@ -767,7 +842,46 @@
             },
             openUpdateModal(ticket) {
                 this.activeTicket = { ...ticket };
+                this.removedAttachmentPaths = [];
+                this.newUpdateFiles = [];
+                if (this.$refs.updateAttachmentsInput) {
+                    this.$refs.updateAttachmentsInput.value = '';
+                }
                 this.isUpdateModalOpen = true;
+            },
+            getVisibleExistingAttachments() {
+                const raw = (this.activeTicket.all_attachments && this.activeTicket.all_attachments.length > 0)
+                    ? this.activeTicket.all_attachments
+                    : (this.activeTicket.attachment_path ? [{
+                        path: this.activeTicket.attachment_path,
+                        url: '/storage/' + String(this.activeTicket.attachment_path).replace(/^\/+/, ''),
+                        name: String(this.activeTicket.attachment_path).split('/').pop() || 'Lampiran Bukti'
+                    }] : []);
+                return raw.filter(att => {
+                    const p = String(att.path || '').replace(/^\/+/, '');
+                    return !this.removedAttachmentPaths.includes(p);
+                });
+            },
+            markAttachmentRemoved(path) {
+                const clean = String(path || '').replace(/^\/+/, '');
+                if (clean && !this.removedAttachmentPaths.includes(clean)) {
+                    this.removedAttachmentPaths.push(clean);
+                }
+            },
+            handleUpdateFilesChange(event) {
+                const files = Array.from(event.target.files || []);
+                this.newUpdateFiles = files.map(f => ({ name: f.name, size: f.size, file: f }));
+            },
+            removeNewUpdateFile(idx) {
+                this.newUpdateFiles.splice(idx, 1);
+                const input = this.$refs.updateAttachmentsInput;
+                if (input && typeof DataTransfer !== 'undefined') {
+                    const dt = new DataTransfer();
+                    this.newUpdateFiles.forEach(item => {
+                        if (item.file) dt.items.add(item.file);
+                    });
+                    input.files = dt.files;
+                }
             },
             confirmDelete(ticket) {
                 this.ticketToDelete = ticket;
