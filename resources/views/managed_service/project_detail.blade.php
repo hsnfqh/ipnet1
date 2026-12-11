@@ -195,6 +195,8 @@
         cmStartTime: '09:00',
         cmEndTime: '',
         cmDurationHours: '',
+        cmRemovedAttachmentPaths: [],
+        cmNewSuratTugasFiles: [],
         isDeletingFile: false,
 
         openViewTicket(t) {
@@ -204,10 +206,49 @@
 
         openEditTicket(t) {
             this.activeCmTicket = t;
-            this.cmStartTime = t.start_time || '09:00';
+            this.cmStartTime = t.start_time || (t.incident_date ? String(t.incident_date).substring(11, 16) : '') || '09:00';
             this.cmEndTime = t.end_time || '';
             this.cmDurationHours = t.duration_hours !== null && t.duration_hours !== undefined ? t.duration_hours : '';
+            this.cmRemovedAttachmentPaths = [];
+            this.cmNewSuratTugasFiles = [];
+            if (this.$refs.cmSuratTugasInput) {
+                this.$refs.cmSuratTugasInput.value = '';
+            }
             this.isCmDetailModalOpen = true;
+        },
+
+        getVisibleCmInitialAttachments() {
+            const raw = (this.activeCmTicket && Array.isArray(this.activeCmTicket.initial_attachments))
+                ? this.activeCmTicket.initial_attachments
+                : [];
+            return raw.filter(att => {
+                const p = String(att.path || '').replace(/^\/+/, '');
+                return !this.cmRemovedAttachmentPaths.includes(p);
+            });
+        },
+
+        markCmAttachmentRemoved(path) {
+            const clean = String(path || '').replace(/^\/+/, '');
+            if (clean && !this.cmRemovedAttachmentPaths.includes(clean)) {
+                this.cmRemovedAttachmentPaths.push(clean);
+            }
+        },
+
+        handleCmSuratTugasChange(event) {
+            const files = Array.from(event.target.files || []);
+            this.cmNewSuratTugasFiles = files.map(f => ({ name: f.name, size: f.size, file: f }));
+        },
+
+        removeCmNewSuratTugasFile(idx) {
+            this.cmNewSuratTugasFiles.splice(idx, 1);
+            const input = this.$refs.cmSuratTugasInput;
+            if (input && typeof DataTransfer !== 'undefined') {
+                const dt = new DataTransfer();
+                this.cmNewSuratTugasFiles.forEach(item => {
+                    if (item.file) dt.items.add(item.file);
+                });
+                input.files = dt.files;
+            }
         },
 
         calculateCmDuration() {
@@ -2754,21 +2795,65 @@
                             <textarea name="resolution_notes" rows="2" :value="activeCmTicket ? activeCmTicket.resolution_notes : ''" placeholder="Catatan langkah perbaikan insiden..." class="w-full px-3 py-2 border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D]"></textarea>
                         </div>
 
-                        {{-- Surat Tugas / Lampiran Awal + Upload / View Berkas BAP --}}
+                        {{-- Surat Tugas / Lampiran Awal (Bisa Hapus / Tambah > 1 File) + Upload / View Berkas BAP --}}
                         <div class="space-y-3">
-                            <template x-if="activeCmTicket && activeCmTicket.initial_attachments && activeCmTicket.initial_attachments.length > 0">
-                                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                                    <span class="text-[11px] font-bold text-[#334155] uppercase tracking-wider block">Surat Tugas / Lampiran Awal</span>
-                                    <div class="flex flex-wrap gap-2">
-                                        <template x-for="(att, iIdx) in activeCmTicket.initial_attachments" :key="iIdx">
-                                            <a :href="att.url" target="_blank" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-xs font-bold text-[#1E293B] border border-slate-200 transition">
-                                                <svg class="w-3.5 h-3.5 text-[#8F0A0D] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
-                                                <span class="truncate max-w-[220px]" x-text="att.name || 'Surat Tugas'"></span>
-                                            </a>
+                            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[11px] font-bold text-[#334155] uppercase tracking-wider">Surat Tugas / Lampiran Awal</span>
+                                    <span class="text-[10.5px] font-semibold text-slate-500"
+                                          x-text="getVisibleCmInitialAttachments().length + ' tersimpan'"></span>
+                                </div>
+
+                                <template x-for="remPath in cmRemovedAttachmentPaths" :key="'cm-rem-' + remPath">
+                                    <input type="hidden" name="remove_attachments[]" :value="remPath">
+                                </template>
+
+                                <template x-if="getVisibleCmInitialAttachments().length > 0">
+                                    <div class="space-y-1.5">
+                                        <template x-for="(att, iIdx) in getVisibleCmInitialAttachments()" :key="att.path || iIdx">
+                                            <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs">
+                                                <a :href="att.url" target="_blank" class="flex items-center gap-1.5 min-w-0 flex-1 text-[#1E293B] hover:text-[#8F0A0D] font-bold">
+                                                    <svg class="w-3.5 h-3.5 text-[#8F0A0D] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+                                                    <span class="truncate" x-text="att.name || 'Surat Tugas'"></span>
+                                                </a>
+                                                <button type="button"
+                                                        @click="markCmAttachmentRemoved(att.path)"
+                                                        class="px-2 py-0.5 rounded-md text-[10.5px] font-bold text-rose-600 hover:bg-rose-50 border border-rose-200 transition cursor-pointer shrink-0">
+                                                    Hapus
+                                                </button>
+                                            </div>
                                         </template>
                                     </div>
-                                </div>
-                            </template>
+                                </template>
+
+                                <label class="w-full p-2.5 rounded-xl border border-dashed border-[#CBD5E1] hover:border-[#8F0A0D] bg-white flex items-center gap-2.5 cursor-pointer transition">
+                                    <div class="w-7 h-7 rounded-lg bg-red-50 text-[#8F0A0D] flex items-center justify-center shrink-0">
+                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                                    </div>
+                                    <div class="min-w-0 flex-1">
+                                        <div class="font-bold text-[#1E293B] text-[11.5px]">Tambah Surat Tugas / Lampiran (Bisa &gt; 1 File)</div>
+                                        <div class="text-[10px] text-slate-400">JPG, PNG, PDF, DOC/DOCX, ZIP (Maks 10MB/file)</div>
+                                    </div>
+                                    <input type="file"
+                                           name="surat_tugas_files[]"
+                                           x-ref="cmSuratTugasInput"
+                                           multiple
+                                           accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.zip"
+                                           @change="handleCmSuratTugasChange($event)"
+                                           class="hidden">
+                                </label>
+
+                                <template x-if="cmNewSuratTugasFiles.length > 0">
+                                    <div class="space-y-1">
+                                        <template x-for="(nf, nIdx) in cmNewSuratTugasFiles" :key="'cm-new-' + nIdx">
+                                            <div class="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900">
+                                                <span class="truncate font-semibold" x-text="'+ ' + nf.name"></span>
+                                                <button type="button" @click="removeCmNewSuratTugasFile(nIdx)" class="text-rose-600 hover:underline font-bold shrink-0 cursor-pointer">Batal</button>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
 
                             <div>
                                 <div class="flex items-center justify-between mb-1">

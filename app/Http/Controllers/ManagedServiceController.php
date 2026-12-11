@@ -5613,8 +5613,12 @@ class ManagedServiceController extends Controller
             'contact_phone'    => 'nullable|string|max:50',
             'resolution_notes' => 'nullable|string',
             'root_cause'       => 'nullable|string|max:255',
-            'attachment'       => 'nullable|file|max:51200',
-            'bap_file'         => 'nullable|file|max:51200',
+            'attachment'         => 'nullable|file|max:51200',
+            'bap_file'           => 'nullable|file|max:51200',
+            'surat_tugas_files'  => 'nullable|array|max:10',
+            'surat_tugas_files.*'=> FileUploadHelper::fileValidationRule(10240, ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx', 'zip']),
+            'remove_attachments' => 'nullable|array',
+            'remove_attachments.*' => 'nullable|string',
         ]);
 
         if (!empty($validated['title'])) {
@@ -5703,6 +5707,73 @@ class ManagedServiceController extends Controller
             if (empty($validated['resolved_at'])) {
                 $ticket->resolved_at = null;
             }
+        }
+
+        // Kelola edit/hapus/tambah Surat Tugas / Lampiran Awal (bisa > 1 file)
+        $removePaths = array_map(
+            fn($p) => ltrim(trim((string) $p), '/'),
+            (array) $request->input('remove_attachments', [])
+        );
+        $hasSuratTugasChanges = !empty($removePaths) || $request->hasFile('surat_tugas_files');
+        if ($hasSuratTugasChanges) {
+            $keptInitial = [];
+            foreach ($ticket->initial_attachments as $initAtt) {
+                $iPath = ltrim((string) ($initAtt['path'] ?? ''), '/');
+                if ($iPath === '' || in_array($iPath, $removePaths, true)) {
+                    continue;
+                }
+                $keptInitial[] = [
+                    'path'     => $iPath,
+                    'name'     => $initAtt['name'] ?? basename($iPath),
+                    'size'     => $initAtt['size'] ?? null,
+                    'ext'      => strtoupper((string) ($initAtt['ext'] ?? pathinfo($iPath, PATHINFO_EXTENSION) ?: 'FILE')),
+                    'doc_type' => 'surat_tugas',
+                ];
+            }
+
+            if ($request->hasFile('surat_tugas_files')) {
+                foreach ((array) $request->file('surat_tugas_files') as $stFile) {
+                    if ($stFile && $stFile->isValid()) {
+                        $origName = $stFile->getClientOriginalName();
+                        $origExt  = strtolower((string) $stFile->getClientOriginalExtension());
+                        $origSize = null;
+                        try {
+                            $origSize = $stFile->getSize();
+                        } catch (\Throwable $e) {
+                            $origSize = null;
+                        }
+                        $stPath = FileUploadHelper::storePublicly($stFile, 'client_tickets');
+                        if ($stPath) {
+                            $keptInitial[] = [
+                                'path'     => ltrim($stPath, '/'),
+                                'name'     => $origName ?: basename($stPath),
+                                'size'     => $origSize,
+                                'ext'      => strtoupper($origExt ?: 'FILE'),
+                                'doc_type' => 'surat_tugas',
+                            ];
+                        }
+                    }
+                }
+            }
+
+            $mergedList = $keptInitial;
+            $existingBap = $ticket->bap_attachment;
+            if ($existingBap && !empty($existingBap['path'])) {
+                $mergedList[] = [
+                    'path'     => ltrim((string) $existingBap['path'], '/'),
+                    'name'     => $existingBap['name'] ?? basename($existingBap['path']),
+                    'size'     => $existingBap['size'] ?? null,
+                    'ext'      => strtoupper((string) ($existingBap['ext'] ?? 'PDF')),
+                    'doc_type' => 'bap',
+                ];
+            }
+
+            if (Schema::hasColumn('managed_service_tickets', 'attachments')) {
+                $ticket->attachments = !empty($mergedList) ? $mergedList : null;
+            }
+            $ticket->attachment_path = ($existingBap && !empty($existingBap['path']))
+                ? ltrim((string) $existingBap['path'], '/')
+                : ($keptInitial[0]['path'] ?? null);
         }
 
         $file = $request->file('attachment') ?: $request->file('bap_file');
