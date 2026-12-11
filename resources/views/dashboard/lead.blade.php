@@ -1231,9 +1231,7 @@
                                                 <div class="flex items-center justify-end gap-1.5">
                                                     @php
                                                         $btnHasTeam = $isMsLeadProj ? $hasMsAnyAssigned : $isAssigned;
-                                                        $btnLabel = $isMsLeadProj
-                                                            ? 'Kelola Tim & PM/CM'
-                                                            : ($isAssigned ? 'Kelola Tim' : 'Tugaskan Tim');
+                                                        $btnLabel = 'Kelola Tim';
                                                     @endphp
                                                     <button type="button" 
                                                             @click="openAssignModal({{ json_encode([
@@ -1248,7 +1246,7 @@
                                                                 'pm_cycles' => $pmCyclesPayload,
                                                                 'cm_tickets' => $activeCmTicketsPayload
                                                             ]) }})" 
-                                                            class="px-2.5 py-1.5 rounded-lg font-medium text-xs transition flex items-center gap-1.5 cursor-pointer border {{ $btnHasTeam ? 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200' : 'bg-[#8F0A0D] hover:bg-[#73080A] text-white border-transparent shadow-xs' }}"
+                                                            class="min-w-[106px] justify-center px-3 py-1.5 rounded-lg font-medium text-xs transition flex items-center gap-1.5 cursor-pointer border {{ $btnHasTeam ? 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200' : 'bg-[#8F0A0D] hover:bg-[#73080A] text-white border-transparent shadow-xs' }}"
                                                             title="{{ $isMsLeadProj ? 'Kelola Delegasi Engineer PM & CM' : ($isAssigned ? 'Kelola Tim Proyek' : 'Delegasikan Personil Teknis') }}">
                                                         <svg class="w-3.5 h-3.5 {{ $btnHasTeam ? 'text-emerald-600' : 'text-white' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>
