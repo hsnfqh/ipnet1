@@ -59,7 +59,7 @@
                             </div>
                             <div class="flex flex-wrap gap-1 pt-0.5">
                                 <template x-if="!detailItem?.sdm_names || detailItem.sdm_names.length === 0">
-                                    <span class="text-[11px] text-amber-700 font-medium">Belum ada personil didelegasikan</span>
+                                    <span class="text-[11px] text-amber-700 font-medium">Belum ada personil ditugaskan</span>
                                 </template>
                                 <template x-for="(nm, idx) in (detailItem?.sdm_names || [])" :key="idx">
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200" x-text="nm"></span>
@@ -70,9 +70,9 @@
                         {{-- 3. Progress & Status --}}
                         <div class="p-4 rounded-xl border border-slate-200 bg-white space-y-1.5">
                             <div class="text-[10.5px] font-bold text-slate-500 uppercase tracking-wider">Progress &amp; Status</div>
-                            <div class="flex items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center justify-between gap-1.5">
                                 <span class="text-lg font-black text-[#8F0A0D]" x-text="(detailItem?.progress_pct ?? 0) + '%'"></span>
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 truncate" x-text="detailItem?.health_status || '-'"></span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap" x-text="detailItem?.health_status || '-'"></span>
                             </div>
                             <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden border border-slate-200">
                                 <div class="h-2 rounded-full bg-[#8F0A0D]" :style="'width:' + Math.min(100, detailItem?.progress_pct ?? 0) + '%'"></div>
@@ -155,17 +155,26 @@
                             <template x-for="(exp, eidx) in (detailItem?.exports || [])" :key="eidx">
                                 <a :href="exp.url"
                                    target="_blank"
-                                   class="flex items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 hover:border-[#8F0A0D] hover:bg-red-50/40 transition text-left">
-                                    <div class="min-w-0">
+                                   class="flex items-center justify-between gap-2.5 p-3 rounded-xl border border-slate-200 hover:border-[#8F0A0D] hover:bg-red-50/40 transition text-left">
+                                    <div class="min-w-0 flex-1">
                                         <div class="text-xs font-bold text-slate-800 truncate" x-text="exp.label"></div>
-                                        <div class="text-[10.5px] text-slate-500 line-clamp-1 mt-0.5" x-text="exp.desc"></div>
+                                        <div class="text-[10.5px] text-slate-500 truncate mt-0.5" x-text="exp.desc"></div>
                                     </div>
-                                    <span class="px-2 py-1 rounded-md text-[10px] font-bold bg-[#8F0A0D] text-white shrink-0" x-text="exp.badge"></span>
+                                    <span class="px-2.5 py-1 rounded-md text-[10px] font-bold bg-[#8F0A0D] text-white shrink-0 whitespace-nowrap" x-text="exp.badge"></span>
                                 </a>
                             </template>
                         </div>
                     </div>
                 </div>
+            </div>
+
+            {{-- Footer Modal (Tetap di Bawah, Konsisten) --}}
+            <div class="px-6 py-3.5 border-t border-slate-100 bg-[#F8FAFC] flex items-center justify-end shrink-0">
+                <button type="button"
+                        @click="detailModalOpen = false"
+                        class="px-4 py-2 text-xs font-bold rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition cursor-pointer">
+                    Tutup
+                </button>
             </div>
         </div>
     </div>

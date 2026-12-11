@@ -1190,7 +1190,7 @@
                                                     @else
                                                         <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200/70 text-amber-700 text-[11px] font-medium">
                                                             <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-                                                            <span>Menunggu Delegasi Lead</span>
+                                                            <span>Belum Ditugaskan</span>
                                                         </span>
                                                     @endif
                                                 @else
@@ -1207,7 +1207,7 @@
                                                     @else
                                                         <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200/70 text-amber-700 text-[11px] font-medium">
                                                             <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-                                                            <span>Menunggu Delegasi Lead</span>
+                                                            <span>Belum Ditugaskan</span>
                                                         </span>
                                                     @endif
                                                 @endif
@@ -1278,41 +1278,43 @@
                      x-transition.opacity
                      style="display: none;"
                      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-                    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full p-5 sm:p-6 space-y-4 max-h-[90vh] overflow-y-auto transition-all"
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-h-[90vh] flex flex-col overflow-hidden transition-all"
                          :class="selectedProject?.is_ms ? 'max-w-2xl' : 'max-w-lg'"
                          @click.away="showAssignModal = false; activePmDropdown = null">
                         
-                        <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-                            <div class="flex items-center gap-2.5">
+                        {{-- Header Modal (Tetap di Atas, Tidak Ikut Scroll) --}}
+                        <div class="px-6 py-4 border-b border-slate-100 bg-[#F8FAFC] flex items-center justify-between gap-3 shrink-0">
+                            <div class="flex items-center gap-3 min-w-0">
                                 <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border"
                                      :class="selectedProject?.is_ms ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-red-50 text-[#8F0A0D] border-red-100'">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>
                                     </svg>
                                 </div>
-                                <div>
-                                    <h3 class="text-sm font-bold text-slate-900" x-text="selectedProject?.is_ms ? 'Delegasi Engineer Managed Service (PM & CM)' : 'Delegasi Personil Tim Lapangan'"></h3>
-                                    <p class="text-xs text-slate-400 mt-0.5" x-text="selectedProject?.is_ms ? 'Tetapkan engineer per siklus PM maupun tiket CM aktif tanpa mengubah historis selesai' : 'Tentukan personil yang turun mengerjakan proyek'"></p>
+                                <div class="min-w-0">
+                                    <h3 class="text-sm font-extrabold text-slate-900 truncate" x-text="selectedProject?.is_ms ? 'Penugasan Tim Teknis — Managed Service' : 'Penugasan Tim Teknis Proyek'"></h3>
+                                    <p class="text-[11.5px] text-slate-500 mt-0.5 truncate" x-text="selectedProject?.is_ms ? 'Tetapkan engineer pelaksana untuk siklus PM dan tiket CM aktif' : 'Tetapkan personil engineer pelaksana untuk proyek terkait'"></p>
                                 </div>
                             </div>
-                            <button type="button" @click="showAssignModal = false; activePmDropdown = null" class="text-slate-400 hover:text-slate-600 cursor-pointer p-1">
+                            <button type="button" @click="showAssignModal = false; activePmDropdown = null" class="text-slate-400 hover:text-slate-700 cursor-pointer p-1.5 rounded-lg hover:bg-slate-200 transition shrink-0">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                             </button>
                         </div>
 
-                        <!-- Ringkasan Proyek Terpilih -->
-                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
-                            <div class="flex items-center justify-between gap-2">
-                                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Proyek Sasaran</p>
-                                <span x-show="selectedProject?.is_ms" class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">Managed Service</span>
-                                <span x-show="selectedProject && !selectedProject.is_ms" class="text-[10px] font-bold px-2 py-0.5 rounded bg-red-50 text-[#8F0A0D] border border-red-200">Implementasi</span>
-                            </div>
-                            <h4 class="text-xs font-bold text-slate-900" x-text="selectedProject ? selectedProject.name : '-'"></h4>
-                            <p class="text-[11px] text-slate-500" x-text="selectedProject ? (selectedProject.client + (selectedProject.is_ms ? (' • PIC MS: ' + (selectedProject.pic_ms || 'Tim Managed Service')) : (' • PM: ' + (selectedProject.pm?.name || 'Belum Ditunjuk')))) : ''"></p>
-                        </div>
-
                         <!-- Form Pemilihan Personil -->
-                        <form @submit.prevent="submitDelegation()" class="space-y-4">
+                        <form @submit.prevent="submitDelegation()" class="flex flex-col flex-1 min-h-0 overflow-hidden">
+                            {{-- Area Konten yang Dapat Di-Scroll --}}
+                            <div class="px-6 py-5 overflow-y-auto space-y-5 flex-1 min-h-0">
+                                <!-- Ringkasan Proyek Terpilih -->
+                                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Proyek Terpilih</p>
+                                        <span x-show="selectedProject?.is_ms" class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">Managed Service</span>
+                                        <span x-show="selectedProject && !selectedProject.is_ms" class="text-[10px] font-bold px-2 py-0.5 rounded bg-red-50 text-[#8F0A0D] border border-red-200">Implementasi</span>
+                                    </div>
+                                    <h4 class="text-xs font-bold text-slate-900" x-text="selectedProject ? selectedProject.name : '-'"></h4>
+                                    <p class="text-[11px] text-slate-500" x-text="selectedProject ? (selectedProject.client + (selectedProject.is_ms ? (' • PIC MS: ' + (selectedProject.pic_ms || 'Tim Managed Service')) : (' • PM: ' + (selectedProject.pm?.name || 'Belum Ditunjuk')))) : ''"></p>
+                                </div>
                             <!-- MODE IMPLEMENTASI -->
                             <div x-show="!selectedProject?.is_ms">
                                 <label class="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
@@ -1362,7 +1364,7 @@
                                                 <div class="min-w-0">
                                                     <div class="flex items-center gap-1.5 flex-wrap">
                                                         <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200" x-text="'PM ' + cycle.cycle_number"></span>
-                                                        <span class="text-xs font-semibold text-slate-800" x-text="cycle.period_label"></span>
+                                                        <span class="text-xs font-semibold text-slate-800" x-text="(cycle.period_label && cycle.period_label !== ('PM ' + cycle.cycle_number)) ? cycle.period_label : ('Preventive Maintenance #' + cycle.cycle_number)"></span>
                                                         <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border"
                                                               :class="cycle.is_completed ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : (cycle.activity_status === 'In Progress' ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-amber-50 text-amber-700 border-amber-200')"
                                                               x-text="cycle.activity_status"></span>
@@ -1463,23 +1465,25 @@
                             </div>
 
                             <div>
-                                <label class="block text-xs font-bold text-slate-700 mb-1">Catatan Delegasi dari Lead (Opsional)</label>
+                                <label class="block text-xs font-bold text-slate-700 mb-1">Catatan Penugasan (Opsional)</label>
                                 <textarea x-model="notes" 
                                           rows="2" 
                                           placeholder="Instruksi awal, prioritas lapangan, atau catatan khusus tim..." 
                                           class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-800 outline-none focus:border-[#8F0A0D]"></textarea>
                             </div>
+                            </div>
 
-                            <div class="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+                            {{-- Footer Modal (Tetap di Bawah, Tidak Ikut Scroll) --}}
+                            <div class="px-6 py-4 border-t border-slate-100 bg-[#F8FAFC] flex items-center justify-end gap-2.5 shrink-0">
                                 <button type="button" 
                                         @click="showAssignModal = false; activePmDropdown = null" 
-                                        class="px-4 py-2 text-xs font-bold rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 transition cursor-pointer">
+                                        class="px-4 py-2 text-xs font-bold rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition cursor-pointer">
                                     Batal
                                 </button>
                                 <button type="submit" 
                                         :disabled="isSubmitting"
                                         class="px-4 py-2 text-xs font-bold rounded-xl bg-[#8F0A0D] hover:bg-[#73080A] text-white shadow-xs transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50">
-                                    <span x-text="isSubmitting ? 'Menyimpan...' : (selectedProject?.is_ms ? 'Simpan Delegasi PM & CM' : 'Simpan & Delegasikan Tim')"></span>
+                                    <span x-text="isSubmitting ? 'Menyimpan...' : (selectedProject?.is_ms ? 'Simpan Penugasan PM & CM' : 'Simpan Penugasan Tim')"></span>
                                 </button>
                             </div>
                         </form>

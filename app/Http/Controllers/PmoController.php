@@ -4011,7 +4011,13 @@ class PmoController extends Controller
             $wbsEndDate = $dash['wbsEndDate'] ?? null;
             $daysRem = $dash['daysRemaining'] ?? null;
             $actualProgress = round((float) ($dash['actualEV'] ?? $project->progress ?? 0), 1);
-            $health = $dash['healthStatusText'] ?? 'On-Track';
+            $rawHealth = $dash['healthStatus'] ?? ($dash['healthStatusText'] ?? 'On-Track');
+            $health = match (strtolower((string) $rawHealth)) {
+                'completed', 'done' => 'Completed',
+                'delayed', 'red'    => 'Delayed',
+                'at-risk', 'warning', 'yellow' => 'At-Risk',
+                default => ($actualProgress >= 100 ? 'Completed' : 'On-Track'),
+            };
             $sdmNamesList = collect($dash['assignedEngineers'] ?? [])->pluck('name')->filter()->unique()->values()->all();
 
             $item = [
@@ -4040,25 +4046,25 @@ class PmoController extends Controller
                 'exports'         => [
                     [
                         'label' => 'Laporan Kemajuan & WBS (PDF)',
-                        'desc'  => 'Kurva S & WBS Deliverables Schedule (Tanpa Expenses)',
+                        'desc'  => 'Kurva S & Jadwal WBS Deliverables',
                         'url'   => route('pmo.projects.export_pdf', ['project' => $project->id, 'type' => 'client', 'readonly' => 1]),
                         'badge' => 'WBS & Kurva S',
                     ],
                     [
                         'label' => 'Weekly Progress & WBS (PDF)',
-                        'desc'  => 'Rincian jadwal kerja & status deliverable mingguan',
+                        'desc'  => 'Rincian jadwal kerja & progres mingguan',
                         'url'   => route('pmo.projects.export_pdf', ['project' => $project->id, 'type' => 'weekly', 'readonly' => 1]),
                         'badge' => 'WBS',
                     ],
                     [
                         'label' => 'Laporan Kurva S (PDF)',
-                        'desc'  => 'Grafik Kurva S & capaian progres kumulatif',
+                        'desc'  => 'Grafik Kurva S & progres kumulatif',
                         'url'   => route('pmo.projects.export_pdf', ['project' => $project->id, 'type' => 'scurve', 'readonly' => 1]),
                         'badge' => 'Kurva S',
                     ],
                     [
                         'label' => 'Daftar BOQ Proyek (PDF)',
-                        'desc'  => 'Daftar Bill of Quantities (Brand, Item, Spesifikasi, Qty & Unit)',
+                        'desc'  => 'Daftar Bill of Quantities (Qty & Unit)',
                         'url'   => route('pmo.projects.export_pdf', ['project' => $project->id, 'type' => 'boq', 'readonly' => 1]),
                         'badge' => 'BOQ',
                     ],
