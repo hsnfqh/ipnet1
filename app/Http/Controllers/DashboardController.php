@@ -338,7 +338,7 @@ class DashboardController extends Controller
         } catch (\Exception $e) {}
 
         // Filter tasks sesuai scope role yang login (secara tegas KECUALIKAN Day Off & Meeting)
-        $withRelations = ['project', 'engineer'];
+        $withRelations = ['project', 'engineer', 'creator.roles'];
         if ($hasTaskUser) {
             $withRelations[] = 'engineers';
         }
@@ -382,6 +382,20 @@ class DashboardController extends Controller
             if (str_contains($title, 'day off') || str_contains($title, 'dayoff') || str_contains($title, 'cuti') || str_contains($title, 'libur')) return false;
             if (str_contains($title, 'meeting') || str_contains($title, 'rapat')) return false;
             if (str_contains($projectName, 'day off') || str_contains($projectName, 'cuti') || str_contains($projectName, 'meeting')) return false;
+
+            // Kecualikan task WBS kumulatif milik PMO agar statistik & beban kerja Lead hanya menghitung tugas Team Tasks & MS PM/CM
+            $desc = (string) ($t->description ?? '');
+            if (!str_contains($desc, '[TeamTask]') && !str_contains($desc, '[PM_CYCLE_ID:') && !str_contains($desc, '[MS_TICKET_ID:')) {
+                $isMsProj = $t->project && ($t->project->handover_target === 'managed_service' || strtolower((string) $t->project->stage) === 'operate');
+                if (!$isMsProj) {
+                    if (preg_match('/(Bobot:|StartingDay:|FinishDay:|DailyWeight:)/i', $desc)) {
+                        return false;
+                    }
+                    if ($t->creator && \App\Helpers\ScopeHelper::isPmo($t->creator) && !\App\Helpers\ScopeHelper::isTeamLeader($t->creator)) {
+                        return false;
+                    }
+                }
+            }
             return true;
         })->values();
 

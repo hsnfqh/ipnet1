@@ -32,7 +32,7 @@ class TaskController extends Controller
         $scopeIds     = ScopeHelper::getScopeUserIds($user);
         $hasTaskUser  = Schema::hasTable('task_user');
 
-        $withRelations = ['project', 'engineer', 'creator'];
+        $withRelations = ['project', 'engineer', 'creator.roles'];
         if ($hasTaskUser) {
             $withRelations[] = 'engineers';
         }
@@ -201,6 +201,10 @@ class TaskController extends Controller
             ->get()
             ->filter(function($t) {
                 return !str_contains(strtolower($t->title ?? ''), 'implementasi teknis');
+            })
+            ->reject(function($t) use ($isPmo) {
+                if ($isPmo) return false;
+                return $this->isPmoCumulativeWbsTask($t);
             })
             ->values();
 
@@ -772,7 +776,7 @@ class TaskController extends Controller
             && !ScopeHelper::isPmo($user)
             && !ScopeHelper::isMaintenance($user);
 
-        $tasks = Task::with(['project', 'engineer'])
+        $tasks = Task::with(['project', 'engineer', 'creator.roles'])
             ->where('title', 'not like', '%Implementasi Teknis%')
             ->where('title', 'not like', '%Day Off%')
             ->where('title', 'not like', '%day off%')
@@ -802,7 +806,12 @@ class TaskController extends Controller
                     }
                 });
             })
-            ->get();
+            ->get()
+            ->reject(function($t) use ($user) {
+                if (ScopeHelper::isPmo($user)) return false;
+                return $this->isPmoCumulativeWbsTask($t);
+            })
+            ->values();
 
         $columns = ['Assigned', 'In Progress', 'Waiting Review', 'Completed'];
         $data    = [];
@@ -812,5 +821,33 @@ class TaskController extends Controller
         }
 
         return response()->json($data);
+    }
+
+    /**
+     * Membedakan tugas WBS kumulatif milik PMO dari tugas PM/CM Managed Service
+     * maupun tugas operasional yang diinput langsung oleh Lead Engineer di Team Tasks.
+     */
+    private function isPmoCumulativeWbsTask($task): bool
+    {
+        $desc = (string) ($task->description ?? '');
+        if (str_contains($desc, '[TeamTask]')) {
+            return false;
+        }
+        if (str_contains($desc, '[PM_CYCLE_ID:') || str_contains($desc, '[MS_TICKET_ID:')) {
+            return false;
+        }
+        $proj = $task->project;
+        $isMsProj = $proj && ($proj->handover_target === 'managed_service' || strtolower((string) $proj->stage) === 'operate');
+        if ($isMsProj) {
+            return false;
+        }
+        if (preg_match('/(Bobot:|StartingDay:|FinishDay:|DailyWeight:)/i', $desc)) {
+            return true;
+        }
+        $creator = $task->creator;
+        if ($creator && ScopeHelper::isPmo($creator) && !ScopeHelper::isTeamLeader($creator)) {
+            return true;
+        }
+        return false;
     }
 }
