@@ -637,14 +637,22 @@
                         <template x-for="(week, wi) in monthWeeks" :key="wi">
                             <div class="jkw-month-row">
                                 <template x-for="(day, di) in week" :key="day.fullDate">
-                                    <div class="jkw-month-cell" :class="{ 'is-out': !day.inMonth, 'is-today': day.fullDate === todayStr }">
-                                        <div class="jkw-month-daynum" @click="goToDayView(day.fullDate)" style="cursor:pointer;" :title="'Lihat jadwal harian tanggal ' + day.dayNum" x-text="day.dayNum"></div>
+                                    <div class="jkw-month-cell"
+                                         :class="{ 'is-out': !day.inMonth, 'is-today': day.fullDate === todayStr }"
+                                         :style="canManageSchedule ? 'cursor:pointer;' : ''"
+                                         :title="canManageSchedule ? ('Klik tanggal ' + day.dayNum + ' untuk buat jadwal baru') : ''"
+                                         @click="if (canManageSchedule) openModal(null, day.fullDate)">
+                                        <div class="jkw-month-daynum"
+                                             @click.stop="canManageSchedule ? openModal(null, day.fullDate) : goToDayView(day.fullDate)"
+                                             style="cursor:pointer;"
+                                             :title="canManageSchedule ? ('Buat jadwal baru pada tanggal ' + day.dayNum) : ('Lihat jadwal harian tanggal ' + day.dayNum)"
+                                             x-text="day.dayNum"></div>
                                         <div class="jkw-month-events">
                                             <template x-for="event in getAllEventsForDay(day.fullDate).slice(0, 3)" :key="event._uid">
                                                 <div class="jkw-month-event"
                                                      :style="'background:' + event._color + '; color:#fff; display:flex; align-items:center; gap:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:2px 6px; border-radius:4px; font-size:10px; margin-bottom:2px; cursor:pointer; opacity:1;'"
                                                      :title="event._tooltip + (canManageSchedule ? ' - Klik untuk detail / edit' : ' - Klik untuk melihat detail')"
-                                                     @click="handleEventClick(event)">
+                                                     @click.stop="handleEventClick(event)">
                                                     <span x-show="event.start_time" style="font-family:'IBM Plex Mono',monospace; font-weight:700; font-size:9.5px; opacity:0.95; flex-shrink:0;" x-text="event.start_time"></span>
                                                     <span x-show="!event.start_time && event.deadline_time" style="font-family:'IBM Plex Mono',monospace; font-weight:700; font-size:9.5px; opacity:0.95; flex-shrink:0;" x-text="event.deadline_time"></span>
                                                     <span style="font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" x-text="event._displayTitle"></span>
@@ -790,24 +798,29 @@
                      style="position:fixed; inset:0; background:rgba(14,13,18,0.6); z-index:99999; display:flex; align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(2px);"
                      @click.self="modalOpen = false">
 
-                    <div style="background:white; border-radius:18px; width:560px; max-width:100%; max-height:90vh; overflow-y:auto; box-shadow:0 20px 50px rgba(14,13,18,0.18); margin:auto; position:relative; animation:jkwFadeUp 0.18s ease; border:1px solid #E2E8F0;">
-                        <!-- Modal Header (Konsisten dengan Catat Log Aktivitas Kerja Baru) -->
-                        <div class="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-[#F8FAFC] sticky top-0 z-10" style="border-radius:18px 18px 0 0;">
-                            <h3 class="text-[16px] font-bold text-[#1E293B]" x-text="modalMode === 'form' ? (editing ? 'Edit Jadwal Kegiatan' : 'Buat Jadwal Baru') : 'Detail & Informasi Jadwal'"></h3>
-                            <button type="button" @click="modalOpen = false" class="text-[#64748B] hover:text-[#1E293B] p-1.5 rounded-lg hover:bg-[#E2E8F0] transition cursor-pointer" title="Tutup">
+                    <div style="background:white; border-radius:18px; width:600px; max-width:100%; max-height:88vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 50px rgba(14,13,18,0.18); margin:auto; position:relative; animation:jkwFadeUp 0.18s ease; border:1px solid #E2E8F0;">
+                        <!-- Fixed Modal Header (Tidak Ikut Scroll) -->
+                        <div class="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-[#F8FAFC] shrink-0">
+                            <div class="min-w-0 pr-3">
+                                <span class="block text-[10px] font-bold uppercase tracking-wider text-[#8F0A0D] mb-0.5"
+                                      x-text="modalMode === 'form' ? (editing ? 'PERBARUI AGENDA' : 'AGENDA BARU') : 'RINGKASAN JADWAL KERJA'"></span>
+                                <h3 class="text-[16px] font-bold text-[#1E293B] leading-snug" x-text="modalMode === 'form' ? (editing ? 'Edit Jadwal Kegiatan' : 'Buat Jadwal Baru') : 'Detail & Informasi Jadwal'"></h3>
+                            </div>
+                            <button type="button" @click="modalOpen = false" class="text-[#64748B] hover:text-[#1E293B] p-1.5 rounded-lg hover:bg-[#E2E8F0] transition cursor-pointer shrink-0" title="Tutup">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
                                 </svg>
                             </button>
                         </div>
 
-                        <!-- 1. DETAIL VIEW MODE (Desain Elegan, Rapi, & Proporsional) -->
-                        <div style="padding:18px 22px;" x-show="modalMode === 'detail'">
+                        <!-- 1. DETAIL VIEW MODE (Header & Footer Fixed, Body Scrollable) -->
+                        <div x-show="modalMode === 'detail'" style="display:flex; flex-direction:column; flex:1 1 auto; min-height:0; overflow:hidden;">
+                            <div style="flex:1 1 auto; min-height:0; overflow-y:auto; padding:18px 24px;">
                             <!-- Judul & Project Banner Card -->
-                            <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:12px; padding:13px 15px; margin-bottom:12px;">
-                                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
-                                    <span style="display:inline-flex; align-items:center; gap:5px; padding:2px 8px; background:white; border:1px solid #CBD5E1; border-radius:6px; font-size:10px; font-weight:700; color:#334155; box-shadow:0 1px 2px rgba(0,0,0,0.03); max-width:70%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.4;">
-                                        <svg style="width:11px; height:11px; color:#64748B; flex-shrink:0;" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                            <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:12px; padding:14px 16px; margin-bottom:12px;">
+                                <div style="display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                                    <span style="display:inline-flex; align-items:center; gap:6px; padding:4px 10px; background:white; border:1px solid #CBD5E1; border-radius:8px; font-size:11px; font-weight:700; color:#334155; box-shadow:0 1px 2px rgba(0,0,0,0.03); max-width:100%; line-height:1.35; word-break:break-word;">
+                                        <svg style="width:12px; height:12px; color:#64748B; flex-shrink:0;" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
                                         </svg>
                                         <span x-text="currentProjectName || 'Tanpa Project / Internal'"></span>
@@ -816,7 +829,7 @@
                                           :style="categoryBadgeStyle(form.category)"
                                           x-text="categoryLabel(form.category)"></span>
                                 </div>
-                                <h4 style="margin:4px 0 0; font-size:15.5px; font-weight:800; color:#0F172A; line-height:1.4; word-break:break-word;" x-text="form.title || 'Tanpa Judul'"></h4>
+                                <h4 style="margin:0; font-size:15.5px; font-weight:800; color:#0F172A; line-height:1.45; word-break:break-word;" x-text="form.title || 'Tanpa Judul'"></h4>
                             </div>
 
                             <!-- Tim Pelaksana & Personel Lapangan Card -->
@@ -930,13 +943,14 @@
                             </template>
 
                             <!-- Deskripsi & Rincian Kegiatan (Hanya jika diisi, tidak dibuat otomatis) -->
-                            <div style="margin-bottom:12px;" x-show="cleanDescription(form.description)">
-                                <label style="display:block; font-size:10px; font-weight:700; color:#64748B; margin-bottom:5px; text-transform:uppercase; letter-spacing:0.4px;">DESKRIPSI & RINCIAN KEGIATAN</label>
-                                <div style="font-size:12.5px; color:#334155; background:#F8FAFC; padding:11px 14px; border-radius:10px; border:1px solid #E2E8F0; border-left:3px solid #8F0A0D; white-space:pre-line; line-height:1.55;" x-text="cleanDescription(form.description)"></div>
+                            <div style="margin-bottom:4px;" x-show="cleanDescription(form.description)">
+                                <label style="display:block; font-size:10px; font-weight:700; color:#64748B; margin-bottom:5px; text-transform:uppercase; letter-spacing:0.4px;">DESKRIPSI &amp; RINCIAN KEGIATAN</label>
+                                <div style="font-size:12.5px; color:#334155; background:#F8FAFC; padding:11px 14px; border-radius:10px; border:1px solid #E2E8F0; border-left:3px solid #8F0A0D; white-space:pre-line; line-height:1.55; word-break:break-word;" x-text="cleanDescription(form.description)"></div>
+                            </div>
                             </div>
 
-                            <!-- Footer Buttons Detail Mode -->
-                            <div style="display:flex; align-items:center; gap:8px; margin-top:16px; padding-top:14px; border-top:1px solid #E2E8F0;">
+                            <!-- Fixed Footer Detail Mode (Tidak Ikut Scroll) -->
+                            <div class="px-6 py-3.5 border-t border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-end gap-2 shrink-0">
                                 @if($canManageSchedule ?? false)
                                 <template x-if="canManageSchedule && editing">
                                     <div style="display:flex; gap:8px; width:100%;">
@@ -991,9 +1005,9 @@
 
                         <!-- 2. FORM TAMBAH / EDIT JADWAL (Hanya untuk Lead / Manajerial) -->
                         @if($canManageSchedule ?? false)
-                        <div style="padding:18px 22px;" x-show="canManageSchedule && modalMode === 'form'">
-                            <form @submit.prevent="saveSchedule">
-                                <div style="display:flex; flex-direction:column; gap:16px;">
+                        <div x-show="canManageSchedule && modalMode === 'form'" style="display:flex; flex-direction:column; flex:1 1 auto; min-height:0; overflow:hidden;">
+                            <form @submit.prevent="saveSchedule" style="display:flex; flex-direction:column; flex:1 1 auto; min-height:0; overflow:hidden;">
+                                <div style="flex:1 1 auto; min-height:0; overflow-y:auto; padding:18px 24px; display:flex; flex-direction:column; gap:16px;">
                                     @if($isMaintenance ?? false)
                                     <div x-show="!editing && msTickets && msTickets.length > 0">
                                         <label style="display:block; font-size:11px; font-weight:700; color:#64748B; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.5px;">Pilih Tiket SLA (Opsional)</label>
@@ -1385,7 +1399,7 @@
                                     </div>
                                 </div>
 
-                                    <div style="display:flex; align-items:center; gap:10px; margin-top:22px; padding:14px 22px 18px; margin-left:-22px; margin-right:-22px; margin-bottom:-18px; border-top:1px solid #E2E8F0; position:sticky; bottom:0; background:#FFFFFF; z-index:10; border-radius:0 0 18px 18px; box-shadow:0 -4px 14px rgba(15,23,42,0.03);">
+                                    <div class="px-6 py-3.5 border-t border-[#E2E8F0] bg-[#F8FAFC] flex items-center gap-2.5 shrink-0">
                                         <template x-if="editing">
                                             <button type="button"
                                                     @click="modalMode = 'detail'"
@@ -3650,7 +3664,7 @@
                     return String(desc).replace(/(\[Dibuat otomatis dari Jadwal[^\]]*\]|Task dibuat dari jadwal:[^\n\r]*)/gi, '').trim();
                 },
 
-                openModal: function(schedule) {
+                openModal: function(schedule, presetDate) {
                     this.personnelSearch = '';
                     if (schedule) {
                         this.selectedSchedule = schedule;
@@ -3714,7 +3728,7 @@
                         this.selectedTicketId = '';
                         var todayFormatted = this.formatDate(new Date());
                         var initialEngIds = [{{ auth()->id() }}];
-                        var targetDate = this.viewMode === 'day' ? this.currentDateStr : todayFormatted;
+                        var targetDate = presetDate || (this.viewMode === 'day' ? this.currentDateStr : todayFormatted);
                         this.form = {
                             id: null,
                             title: '',
