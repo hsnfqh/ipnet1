@@ -4510,7 +4510,7 @@ class ManagedServiceController extends Controller
         $this->ensureTablesExist();
         $this->ensureSampleProjectExists();
 
-        $project = Project::with(['pmCycles.assignedEngineer', 'managedServiceTickets.assignedEngineer', 'creator', 'managedServiceAssets'])
+        $project = Project::with(['pmCycles.assignedEngineer', 'managedServiceTickets.assignedEngineer', 'managedServiceTickets.creator', 'creator', 'managedServiceAssets'])
             ->findOrFail($id);
 
         $isEligible = ($project->stage === 'Operate')
@@ -5468,6 +5468,7 @@ class ManagedServiceController extends Controller
             'priority'       => 'required|string|in:Critical,High,Medium,Low,Platinum,Gold,Silver,Bronze',
             'status'         => 'nullable|string|in:Open,In Progress,Resolved,Closed',
             'assigned_to'    => 'nullable|exists:users,id',
+            'pic_ms_id'      => 'nullable|exists:users,id',
             'incident_date'  => 'nullable|date',
             'start_time'     => 'nullable|string|max:20',
             'end_time'       => 'nullable|string|max:20',
@@ -5584,7 +5585,7 @@ class ManagedServiceController extends Controller
             'sla_deadline'    => $ticketDate->copy()->addHours($slaHours),
             'resolved_at'     => $resolvedAt,
             'sla_met'         => $slaMet,
-            'created_by'      => auth()->id(),
+            'created_by'      => !empty($validated['pic_ms_id']) ? (int) $validated['pic_ms_id'] : auth()->id(),
         ]);
 
         self::syncTicketToTaskAndSchedule($ticket);
@@ -5609,6 +5610,7 @@ class ManagedServiceController extends Controller
             'duration_hours'   => 'nullable|numeric|min:0',
             'resolved_at'      => 'nullable|date',
             'assigned_to'      => 'nullable|exists:users,id',
+            'pic_ms_id'        => 'nullable|exists:users,id',
             'reported_by'      => 'nullable|string|max:255',
             'contact_phone'    => 'nullable|string|max:50',
             'resolution_notes' => 'nullable|string',
@@ -5663,6 +5665,10 @@ class ManagedServiceController extends Controller
 
         if ($this->canAssignFieldEngineerFromMs() && array_key_exists('assigned_to', $validated)) {
             $ticket->assigned_to = $validated['assigned_to'];
+        }
+
+        if (!empty($validated['pic_ms_id'])) {
+            $ticket->created_by = (int) $validated['pic_ms_id'];
         }
 
         if (isset($validated['reported_by'])) {

@@ -343,7 +343,7 @@
                             <div>
                                 <div class="flex items-center justify-between mb-1.5">
                                     <label class="block text-xs font-bold text-slate-700">
-                                        Surat Tugas / Lampiran Bukti / Dokumen <span class="text-slate-400 font-normal">(Opsional, bisa pilih lebih dari 1 file)</span>
+                                        Dokumen Pendukung <span class="text-slate-400 font-normal">(Opsional, bisa pilih lebih dari 1 file)</span>
                                     </label>
                                     <span x-show="queuedFiles.length > 0"
                                           class="text-[11px] font-bold text-[#8F0A0D]"
