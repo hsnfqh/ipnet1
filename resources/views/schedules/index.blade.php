@@ -798,7 +798,7 @@
                      style="position:fixed; inset:0; background:rgba(14,13,18,0.6); z-index:99999; display:flex; align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(2px);"
                      @click.self="modalOpen = false">
 
-                    <div style="background:white; border-radius:18px; width:600px; max-width:100%; max-height:88vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 50px rgba(14,13,18,0.18); margin:auto; position:relative; animation:jkwFadeUp 0.18s ease; border:1px solid #E2E8F0;">
+                    <div style="background:white; border-radius:18px; width:600px; max-width:100%; max-height:90vh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 50px rgba(14,13,18,0.18); position:relative; animation:jkwFadeUp 0.18s ease; border:1px solid #E2E8F0;">
                         <!-- Fixed Modal Header (Tidak Ikut Scroll) -->
                         <div class="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-[#F8FAFC] shrink-0">
                             <div class="min-w-0 pr-3">
@@ -814,8 +814,8 @@
                         </div>
 
                         <!-- 1. DETAIL VIEW MODE (Header & Footer Fixed, Body Scrollable) -->
-                        <div x-show="modalMode === 'detail'" style="display:flex; flex-direction:column; flex:1 1 auto; min-height:0; overflow:hidden;">
-                            <div style="flex:1 1 auto; min-height:0; overflow-y:auto; padding:18px 24px;">
+                        <div x-show="modalMode === 'detail'" style="display:flex; flex-direction:column;">
+                            <div style="max-height:calc(90vh - 142px); overflow-y:auto; padding:18px 24px;">
                             <!-- Judul & Project Banner Card -->
                             <div style="background:#F8FAFC; border:1px solid #E2E8F0; border-radius:12px; padding:14px 16px; margin-bottom:12px;">
                                 <div style="display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
@@ -1005,9 +1005,9 @@
 
                         <!-- 2. FORM TAMBAH / EDIT JADWAL (Hanya untuk Lead / Manajerial) -->
                         @if($canManageSchedule ?? false)
-                        <div x-show="canManageSchedule && modalMode === 'form'" style="display:flex; flex-direction:column; flex:1 1 auto; min-height:0; overflow:hidden;">
-                            <form @submit.prevent="saveSchedule" style="display:flex; flex-direction:column; flex:1 1 auto; min-height:0; overflow:hidden;">
-                                <div style="flex:1 1 auto; min-height:0; overflow-y:auto; padding:18px 24px; display:flex; flex-direction:column; gap:16px;">
+                        <div x-show="canManageSchedule && modalMode === 'form'" style="display:flex; flex-direction:column;">
+                            <form @submit.prevent="saveSchedule" style="display:flex; flex-direction:column;">
+                                <div style="max-height:calc(90vh - 142px); overflow-y:auto; padding:18px 24px; display:flex; flex-direction:column; gap:16px;">
                                     @if($isMaintenance ?? false)
                                     <div x-show="!editing && msTickets && msTickets.length > 0">
                                         <label style="display:block; font-size:11px; font-weight:700; color:#64748B; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.5px;">Pilih Tiket SLA (Opsional)</label>
