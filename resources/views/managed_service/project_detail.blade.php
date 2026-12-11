@@ -1718,7 +1718,7 @@
                                     @endphp
                                     <div class="relative z-10 flex flex-col items-center text-center cursor-pointer group"
                                          @if($ticketObj)
-                                             @click="activeCmTicket = {{ json_encode($ticketObj) }}; isCmDetailModalOpen = true"
+                                             @click="openEditTicket({{ json_encode($ticketObj) }})"
                                          @else
                                              @click="selectedCmSlot = {{ $slot['slot_number'] }}; isCmModalOpen = true"
                                          @endif
@@ -1790,7 +1790,7 @@
                                                 <div class="flex-1 flex flex-col items-center text-center">
                                                     <div class="cursor-pointer group flex flex-col items-center"
                                                          @if($ticketObj)
-                                                             @click="activeCmTicket = {{ json_encode($ticketObj) }}; isCmDetailModalOpen = true"
+                                                             @click="openEditTicket({{ json_encode($ticketObj) }})"
                                                          @else
                                                              @click="selectedCmSlot = {{ $slot['slot_number'] }}; isCmModalOpen = true"
                                                          @endif

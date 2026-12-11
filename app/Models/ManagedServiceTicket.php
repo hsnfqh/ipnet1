@@ -50,6 +50,17 @@ class ManagedServiceTicket extends Model
     protected $appends = ['all_attachments', 'initial_attachments', 'bap_attachment'];
 
     /**
+     * Serialize dates in the application timezone (Asia/Jakarta) so HTML date inputs
+     * and JS views do not shift back by 7 hours into the previous day (UTC).
+     */
+    protected function serializeDate(\DateTimeInterface $date): string
+    {
+        return \Carbon\Carbon::instance($date)
+            ->timezone(config('app.timezone', 'Asia/Jakarta'))
+            ->format('Y-m-d\TH:i:sP');
+    }
+
+    /**
      * Gabungkan lampiran multiple (`attachments`) dan lampiran tunggal lama (`attachment_path`) secara aman tanpa menghilangkan data lama.
      */
     public function getAllAttachmentsAttribute(): array
