@@ -335,11 +335,11 @@
                      x-cloak
                      class="fixed inset-0 z-50 bg-[#0F172A]/60 backdrop-blur-xs flex items-center justify-center p-4">
 
-                    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-[#E2E8F0] max-h-[90vh] flex flex-col overflow-hidden" @click.away="modalOpen = false">
+                    <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-[#E2E8F0] max-h-[88vh] flex flex-col overflow-hidden" @click.away="modalOpen = false">
 
-                        <!-- Modal Header (Konsisten dengan Catat Log Aktivitas Kerja Baru) -->
-                        <div class="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-[#F8FAFC] sticky top-0 z-10" style="border-radius:20px 20px 0 0;">
-                            <h3 class="text-[16px] font-bold text-[#1E293B]" x-text="editing ? 'Edit Penugasan Task' : (isMaintenance ? 'Buat & Delegasikan Tugas Maintenance' : 'Buat & Assign Task')"></h3>
+                        <!-- Modal Header (Tetap di Atas, Tidak Ikut Scroll) -->
+                        <div class="px-6 py-4 border-b border-[#E2E8F0] flex items-center justify-between bg-[#F8FAFC] shrink-0">
+                            <h3 class="text-[16px] font-bold text-[#1E293B]" x-text="editing ? 'Edit Penugasan Task' : (isMaintenance ? 'Buat & Tugaskan Tugas Maintenance' : 'Buat & Tugaskan Task')"></h3>
                             <button type="button" @click="modalOpen = false" class="text-[#64748B] hover:text-[#1E293B] p-1.5 rounded-lg hover:bg-[#E2E8F0] transition cursor-pointer" title="Tutup">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
@@ -347,10 +347,10 @@
                             </button>
                         </div>
 
-                        <!-- Modal Body -->
-                        <div style="padding:24px;">
-                            <form @submit.prevent="saveTask">
-                                <div style="display:flex; flex-direction:column; gap:18px;">
+                        <!-- Form Wrapper: Scrollable Body + Fixed Footer -->
+                        <form @submit.prevent="saveTask" class="flex flex-col flex-1 min-h-0 overflow-hidden">
+                            <div class="px-6 py-5 overflow-y-auto flex-1 min-h-0">
+                                <div style="display:flex; flex-direction:column; gap:16px;">
                                     @if($isMaintenance ?? false)
                                     <div x-show="!editing && msTickets && msTickets.length > 0" style="background:#F8FAFC; border:1.5px solid #E2E8F0; border-radius:12px; padding:14px;">
                                         <div style="display:flex; align-items:center; gap:6px; margin-bottom:8px;">
@@ -536,12 +536,22 @@
                                                 <option value="Completed">Completed (Selesai)</option>
                                             </select>
                                         </div>
-                                        <div>
+                                        <div x-show="canControlProgress">
                                             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                                                 <label style="font-size:11px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.4px;">Progress</label>
                                                 <span style="font-size:12.5px; font-weight:800; color:#8F0A0D;" x-text="form.progress + '%'"></span>
                                             </div>
                                             <input type="range" min="0" max="100" x-model="form.progress" style="width:100%; margin-top:6px; accent-color:#8F0A0D;">
+                                        </div>
+                                        <div x-show="!canControlProgress">
+                                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                                                <label style="font-size:11px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.4px;">Progress</label>
+                                                <span style="font-size:12.5px; font-weight:700; color:#8F0A0D;" x-text="form.progress + '%'"></span>
+                                            </div>
+                                            <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden mt-2">
+                                                <div class="h-full bg-[#8F0A0D] rounded-full" :style="'width: ' + form.progress + '%'"></div>
+                                            </div>
+                                            <p class="text-[10px] text-slate-500 mt-1">Skala % dikelola oleh PM / Tim Maintenance</p>
                                         </div>
                                     </div>
 
@@ -556,26 +566,23 @@
                                                   rows="3"></textarea>
                                     </div>
                                 </div>
+                            </div>
 
-                                <!-- Footer Buttons -->
-                                <div style="display:flex; gap:12px; margin-top:24px; padding-top:18px; border-top:1px solid #E2E8F0; flex-wrap:wrap;">
-                                    <button type="submit"
-                                            class="btn-ipnet-gradient"
-                                            style="flex:1 1 160px; justify-content:center; padding:12px 22px; border-radius:12px; font-weight:700; font-size:13.5px; cursor:pointer; display:flex; align-items:center; gap:8px; box-shadow:0 4px 14px rgba(143,10,13,0.25);">
-                                        <svg style="width:16px; height:16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
-                                        </svg>
-                                        <span x-text="editing ? 'Simpan Perubahan' : 'Tugaskan & Simpan Task'"></span>
-                                    </button>
-                                    <button type="button" @click="modalOpen = false"
-                                            style="flex:1 1 120px; justify-content:center; background:white; color:#334155; border:1.5px solid #CBD5E1; padding:12px 20px; border-radius:12px; font-weight:700; font-size:13.5px; cursor:pointer; display:flex; align-items:center; gap:8px; transition:all 0.15s ease;"
-                                            onmouseover="this.style.background='#F8FAFC'; this.style.borderColor='#94A3B8'"
-                                            onmouseout="this.style.background='white'; this.style.borderColor='#CBD5E1'">
-                                        Batal
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
+                            <!-- Footer Buttons (Tetap di Bawah, Tidak Ikut Scroll) -->
+                            <div class="px-6 py-3.5 border-t border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-end gap-2.5 shrink-0">
+                                <button type="button" @click="modalOpen = false"
+                                        class="px-4 py-2 text-xs font-bold rounded-xl border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#334155] transition cursor-pointer">
+                                    Batal
+                                </button>
+                                <button type="submit"
+                                        class="btn-ipnet-gradient px-5 py-2 text-xs font-bold rounded-xl shadow-md flex items-center gap-1.5 cursor-pointer">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                                    </svg>
+                                    <span x-text="editing ? 'Simpan Perubahan' : 'Tugaskan & Simpan Task'"></span>
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             </template>
