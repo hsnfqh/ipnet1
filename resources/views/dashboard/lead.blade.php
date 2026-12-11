@@ -1278,12 +1278,12 @@
                      x-transition.opacity
                      style="display: none;"
                      class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
-                    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-h-[90vh] flex flex-col overflow-hidden transition-all"
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-h-[86vh] flex flex-col overflow-hidden transition-all"
                          :class="selectedProject?.is_ms ? 'max-w-2xl' : 'max-w-lg'"
                          @click.away="showAssignModal = false; activePmDropdown = null">
                         
                         {{-- Header Modal (Tetap di Atas, Tidak Ikut Scroll) --}}
-                        <div class="px-6 py-4 border-b border-slate-100 bg-[#F8FAFC] flex items-center justify-between gap-3 shrink-0">
+                        <div class="px-5 py-3.5 border-b border-slate-100 bg-[#F8FAFC] flex items-center justify-between gap-3 shrink-0">
                             <div class="flex items-center gap-3 min-w-0">
                                 <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border"
                                      :class="selectedProject?.is_ms ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-red-50 text-[#8F0A0D] border-red-100'">
@@ -1304,7 +1304,7 @@
                         <!-- Form Pemilihan Personil -->
                         <form @submit.prevent="submitDelegation()" class="flex flex-col flex-1 min-h-0 overflow-hidden">
                             {{-- Area Konten yang Dapat Di-Scroll --}}
-                            <div class="px-6 py-5 overflow-y-auto space-y-5 flex-1 min-h-0">
+                            <div class="px-5 py-4 overflow-y-auto space-y-4 flex-1 min-h-0">
                                 <!-- Ringkasan Proyek Terpilih -->
                                 <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
                                     <div class="flex items-center justify-between gap-2">
@@ -1474,7 +1474,7 @@
                             </div>
 
                             {{-- Footer Modal (Tetap di Bawah, Tidak Ikut Scroll) --}}
-                            <div class="px-6 py-4 border-t border-slate-100 bg-[#F8FAFC] flex items-center justify-end gap-2.5 shrink-0">
+                            <div class="px-5 py-3.5 border-t border-slate-100 bg-[#F8FAFC] flex items-center justify-end gap-2.5 shrink-0">
                                 <button type="button" 
                                         @click="showAssignModal = false; activePmDropdown = null" 
                                         class="px-4 py-2 text-xs font-bold rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition cursor-pointer">

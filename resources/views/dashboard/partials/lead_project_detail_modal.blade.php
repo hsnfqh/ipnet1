@@ -29,7 +29,7 @@
             </div>
 
             {{-- Body Modal --}}
-            <div class="p-6 overflow-y-auto space-y-5 flex-1">
+            <div class="px-6 py-4 overflow-y-auto flex-1 min-h-0">
                 {{-- Loading indicator --}}
                 <div x-show="detailLoading" class="py-6 flex items-center justify-center gap-2.5 text-xs font-semibold text-slate-500">
                     <svg class="w-4 h-4 animate-spin text-[#8F0A0D]" fill="none" viewBox="0 0 24 24">
@@ -39,7 +39,7 @@
                     <span>Menarik data sinkronisasi proyek &amp; BOQ...</span>
                 </div>
 
-                <div x-show="!detailLoading" class="space-y-5">
+                <div x-show="!detailLoading" class="space-y-4">
                     {{-- 3 Pilar Utama (Durasi, Resources, Progress & Status — Tanpa Expenses) --}}
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                         {{-- 1. Durasi Project --}}
