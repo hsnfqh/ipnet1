@@ -481,13 +481,13 @@ class DashboardController extends Controller
         }
         $schedules = $schedulesQuery->get();
 
-        // Ambil 5 project terbaru yang sedang aktif
-        $selectedProjects = $projects->where('status', 'On Progress')
+        // Ambil 5 project terbaru yang sedang aktif dari portofolio Lead Engineer
+        $selectedProjects = $leadProjects->filter(fn($p) => in_array(strtolower(trim((string) $p->status)), ['on progress', 'in progress', 'active'], true))
             ->sortByDesc('created_at')
             ->take(5);
 
         if ($selectedProjects->count() < 5) {
-            $otherProjects = $projects->where('status', '!=', 'Completed')
+            $otherProjects = $leadProjects->filter(fn($p) => !in_array(strtolower(trim((string) $p->status)), ['completed', 'done', 'closed'], true))
                 ->whereNotIn('id', $selectedProjects->pluck('id'))
                 ->sortByDesc('created_at')
                 ->take(5 - $selectedProjects->count());
@@ -504,10 +504,10 @@ class DashboardController extends Controller
         })->values();
 
         $statusData = [
-            ['name' => 'Assigned', 'value' => $tasks->where('status', 'Assigned')->count(), 'color' => '#3B82F6'],
-            ['name' => 'In Progress', 'value' => $tasks->where('status', 'In Progress')->count(), 'color' => '#F59E0B'],
-            ['name' => 'Waiting Review', 'value' => $tasks->where('status', 'Waiting Review')->count(), 'color' => '#8B5CF6'],
-            ['name' => 'Completed', 'value' => $tasks->where('status', 'Completed')->count(), 'color' => '#10B981'],
+            ['name' => 'Assigned', 'value' => $realTasksAssigned, 'color' => '#3B82F6'],
+            ['name' => 'In Progress', 'value' => $activeScopeTasks->filter(fn($t) => in_array(strtolower(trim((string) $t->status)), ['in progress', 'on progress'], true))->count(), 'color' => '#F59E0B'],
+            ['name' => 'Waiting Review', 'value' => $activeScopeTasks->filter(fn($t) => in_array(strtolower(trim((string) $t->status)), ['waiting review', 'revision'], true))->count(), 'color' => '#8B5CF6'],
+            ['name' => 'Completed', 'value' => $realTasksCompleted, 'color' => '#10B981'],
         ];
 
         $startOfWeek  = now()->startOfWeek(\Carbon\Carbon::MONDAY)->startOfDay();
@@ -515,8 +515,22 @@ class DashboardController extends Controller
         $startOfMonth = now()->startOfMonth()->startOfDay();
         $endOfMonth   = now()->endOfMonth()->endOfDay();
 
-        $buildEngineerLoad = function($taskList) use ($engineers, $hasTaskUser) {
-            return $engineers->map(function($engineer) use ($taskList, $hasTaskUser) {
+        $filterTasksInPeriod = function($periodStart, $periodEnd) use ($activeScopeTasks) {
+            return $activeScopeTasks->filter(function($t) use ($periodStart, $periodEnd) {
+                $tStart = ($t->start_date ?? $t->created_at)?->copy()->startOfDay();
+                $tEnd   = ($t->deadline ?? $tStart)?->copy()->endOfDay();
+                if ($tStart && $tEnd && $tStart <= $periodEnd && $tEnd >= $periodStart) {
+                    return true;
+                }
+                if ($t->updated_at && $t->updated_at >= $periodStart && $t->updated_at <= $periodEnd) {
+                    return true;
+                }
+                return false;
+            })->values();
+        };
+
+        $buildEngineerLoad = function($taskList) use ($engineers, $hasTaskUser, $leadProjects) {
+            return $engineers->map(function($engineer) use ($taskList, $hasTaskUser, $leadProjects) {
                 $engineerTasks = $taskList->filter(function($t) use ($engineer, $hasTaskUser) {
                     $title = strtolower($t->title ?? '');
                     $projectName = strtolower($t->project->name ?? '');
@@ -531,8 +545,57 @@ class DashboardController extends Controller
                     return false;
                 });
 
-                $activeTasks = $engineerTasks->where('status', '!=', 'Completed')->count();
-                $completedTasks = $engineerTasks->where('status', 'Completed')->count();
+                $completedTasks = $engineerTasks->filter(fn($t) => in_array(strtolower(trim((string) $t->status)), ['completed', 'done', 'closed'], true))->count();
+                $activeTasks = $engineerTasks->count() - $completedTasks;
+
+                // Sertakan proyek aktif yang sudah didelegasikan Lead kepada engineer tersebut
+                // apabila PM belum memecah/menautkan sub-task di periode ini (hindari double-count)
+                $taskProjectIds = $engineerTasks->pluck('project_id')->filter()->unique()->all();
+                foreach ($leadProjects as $lp) {
+                    if (in_array(strtolower(trim((string) $lp->status)), ['completed', 'done', 'closed'], true)) {
+                        continue;
+                    }
+                    if (in_array($lp->id, $taskProjectIds, true)) {
+                        continue;
+                    }
+                    $hd = is_array($lp->handover_data) ? $lp->handover_data : [];
+                    $assignedEngs = is_array($hd['assigned_engineers'] ?? null) ? $hd['assigned_engineers'] : [];
+                    $isAssignedToProj = false;
+                    foreach ($assignedEngs as $ae) {
+                        if ((int) ($ae['id'] ?? 0) === (int) $engineer->id) {
+                            $isAssignedToProj = true;
+                            break;
+                        }
+                    }
+                    if (!$isAssignedToProj && $lp->relationLoaded('pmCycles')) {
+                        foreach ($lp->pmCycles as $cyc) {
+                            if ($cyc->activity_status === 'Completed') continue;
+                            if ((int) $cyc->assigned_engineer_id === (int) $engineer->id) {
+                                $isAssignedToProj = true;
+                                break;
+                            }
+                            if (is_array($cyc->assigned_engineers)) {
+                                foreach ($cyc->assigned_engineers as $cae) {
+                                    if ((int) ($cae['id'] ?? 0) === (int) $engineer->id) {
+                                        $isAssignedToProj = true;
+                                        break 2;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (!$isAssignedToProj && $lp->relationLoaded('managedServiceTickets')) {
+                        foreach ($lp->managedServiceTickets as $tick) {
+                            if (!in_array($tick->status, ['Resolved', 'Closed'], true) && (int) $tick->assigned_to === (int) $engineer->id) {
+                                $isAssignedToProj = true;
+                                break;
+                            }
+                        }
+                    }
+                    if ($isAssignedToProj) {
+                        $activeTasks++;
+                    }
+                }
 
                 $divName = 'Lainnya';
                 if ($engineer->hasRole(['Lead Maintenance', 'Maintenance']) || ($engineer->division && str_contains(strtolower($engineer->division->name), 'maintenance'))) {
@@ -558,16 +621,10 @@ class DashboardController extends Controller
             })->values();
         };
 
-        $weekTasks = $tasks->filter(function($t) use ($startOfWeek, $endOfWeek) {
-            $taskDate = $t->deadline ?? $t->created_at;
-            return $taskDate && $taskDate >= $startOfWeek && $taskDate <= $endOfWeek;
-        });
+        $weekTasks = $filterTasksInPeriod($startOfWeek, $endOfWeek);
         $engineerLoadWeekData = $buildEngineerLoad($weekTasks);
 
-        $monthTasks = $tasks->filter(function($t) use ($startOfMonth, $endOfMonth) {
-            $taskDate = $t->deadline ?? $t->created_at;
-            return $taskDate && $taskDate >= $startOfMonth && $taskDate <= $endOfMonth;
-        });
+        $monthTasks = $filterTasksInPeriod($startOfMonth, $endOfMonth);
         $engineerLoadMonthData = $buildEngineerLoad($monthTasks);
 
         $canFilterTeams = \App\Helpers\ScopeHelper::isGlobal($user) || $user->hasRole('Lead Maintenance');
@@ -689,6 +746,23 @@ class DashboardController extends Controller
         ];
 
         return view('dashboard.lead', $data);
+    }
+
+    /**
+     * Endpoint JSON real-time untuk grafik Beban & Kapasitas Penugasan Personil Lead Engineer.
+     */
+    public function leadEngineerLoad(Request $request)
+    {
+        $response = $this->index($request);
+        if ($response instanceof \Illuminate\View\View) {
+            $viewData = $response->getData();
+            return response()->json([
+                'success' => true,
+                'week'    => $viewData['engineerLoadWeekData'] ?? [],
+                'month'   => $viewData['engineerLoadMonthData'] ?? [],
+            ]);
+        }
+        return response()->json(['success' => false, 'week' => [], 'month' => []]);
     }
 
     /**

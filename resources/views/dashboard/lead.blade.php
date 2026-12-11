@@ -1531,12 +1531,26 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
     @if(!($isExecutive ?? false) && !($isHeadDivision ?? false))
-    // Global data references untuk filter load chart engineer
-    const engineerMonthData = @json($engineerLoadMonthData ?? []);
-    const engineerWeekData  = @json($engineerLoadWeekData ?? []);
+    // Global data references untuk filter load chart engineer (diperbarui real-time)
+    let engineerMonthData = @json($engineerLoadMonthData ?? []);
+    let engineerWeekData  = @json($engineerLoadWeekData ?? []);
     let currentPeriod = 'month';
     let currentTeam   = '{{ $defaultTeamFilter ?? "All" }}';
     let engineerChartInstance = null;
+
+    async function refreshEngineerLoadRealtime() {
+        try {
+            const res = await fetch('{{ route("dashboard.lead.engineer_load") }}', {
+                headers: { 'Accept': 'application/json' }
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                engineerWeekData = Array.isArray(data.week) ? data.week : [];
+                engineerMonthData = Array.isArray(data.month) ? data.month : [];
+                updateEngineerChart();
+            }
+        } catch (e) {}
+    }
 
     function getFilteredEngineerData() {
         const rawData = (currentPeriod === 'month') ? engineerMonthData : engineerWeekData;
@@ -1547,6 +1561,7 @@
     function filterEngineerTeam(team) {
         currentTeam = team;
         updateEngineerChart();
+        refreshEngineerLoadRealtime();
     }
 
     function updateEngineerChart() {
@@ -1562,6 +1577,9 @@
     document.addEventListener('DOMContentLoaded', function() {
         const ctxLoad = document.getElementById('engineerLoadChart');
         if (!ctxLoad) return;
+
+        // Polling ringan setiap 20 detik agar grafik beban engineer selalu real-time
+        setInterval(refreshEngineerLoadRealtime, 20000);
         
         const activeBarGrad = ctxLoad.getContext('2d').createLinearGradient(0, 0, 300, 0);
         activeBarGrad.addColorStop(0, '#D31A2C');
@@ -1687,6 +1705,7 @@
             weekBtn.style.color = '#64748B';
         }
         updateEngineerChart();
+        refreshEngineerLoadRealtime();
     }
     @endif
 

@@ -1349,6 +1349,9 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard/lead', [DashboardController::class, 'lead'])
         ->name('dashboard.lead')
         ->middleware('role:Director|Direktur|HD / Direktur|Division Head|Kepala Divisi|Head of Division|Head Divisi|Group Leader|Group Leader Delivery & Operation|Lead Divisi|Team Leader Engineering|Team Leader|Lead Maintenance|Lead Engineer|Managed Service|PMO|Project Manager');
+    Route::get('/dashboard/lead-engineer-load', [DashboardController::class, 'leadEngineerLoad'])
+        ->name('dashboard.lead.engineer_load')
+        ->middleware('role:Director|Direktur|HD / Direktur|Division Head|Kepala Divisi|Head of Division|Head Divisi|Group Leader|Group Leader Delivery & Operation|Lead Divisi|Team Leader Engineering|Team Leader|Lead Maintenance|Lead Engineer|Managed Service|PMO|Project Manager');
 
     // Head Division Portfolio Reporting (PMO + Managed Service Read-Only)
     Route::get('/head-division/projects', [DashboardController::class, 'headProjects'])
