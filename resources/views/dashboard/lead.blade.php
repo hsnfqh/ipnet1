@@ -1150,12 +1150,12 @@
                                                     </div>
                                                 @else
                                                     <div class="flex items-center gap-2">
-                                                        <div class="w-6 h-6 rounded-full bg-slate-100 text-slate-600 text-[10px] font-medium flex items-center justify-center border border-slate-200">
+                                                        <div class="w-6 h-6 rounded-full bg-rose-50 text-[#8F0A0D] text-[10px] font-bold flex items-center justify-center border border-rose-200">
                                                             {{ strtoupper(substr($p->pm ? $p->pm->name : 'PM', 0, 1)) }}
                                                         </div>
                                                         <div>
                                                             <p class="font-medium text-slate-700 text-xs">{{ $p->pm ? $p->pm->name : 'Belum Ditunjuk' }}</p>
-                                                            <p class="text-[10px] text-slate-400 font-normal">Project Manager</p>
+                                                            <p class="text-[10px] text-[#8F0A0D] font-semibold">Project Manager</p>
                                                         </div>
                                                     </div>
                                                 @endif
