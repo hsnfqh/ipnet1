@@ -4805,30 +4805,43 @@ class ManagedServiceController extends Controller
         // PIC Managed Service yang masih berstatus Active (mis. Eris Maryon, Maryo Alexander Bahas — user Inactive otomatis tidak muncul)
         $picMsUsers = $this->getActiveManagedServiceUsers(['id', 'name', 'position']);
 
-        // Daftar Lead Engineer Resmi: Hanya Nugraha Pratama dan Novan (Hanya 1 Novan)
+        // Daftar Lead Engineer Resmi: Nugraha Pratama dan Novan (1 entri per orang)
         $leadEngineers = User::where('status', 'Active')
             ->where(function($q) {
-                $q->where('name', 'Novan')
-                  ->orWhere('name', 'Nugraha Pratama')
+                $q->where('name', 'like', '%Novan%')
+                  ->orWhere('name', 'like', '%Nugraha%')
                   ->orWhere('email', 'novan@ipnetsolusindo.com')
-                  ->orWhere('email', 'nugraha@ipnetsolusindo.com');
+                  ->orWhere('email', 'novan.pudjirachmanto@ipnetsolusindo.com')
+                  ->orWhere('email', 'nugraha@ipnetsolusindo.com')
+                  ->orWhere('email', 'nugraha.pratama@ipnetsolusindo.com');
             })
-            ->where('name', 'not like', '%Pudjirachmanto%')
-            ->where('email', 'not like', '%pudjirachmanto%')
+            ->orderByRaw("CASE WHEN email IN ('novan@ipnetsolusindo.com', 'nugraha.pratama@ipnetsolusindo.com', 'nugraha@ipnetsolusindo.com') THEN 0 ELSE 1 END")
             ->orderBy('name')
             ->get(['id', 'name', 'position'])
-            ->unique('name')
+            ->unique(function ($u) {
+                $lower = strtolower($u->name ?? '');
+                if (str_contains($lower, 'novan')) return 'novan';
+                if (str_contains($lower, 'nugraha')) return 'nugraha';
+                return $lower;
+            })
             ->values();
 
         if ($leadEngineers->isEmpty()) {
             $leadEngineers = User::where(function($q) {
-                $q->where('name', 'Novan')
-                  ->orWhere('name', 'Nugraha Pratama')
-                  ->orWhere('email', 'novan@ipnetsolusindo.com');
+                $q->where('name', 'like', '%Novan%')
+                  ->orWhere('name', 'like', '%Nugraha%')
+                  ->orWhere('email', 'novan@ipnetsolusindo.com')
+                  ->orWhere('email', 'nugraha.pratama@ipnetsolusindo.com')
+                  ->orWhere('email', 'nugraha@ipnetsolusindo.com');
             })
-            ->where('name', 'not like', '%Pudjirachmanto%')
+            ->orderBy('name')
             ->get(['id', 'name', 'position'])
-            ->unique('name')
+            ->unique(function ($u) {
+                $lower = strtolower($u->name ?? '');
+                if (str_contains($lower, 'novan')) return 'novan';
+                if (str_contains($lower, 'nugraha')) return 'nugraha';
+                return $lower;
+            })
             ->values();
         }
 
