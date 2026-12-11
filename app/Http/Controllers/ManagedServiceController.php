@@ -5707,7 +5707,7 @@ class ManagedServiceController extends Controller
 
         $file = $request->file('attachment') ?: $request->file('bap_file');
         if ($file) {
-            $ticket->attachment_path = FileUploadHelper::storePublicly($file, 'ms_cm_bap');
+            $this->attachBapFileToTicket($ticket, $file);
         }
 
         $ticket->save();
@@ -5769,7 +5769,7 @@ class ManagedServiceController extends Controller
         ]);
 
         if ($request->hasFile('bap_file')) {
-            $ticket->attachment_path = FileUploadHelper::storePublicly($request->file('bap_file'), 'ms_cm_bap');
+            $this->attachBapFileToTicket($ticket, $request->file('bap_file'));
         }
 
         if (!empty($validated['status'])) {
@@ -5792,6 +5792,50 @@ class ManagedServiceController extends Controller
         self::syncTicketToTaskAndSchedule($ticket);
 
         return redirect()->back()->with('success', 'Berkas BAP Tiket ' . $ticket->ticket_number . ' berhasil diunggah.');
+    }
+
+    /**
+     * Simpan berkas BAP ke ms_cm_bap sambil tetap mempertahankan Surat Tugas / lampiran awal tiket.
+     */
+    private function attachBapFileToTicket(ManagedServiceTicket $ticket, $bapFile): void
+    {
+        if (!$bapFile) {
+            return;
+        }
+        $origName = $bapFile->getClientOriginalName();
+        $origExt  = strtolower((string) $bapFile->getClientOriginalExtension());
+        $origSize = null;
+        try {
+            $origSize = $bapFile->getSize();
+        } catch (\Throwable $e) {
+            $origSize = null;
+        }
+        $bapPath = FileUploadHelper::storePublicly($bapFile, 'ms_cm_bap');
+        if ($bapPath) {
+            $keptList = [];
+            foreach ($ticket->initial_attachments as $initAtt) {
+                if (!empty($initAtt['path'])) {
+                    $keptList[] = [
+                        'path'     => ltrim((string) $initAtt['path'], '/'),
+                        'name'     => $initAtt['name'] ?? basename($initAtt['path']),
+                        'size'     => $initAtt['size'] ?? null,
+                        'ext'      => strtoupper((string) ($initAtt['ext'] ?? 'FILE')),
+                        'doc_type' => 'surat_tugas',
+                    ];
+                }
+            }
+            $keptList[] = [
+                'path'     => ltrim($bapPath, '/'),
+                'name'     => $origName ?: basename($bapPath),
+                'size'     => $origSize,
+                'ext'      => strtoupper($origExt ?: 'PDF'),
+                'doc_type' => 'bap',
+            ];
+            if (Schema::hasColumn('managed_service_tickets', 'attachments')) {
+                $ticket->attachments = $keptList;
+            }
+            $ticket->attachment_path = ltrim($bapPath, '/');
+        }
     }
 
     /**

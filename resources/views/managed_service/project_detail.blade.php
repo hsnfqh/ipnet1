@@ -2754,18 +2754,34 @@
                             <textarea name="resolution_notes" rows="2" :value="activeCmTicket ? activeCmTicket.resolution_notes : ''" placeholder="Catatan langkah perbaikan insiden..." class="w-full px-3 py-2 border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D]"></textarea>
                         </div>
 
-                        {{-- Upload / View BAP Berkas --}}
-                        <div>
-                            <div class="flex items-center justify-between mb-1">
-                                <label class="text-xs font-semibold text-[#334155]">Upload Berkas BAP (PDF / Foto Bukti)</label>
-                                <template x-if="activeCmTicket && activeCmTicket.attachment_path">
-                                    <a :href="'/storage/' + activeCmTicket.attachment_path" target="_blank" class="text-[11px] font-bold text-emerald-700 hover:underline flex items-center gap-1">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                        <span>Lihat Berkas BAP Terunggah</span>
-                                    </a>
-                                </template>
+                        {{-- Surat Tugas / Lampiran Awal + Upload / View Berkas BAP --}}
+                        <div class="space-y-3">
+                            <template x-if="activeCmTicket && activeCmTicket.initial_attachments && activeCmTicket.initial_attachments.length > 0">
+                                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                                    <span class="text-[11px] font-bold text-[#334155] uppercase tracking-wider block">Surat Tugas / Lampiran Awal</span>
+                                    <div class="flex flex-wrap gap-2">
+                                        <template x-for="(att, iIdx) in activeCmTicket.initial_attachments" :key="iIdx">
+                                            <a :href="att.url" target="_blank" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-xs font-bold text-[#1E293B] border border-slate-200 transition">
+                                                <svg class="w-3.5 h-3.5 text-[#8F0A0D] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+                                                <span class="truncate max-w-[220px]" x-text="att.name || 'Surat Tugas'"></span>
+                                            </a>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <label class="text-xs font-semibold text-[#334155]">Upload Berkas BAP <span class="text-slate-400 font-normal">(Diunggah setelah pekerjaan selesai)</span></label>
+                                    <template x-if="activeCmTicket && activeCmTicket.bap_attachment">
+                                        <a :href="activeCmTicket.bap_attachment.url" target="_blank" class="text-[11px] font-bold text-emerald-700 hover:underline flex items-center gap-1">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                            <span>Lihat Berkas BAP Terunggah</span>
+                                        </a>
+                                    </template>
+                                </div>
+                                <input type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full px-3 py-2 border border-[#CBD5E1] rounded-xl text-xs bg-white outline-none focus:border-[#8F0A0D]">
                             </div>
-                            <input type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" class="w-full px-3 py-2 border border-[#CBD5E1] rounded-xl text-xs bg-white outline-none focus:border-[#8F0A0D]">
                         </div>
                     </div>
 
@@ -2873,15 +2889,30 @@
                         </div>
                     </template>
 
-                    {{-- Berkas BAP --}}
-                    <template x-if="viewCmTicket && viewCmTicket.attachment_path">
-                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                    {{-- Surat Tugas / Lampiran Awal --}}
+                    <template x-if="viewCmTicket && viewCmTicket.initial_attachments && viewCmTicket.initial_attachments.length > 0">
+                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                            <span class="font-bold text-slate-800 text-xs block">Surat Tugas / Lampiran Awal</span>
+                            <div class="flex flex-wrap gap-2">
+                                <template x-for="(att, iIdx) in viewCmTicket.initial_attachments" :key="iIdx">
+                                    <a :href="att.url" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-100 text-[#1E293B] border border-slate-200 rounded-lg text-xs font-bold transition">
+                                        <svg class="w-3.5 h-3.5 text-[#8F0A0D]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+                                        <span class="truncate max-w-[220px]" x-text="att.name || 'Surat Tugas'"></span>
+                                    </a>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+
+                    {{-- Berkas BAP (Setelah Selesai) --}}
+                    <template x-if="viewCmTicket && viewCmTicket.bap_attachment">
+                        <div class="p-3 rounded-xl bg-emerald-50/50 border border-emerald-200 flex items-center justify-between">
                             <div class="flex items-center gap-2">
                                 <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                                 <span class="font-bold text-slate-800 text-xs">Berita Acara Perbaikan (BAP)</span>
                             </div>
-                            <a :href="'/storage/' + viewCmTicket.attachment_path" target="_blank" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition">
-                                Buka Berkas
+                            <a :href="viewCmTicket.bap_attachment.url" target="_blank" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition">
+                                Buka Berkas BAP
                             </a>
                         </div>
                     </template>

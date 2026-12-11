@@ -47,7 +47,7 @@ class ManagedServiceTicket extends Model
         'attachments'   => 'array',
     ];
 
-    protected $appends = ['all_attachments'];
+    protected $appends = ['all_attachments', 'initial_attachments', 'bap_attachment'];
 
     /**
      * Gabungkan lampiran multiple (`attachments`) dan lampiran tunggal lama (`attachment_path`) secara aman tanpa menghilangkan data lama.
@@ -103,6 +103,63 @@ class ManagedServiceTicket extends Model
         }
 
         return $items;
+    }
+
+    /**
+     * Lampiran awal / Surat Tugas (selain berkas BAP yang diunggah setelah pekerjaan selesai).
+     */
+    public function getInitialAttachmentsAttribute(): array
+    {
+        $bapPath = $this->bap_attachment['path'] ?? null;
+        return array_values(array_filter($this->all_attachments, function ($att) use ($bapPath) {
+            $path = ltrim((string) ($att['path'] ?? ''), '/');
+            if ($bapPath && $path === $bapPath) {
+                return false;
+            }
+            if (str_starts_with($path, 'ms_cm_bap/')) {
+                return false;
+            }
+            return true;
+        }));
+    }
+
+    /**
+     * Berkas BAP (Berita Acara Perbaikan) yang diunggah setelah pekerjaan selesai.
+     */
+    public function getBapAttachmentAttribute(): ?array
+    {
+        $raw = $this->attachments;
+        if (is_string($raw) && $raw !== '') {
+            $decoded = json_decode($raw, true);
+            $raw = is_array($decoded) ? $decoded : [];
+        }
+        if (is_array($raw)) {
+            foreach ($raw as $entry) {
+                if (is_array($entry) && (($entry['doc_type'] ?? null) === 'bap' || str_starts_with(ltrim((string) ($entry['path'] ?? ''), '/'), 'ms_cm_bap/'))) {
+                    $cleanPath = ltrim((string) $entry['path'], '/');
+                    return [
+                        'path' => $cleanPath,
+                        'url'  => asset('storage/' . $cleanPath),
+                        'name' => !empty($entry['name']) ? $entry['name'] : basename($cleanPath),
+                        'size' => $entry['size'] ?? null,
+                        'ext'  => strtoupper((string) ($entry['ext'] ?? pathinfo($cleanPath, PATHINFO_EXTENSION) ?: 'PDF')),
+                    ];
+                }
+            }
+        }
+        if (!empty($this->attachment_path)) {
+            $cleanLegacy = ltrim((string) $this->attachment_path, '/');
+            if (str_starts_with($cleanLegacy, 'ms_cm_bap/')) {
+                return [
+                    'path' => $cleanLegacy,
+                    'url'  => asset('storage/' . $cleanLegacy),
+                    'name' => basename($cleanLegacy),
+                    'size' => null,
+                    'ext'  => strtoupper(pathinfo($cleanLegacy, PATHINFO_EXTENSION) ?: 'PDF'),
+                ];
+            }
+        }
+        return null;
     }
 
     public function project()

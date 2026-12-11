@@ -406,7 +406,7 @@
                                 <div><span class="text-[#64748B] block text-[10.5px] uppercase font-bold tracking-wider">Telepon</span> <span class="text-[#334155] font-medium mt-0.5 block truncate" x-text="activeTicket.contact_phone || '-'"></span></div>
                             </div>
                             <div x-show="(activeTicket.all_attachments && activeTicket.all_attachments.length > 0) || activeTicket.attachment_path" class="pt-2.5 border-t border-[#E2E8F0] space-y-1.5">
-                                <span class="text-[10.5px] font-bold uppercase tracking-wider text-[#64748B] block">Lampiran Bukti</span>
+                                <span class="text-[10.5px] font-bold uppercase tracking-wider text-[#64748B] block">Surat Tugas / Lampiran Bukti</span>
                                 <div class="flex flex-wrap gap-2">
                                     <template x-for="(att, aIdx) in ((activeTicket.all_attachments && activeTicket.all_attachments.length > 0) ? activeTicket.all_attachments : (activeTicket.attachment_path ? [{ url: '/storage/' + activeTicket.attachment_path, name: 'Lihat File Lampiran', ext: 'FILE' }] : []))" :key="aIdx">
                                         <a :href="att.url" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-[#1E293B] text-[11.5px] font-bold border border-[#CBD5E1] shadow-2xs transition max-w-full">
