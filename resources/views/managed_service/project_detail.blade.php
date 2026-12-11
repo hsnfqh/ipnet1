@@ -1531,8 +1531,12 @@
                                         @endphp
                                         <tr class="hover:bg-[#F8FAFC]/80 transition">
                                             <td class="py-3.5 px-4 whitespace-nowrap">
+                                                @php
+                                                    $rowDisplayDate = $t->incident_date ?: ($t->resolved_at ?: $t->created_at);
+                                                    $rowDisplayTime = $t->start_time ?: ($t->created_at ? $t->created_at->format('H:i') : '');
+                                                @endphp
                                                 <div class="font-mono font-bold text-[#1E293B] text-[12px]">{{ $t->ticket_number }}</div>
-                                                <div class="text-[10.5px] text-[#64748B] mt-0.5">{{ $t->created_at->format('d/m/Y H:i') }}</div>
+                                                <div class="text-[10.5px] text-[#64748B] mt-0.5">{{ $rowDisplayDate ? \Carbon\Carbon::parse($rowDisplayDate)->format('d/m/Y') : '—' }}{{ $rowDisplayTime ? ' ' . $rowDisplayTime : '' }}</div>
                                             </td>
                                             <td class="py-3.5 px-4">
                                                 <div class="font-bold text-[#1E293B] text-[12.5px]">{{ $t->title }}</div>
