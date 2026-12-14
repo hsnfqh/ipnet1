@@ -4095,11 +4095,18 @@
                 if (!taskProgressMap) return;
 
                 let overallSum = 0.0;
+                const earnedPerWeek = {};
+                for (let w = 1; w <= totalWeeksCount; w++) earnedPerWeek[w] = 0.0;
+
                 taskWeeklyMatrix.forEach(row => {
                     const p = taskProgressMap[row.id] !== undefined ? parseFloat(taskProgressMap[row.id]) : 0;
                     const progRatio = isNaN(p) ? 0 : Math.max(0, Math.min(100, p)) / 100.0;
                     const taskWeight = parseFloat(row.weight) || 0;
                     overallSum += (taskWeight * progRatio);
+                    const rowWeeks = row.weeks || {};
+                    for (let w = 1; w <= totalWeeksCount; w++) {
+                        earnedPerWeek[w] += (parseFloat(rowWeeks[w]) || 0) * progRatio;
+                    }
                 });
                 const overallRounded = Math.min(100.0, Math.round(overallSum * 10) / 10);
 
@@ -4120,10 +4127,11 @@
                     let isRecorded = false;
                     let actCum = null;
                     const manualVal = hasManualSaved ? Math.min(100.0, Math.max(0.0, parseFloat(savedObj.actual))) : null;
+                    const weekEarned = Math.round((earnedPerWeek[w] || 0) * 100) / 100;
 
                     if (w < activeBucketWeek) {
-                        if ((manualVal !== null && manualVal > 0) || prevCum > 0) {
-                            actCum = manualVal !== null ? manualVal : prevCum;
+                        if ((manualVal !== null && manualVal > 0) || weekEarned > 0 || prevCum > 0) {
+                            actCum = manualVal !== null ? manualVal : Math.min(100.0, prevCum + weekEarned);
                             actCum = Math.round(actCum * 10) / 10;
                             isRecorded = true;
                         }

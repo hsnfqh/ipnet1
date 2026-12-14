@@ -1567,7 +1567,16 @@ class PmoController extends Controller
             : (int) $wbsStartDate->diffInDays($todayStart);
         $activeBucketWeek = max(1, min($totalWeeks, (int) floor($daysElapsed / 7) + 1));
 
-        // Distribusi Kurva S Mingguan (Actual Cumulative per Week)
+        // Distribusi Kurva S Mingguan (Actual Cumulative per Week) berdasarkan bobot mingguan task x progress %
+        $actualEarnedPerWeek = array_fill(1, $totalWeeks, 0.0);
+        foreach ($parsedTasks as $idx => $pt) {
+            $progRatio = max(0.0, min(100.0, (float) ($pt['progress'] ?? 0))) / 100.0;
+            $rowWeeks = $weeklyWeightMatrix[$idx]['weeks'] ?? [];
+            for ($w = 1; $w <= $totalWeeks; $w++) {
+                $actualEarnedPerWeek[$w] += ((float) ($rowWeeks[$w] ?? 0.0)) * $progRatio;
+            }
+        }
+
         $actualCumulativePerWeek = [];
         $actualWeeklyCalculated = array_fill(1, $totalWeeks, 0.0);
         $weekReportedFlags = array_fill(1, $totalWeeks, 0);
@@ -1577,10 +1586,11 @@ class PmoController extends Controller
         for ($w = 1; $w <= $totalWeeks; $w++) {
             $hasManualSaved = isset($savedWeekly[$w]['actual']) && $savedWeekly[$w]['actual'] !== null && $savedWeekly[$w]['actual'] !== '';
             $manualVal = $hasManualSaved ? min(100.0, max(0.0, (float) $savedWeekly[$w]['actual'])) : null;
+            $computedWeekEarned = round($actualEarnedPerWeek[$w] ?? 0.0, 2);
 
             if ($w < $activeBucketWeek) {
-                if (($manualVal !== null && $manualVal > 0) || $prevCum > 0) {
-                    $val = $manualVal !== null ? $manualVal : $prevCum;
+                if (($manualVal !== null && $manualVal > 0) || $computedWeekEarned > 0 || $prevCum > 0) {
+                    $val = $manualVal !== null ? $manualVal : min(100.0, $prevCum + $computedWeekEarned);
                     $actualCumulativePerWeek[$w] = round($val, 1);
                     $actualWeeklyCalculated[$w] = round($actualCumulativePerWeek[$w] - $prevCum, 1);
                     $prevCum = $actualCumulativePerWeek[$w];
