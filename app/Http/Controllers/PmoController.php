@@ -898,11 +898,6 @@ class PmoController extends Controller
                 $val = min(100, max(0, (float) $actualCumulativePerWeek[$week]));
                 $ay = (int) round($yZero - (($val / 100) * $plotHeight));
                 $actCoords[] = [$ax, $ay];
-            } elseif ($week <= $currentWeek && $actualEV > 0 && count($actCoords) === 1) {
-                $ax = (int) round($plotLeft + ($week * $stepX));
-                $val = min(100, max(0, (float) $actualEV));
-                $ay = (int) round($yZero - (($val / 100) * $plotHeight));
-                $actCoords[] = [$ax, $ay];
             }
         }
 
@@ -1581,24 +1576,35 @@ class PmoController extends Controller
 
         for ($w = 1; $w <= $totalWeeks; $w++) {
             $hasManualSaved = isset($savedWeekly[$w]['actual']) && $savedWeekly[$w]['actual'] !== null && $savedWeekly[$w]['actual'] !== '';
+            $manualVal = $hasManualSaved ? min(100.0, max(0.0, (float) $savedWeekly[$w]['actual'])) : null;
 
             if ($w < $activeBucketWeek) {
-                $val = $hasManualSaved ? min(100.0, (float) $savedWeekly[$w]['actual']) : $prevCum;
-                $actualCumulativePerWeek[$w] = round($val, 1);
-                $actualWeeklyCalculated[$w] = round($actualCumulativePerWeek[$w] - $prevCum, 1);
-                $prevCum = $actualCumulativePerWeek[$w];
-                $weekReportedFlags[$w] = 1;
+                if (($manualVal !== null && $manualVal > 0) || $prevCum > 0) {
+                    $val = $manualVal !== null ? $manualVal : $prevCum;
+                    $actualCumulativePerWeek[$w] = round($val, 1);
+                    $actualWeeklyCalculated[$w] = round($actualCumulativePerWeek[$w] - $prevCum, 1);
+                    $prevCum = $actualCumulativePerWeek[$w];
+                    $weekReportedFlags[$w] = 1;
+                } else {
+                    // Minggu yang belum ada progres/laporan jangan digambar 0% (#N/A)
+                    $actualCumulativePerWeek[$w] = null;
+                    $weekReportedFlags[$w] = 0;
+                }
             } elseif ($w === $activeBucketWeek) {
-                $val = $actualEV > 0
-                    ? min(100.0, $actualEV)
-                    : ($hasManualSaved ? min(100.0, (float) $savedWeekly[$w]['actual']) : 0.0);
-                $actualCumulativePerWeek[$w] = round($val, 1);
-                $actualWeeklyCalculated[$w] = round($actualCumulativePerWeek[$w] - $prevCum, 1);
-                $prevCum = $actualCumulativePerWeek[$w];
-                $weekReportedFlags[$w] = 1;
-            } elseif ($hasManualSaved) {
-                $val = min(100.0, (float) $savedWeekly[$w]['actual']);
-                $actualCumulativePerWeek[$w] = round($val, 1);
+                if ($actualEV > 0 || ($manualVal !== null && $manualVal > 0) || $prevCum > 0) {
+                    $val = $actualEV > 0
+                        ? min(100.0, $actualEV)
+                        : ($manualVal !== null ? $manualVal : $prevCum);
+                    $actualCumulativePerWeek[$w] = round($val, 1);
+                    $actualWeeklyCalculated[$w] = round($actualCumulativePerWeek[$w] - $prevCum, 1);
+                    $prevCum = $actualCumulativePerWeek[$w];
+                    $weekReportedFlags[$w] = 1;
+                } else {
+                    $actualCumulativePerWeek[$w] = null;
+                    $weekReportedFlags[$w] = 0;
+                }
+            } elseif ($manualVal !== null && ($manualVal > 0 || $prevCum > 0)) {
+                $actualCumulativePerWeek[$w] = round($manualVal, 1);
                 $actualWeeklyCalculated[$w] = round($actualCumulativePerWeek[$w] - $prevCum, 1);
                 $prevCum = $actualCumulativePerWeek[$w];
                 $weekReportedFlags[$w] = 1;

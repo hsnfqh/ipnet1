@@ -3971,7 +3971,7 @@
                             pointBackgroundColor: '#C2410C',
                             pointBorderColor: '#FFFFFF',
                             pointBorderWidth: 1.5,
-                            spanGaps: false
+                            spanGaps: true
                         }
                     ]
                 },
@@ -4119,20 +4119,24 @@
 
                     let isRecorded = false;
                     let actCum = null;
+                    const manualVal = hasManualSaved ? Math.min(100.0, Math.max(0.0, parseFloat(savedObj.actual))) : null;
 
                     if (w < activeBucketWeek) {
-                        actCum = hasManualSaved ? Math.min(100.0, parseFloat(savedObj.actual)) : prevCum;
-                        actCum = Math.round(actCum * 10) / 10;
-                        isRecorded = true;
+                        if ((manualVal !== null && manualVal > 0) || prevCum > 0) {
+                            actCum = manualVal !== null ? manualVal : prevCum;
+                            actCum = Math.round(actCum * 10) / 10;
+                            isRecorded = true;
+                        }
                     } else if (w === activeBucketWeek) {
-                        actCum = overallRounded > 0
-                            ? overallRounded
-                            : (hasManualSaved ? Math.min(100.0, parseFloat(savedObj.actual)) : 0.0);
-                        actCum = Math.round(actCum * 10) / 10;
-                        isRecorded = true;
-                    } else if (hasManualSaved) {
-                        actCum = Math.min(100.0, parseFloat(savedObj.actual));
-                        actCum = Math.round(actCum * 10) / 10;
+                        if (overallRounded > 0 || (manualVal !== null && manualVal > 0) || prevCum > 0) {
+                            actCum = overallRounded > 0
+                                ? overallRounded
+                                : (manualVal !== null ? manualVal : prevCum);
+                            actCum = Math.round(actCum * 10) / 10;
+                            isRecorded = true;
+                        }
+                    } else if (manualVal !== null && (manualVal > 0 || prevCum > 0)) {
+                        actCum = Math.round(manualVal * 10) / 10;
                         isRecorded = true;
                     }
 
