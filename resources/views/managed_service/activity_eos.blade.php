@@ -108,24 +108,107 @@
 
                 {{-- Baris 2: Filter by Nama EOS, Nama Project, Tanggal / Tahun --}}
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 pt-2 border-t border-[#F1F5F9] items-end">
-                    <div class="lg:col-span-3">
+                    <div class="lg:col-span-3 relative" @click.outside="filterEngineerOpen = false">
                         <label class="block text-[10.5px] font-bold text-[#64748B] uppercase tracking-wider mb-1">Filter Nama EOS</label>
-                        <select x-model="filterEngineer" class="w-full px-3 py-2 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#1E293B] outline-none focus:bg-white focus:border-[#8F0A0D] cursor-pointer">
-                            <option value="">Semua Engineer EOS</option>
-                            @foreach($eosEngineers ?? [] as $eng)
-                                <option value="{{ $eng->name }}">{{ $eng->name }}</option>
-                            @endforeach
-                        </select>
+                        <button type="button"
+                                @click="filterEngineerOpen = !filterEngineerOpen; filterProjectOpen = false; if (filterEngineerOpen) { $nextTick(() => $refs.filterEngSearch?.focus()); }"
+                                class="w-full px-3 py-2 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl text-xs text-left flex items-center justify-between gap-2 outline-none focus:bg-white focus:border-[#8F0A0D] hover:border-slate-400 transition cursor-pointer">
+                            <span class="truncate font-semibold"
+                                  :class="filterEngineer ? 'text-[#1E293B]' : 'text-[#64748B]'"
+                                  x-text="filterEngineer || 'Semua Engineer EOS'"></span>
+                            <span class="flex items-center gap-1 shrink-0">
+                                <span x-show="filterEngineer"
+                                      @click.stop="filterEngineer = ''"
+                                      class="text-slate-400 hover:text-rose-600 px-1 text-sm leading-none"
+                                      title="Reset">&times;</span>
+                                <svg class="w-3.5 h-3.5 text-slate-400 transition-transform" :class="filterEngineerOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </span>
+                        </button>
+
+                        <div x-show="filterEngineerOpen"
+                             x-transition.opacity
+                             class="absolute left-0 right-0 mt-1.5 bg-white border border-[#E2E8F0] rounded-xl shadow-xl z-30 overflow-hidden">
+                            <div class="p-2 border-b border-[#F1F5F9] bg-[#F8FAFC]">
+                                <input type="text"
+                                       x-ref="filterEngSearch"
+                                       x-model="filterEngineerSearch"
+                                       placeholder="Cari nama EOS..."
+                                       class="w-full px-2.5 py-1.5 bg-white border border-[#CBD5E1] rounded-lg text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D]">
+                            </div>
+                            <div class="max-h-52 overflow-y-auto divide-y divide-[#F8FAFC]">
+                                <button type="button"
+                                        @click="filterEngineer = ''; filterEngineerOpen = false; filterEngineerSearch = ''"
+                                        class="w-full text-left px-3 py-2 text-xs font-semibold hover:bg-slate-50 transition cursor-pointer"
+                                        :class="!filterEngineer ? 'bg-rose-50 text-[#8F0A0D]' : 'text-[#64748B]'">
+                                    Semua Engineer EOS
+                                </button>
+                                <template x-for="eng in filteredFilterEngineers" :key="eng.id">
+                                    <button type="button"
+                                            @click="filterEngineer = eng.name; filterEngineerOpen = false; filterEngineerSearch = ''"
+                                            class="w-full text-left px-3 py-2 text-xs font-semibold hover:bg-rose-50/70 transition cursor-pointer flex items-center justify-between gap-2"
+                                            :class="filterEngineer === eng.name ? 'bg-rose-50 text-[#8F0A0D]' : 'text-[#1E293B]'">
+                                        <span class="truncate" x-text="eng.name"></span>
+                                    </button>
+                                </template>
+                                <div x-show="filteredFilterEngineers.length === 0" class="px-3 py-3 text-center text-xs text-slate-400 italic">
+                                    Engineer tidak ditemukan
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
-                    <div class="lg:col-span-5">
+                    <div class="lg:col-span-5 relative" @click.outside="filterProjectOpen = false">
                         <label class="block text-[10.5px] font-bold text-[#64748B] uppercase tracking-wider mb-1">Filter Nama Project</label>
-                        <select x-model="filterProject" class="w-full px-3 py-2 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#1E293B] outline-none focus:bg-white focus:border-[#8F0A0D] cursor-pointer truncate">
-                            <option value="">Semua Project</option>
-                            <template x-for="proj in projectList" :key="proj.id">
-                                <option :value="proj.name" x-text="proj.name"></option>
-                            </template>
-                        </select>
+                        <button type="button"
+                                @click="filterProjectOpen = !filterProjectOpen; filterEngineerOpen = false; if (filterProjectOpen) { $nextTick(() => $refs.filterProjSearch?.focus()); }"
+                                class="w-full px-3 py-2 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl text-xs text-left flex items-center justify-between gap-2 outline-none focus:bg-white focus:border-[#8F0A0D] hover:border-slate-400 transition cursor-pointer">
+                            <span class="truncate font-semibold"
+                                  :class="filterProject ? 'text-[#1E293B]' : 'text-[#64748B]'"
+                                  x-text="filterProject || 'Semua Project'"></span>
+                            <span class="flex items-center gap-1 shrink-0">
+                                <span x-show="filterProject"
+                                      @click.stop="filterProject = ''"
+                                      class="text-slate-400 hover:text-rose-600 px-1 text-sm leading-none"
+                                      title="Reset">&times;</span>
+                                <svg class="w-3.5 h-3.5 text-slate-400 transition-transform" :class="filterProjectOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                                </svg>
+                            </span>
+                        </button>
+
+                        <div x-show="filterProjectOpen"
+                             x-transition.opacity
+                             class="absolute left-0 right-0 mt-1.5 bg-white border border-[#E2E8F0] rounded-xl shadow-xl z-30 overflow-hidden">
+                            <div class="p-2 border-b border-[#F1F5F9] bg-[#F8FAFC]">
+                                <input type="text"
+                                       x-ref="filterProjSearch"
+                                       x-model="filterProjectSearch"
+                                       placeholder="Cari nama project..."
+                                       class="w-full px-2.5 py-1.5 bg-white border border-[#CBD5E1] rounded-lg text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D]">
+                            </div>
+                            <div class="max-h-56 overflow-y-auto divide-y divide-[#F8FAFC]">
+                                <button type="button"
+                                        @click="filterProject = ''; filterProjectOpen = false; filterProjectSearch = ''"
+                                        class="w-full text-left px-3 py-2 text-xs font-semibold hover:bg-slate-50 transition cursor-pointer"
+                                        :class="!filterProject ? 'bg-rose-50 text-[#8F0A0D]' : 'text-[#64748B]'">
+                                    Semua Project
+                                </button>
+                                <template x-for="proj in filteredFilterProjects" :key="proj.id">
+                                    <button type="button"
+                                            @click="filterProject = proj.name; filterProjectOpen = false; filterProjectSearch = ''"
+                                            class="w-full text-left px-3 py-2 hover:bg-rose-50/70 transition flex flex-col gap-0.5 cursor-pointer"
+                                            :class="filterProject === proj.name ? 'bg-rose-50 text-[#8F0A0D]' : 'text-[#1E293B]'">
+                                        <span class="text-xs font-semibold leading-snug break-words" x-text="proj.name"></span>
+                                        <span x-show="proj.client" class="text-[10.5px] text-[#64748B]" x-text="proj.client"></span>
+                                    </button>
+                                </template>
+                                <div x-show="filteredFilterProjects.length === 0" class="px-3 py-3 text-center text-xs text-slate-400 italic">
+                                    Project tidak ditemukan
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="lg:col-span-3" x-show="periodMode !== 'yearly'">
@@ -721,9 +804,14 @@
             filterDate: '',
             filterEngineer: '',
             filterProject: '',
+            filterEngineerOpen: false,
+            filterProjectOpen: false,
+            filterEngineerSearch: '',
+            filterProjectSearch: '',
             filterYear: String(new Date().getFullYear()),
             periodMode: 'all',
             rows: @json($activities ?? []),
+            engineerList: @json($eosEngineers ?? []),
             projectList: @json($projects ?? []),
             projectDropdownOpen: false,
             projectSearch: '',
@@ -847,12 +935,33 @@
                 this.filterDate = '';
                 this.filterEngineer = '';
                 this.filterProject = '';
+                this.filterEngineerOpen = false;
+                this.filterProjectOpen = false;
+                this.filterEngineerSearch = '';
+                this.filterProjectSearch = '';
                 this.filterYear = String(new Date().getFullYear());
                 this.periodMode = 'all';
             },
 
             get filteredProjects() {
                 const q = (this.projectSearch || '').trim().toLowerCase();
+                if (!q) return this.projectList || [];
+                return (this.projectList || []).filter(p =>
+                    String(p.name || '').toLowerCase().includes(q)
+                    || String(p.client || '').toLowerCase().includes(q)
+                );
+            },
+
+            get filteredFilterEngineers() {
+                const q = (this.filterEngineerSearch || '').trim().toLowerCase();
+                if (!q) return this.engineerList || [];
+                return (this.engineerList || []).filter(e =>
+                    String(e.name || '').toLowerCase().includes(q)
+                );
+            },
+
+            get filteredFilterProjects() {
+                const q = (this.filterProjectSearch || '').trim().toLowerCase();
                 if (!q) return this.projectList || [];
                 return (this.projectList || []).filter(p =>
                     String(p.name || '').toLowerCase().includes(q)
