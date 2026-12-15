@@ -56,17 +56,26 @@
                     </div>
 
                     <div class="shrink-0 flex flex-wrap items-center gap-2.5">
-                        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-[11.5px] font-bold">
+                        <span class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-[11.5px] font-bold">
                             <svg class="w-3.5 h-3.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
                             </svg>
-                            Mode Prototipe (Belum Terhubung Data)
+                            Mode Prototipe
                         </span>
+
+                        <button type="button"
+                                @click="openInputModal()"
+                                class="btn-ipnet-gradient px-5 py-2.5 rounded-xl font-bold text-[12.5px] flex items-center gap-2 transition-all cursor-pointer shadow-md whitespace-nowrap">
+                            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                            </svg>
+                            Input Aktivitas
+                        </button>
                     </div>
                 </div>
             </div>
 
-            {{-- Filter & Pencarian Bar (Siap Pakai) --}}
+            {{-- Filter & Pencarian Bar --}}
             <div class="ipnet-card p-4 sm:p-5">
                 <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                     <div class="relative flex-1 max-w-md">
@@ -75,7 +84,7 @@
                         </svg>
                         <input type="text"
                                x-model="searchQuery"
-                               placeholder="Cari aktivitas EOS atau tanggal..."
+                               placeholder="Cari aktivitas EOS, klien, atau tanggal..."
                                class="w-full pl-10 pr-4 py-2 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:bg-white focus:border-[#8F0A0D] transition">
                     </div>
 
@@ -127,20 +136,27 @@
                                             </div>
                                             <p class="text-sm font-bold text-[#1E293B]">Belum ada data Activity EOS</p>
                                             <p class="text-xs text-[#64748B] leading-relaxed">
-                                                Halaman ini masih dalam tahap prototipe UI dan belum dihubungkan ke sumber data. Kolom <strong>No</strong>, <strong>Tanggal</strong>, <strong>Start</strong>, <strong>Finish</strong>, <strong>Activity</strong>, serta tombol <strong>View Dokumen</strong> sudah siap digunakan.
+                                                Halaman ini dalam tahap prototipe UI dan belum terhubung ke database. Klik <strong>Input Aktivitas</strong> untuk menguji pengisian identitas, rincian aktivitas, evidence, dan tanda tangan.
                                             </p>
                                         </div>
                                     </td>
                                 </tr>
                             </template>
 
-                            <template x-for="(row, idx) in filteredRows" :key="idx">
+                            <template x-for="(row, idx) in filteredRows" :key="row.id || idx">
                                 <tr class="hover:bg-[#F8FAFC]/80 transition">
                                     <td class="py-3.5 px-4 text-center font-bold text-[#64748B]" x-text="idx + 1"></td>
-                                    <td class="py-3.5 px-4 whitespace-nowrap font-semibold text-[#1E293B]" x-text="row.tanggal || '—'"></td>
+                                    <td class="py-3.5 px-4 whitespace-nowrap font-semibold text-[#1E293B]" x-text="formatDisplayDate(row.tanggal)"></td>
                                     <td class="py-3.5 px-4 whitespace-nowrap font-mono font-bold text-emerald-700" x-text="row.start || '—'"></td>
                                     <td class="py-3.5 px-4 whitespace-nowrap font-mono font-bold text-slate-700" x-text="row.finish || '—'"></td>
-                                    <td class="py-3.5 px-4 text-[#1E293B] font-medium leading-relaxed" x-text="row.activity || '—'"></td>
+                                    <td class="py-3.5 px-4">
+                                        <div class="font-bold text-[#1E293B] text-[12.5px]" x-text="row.activity || '—'"></div>
+                                        <div class="text-[11px] text-[#64748B] mt-0.5 flex flex-wrap items-center gap-2">
+                                            <span x-show="row.identitas?.customer" x-text="row.identitas?.customer"></span>
+                                            <span x-show="row.identitas?.site_lokasi" x-text="'• ' + row.identitas?.site_lokasi"></span>
+                                            <span x-show="row.identitas?.engineer_pic" class="text-[#8F0A0D] font-semibold" x-text="'• EOS: ' + row.identitas?.engineer_pic"></span>
+                                        </div>
+                                    </td>
                                     <td class="py-3.5 px-4 text-center whitespace-nowrap">
                                         <button type="button"
                                                 @click="openDocumentModal(row)"
@@ -162,7 +178,233 @@
         </div>
     </div>
 
-    {{-- Modal Prototype View Dokumen (Fixed Header & Footer, Scrollable Body) --}}
+    {{-- ═══════════════════════════════════════════════════════════════ --}}
+    {{-- MODAL 1: INPUT AKTIVITAS EOS (PROTOTYPE - IDENTITAS, RINCIAN, EVIDENCE, TTD) --}}
+    {{-- ═══════════════════════════════════════════════════════════════ --}}
+    <template x-teleport="body">
+        <div x-show="isInputModalOpen"
+             x-cloak
+             x-transition.opacity
+             class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs"
+             @click.self="isInputModalOpen = false">
+            <div class="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+                {{-- Fixed Header --}}
+                <div class="px-6 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between shrink-0">
+                    <div>
+                        <span class="block text-[10px] font-bold uppercase tracking-wider text-[#8F0A0D]">FORMULIR LAPORAN HARIAN EOS &bull; PROTOTYPE</span>
+                        <h3 class="text-[16px] font-bold text-[#0F172A]">Input Aktivitas Engineer On-Site (EOS)</h3>
+                    </div>
+                    <button type="button" @click="isInputModalOpen = false" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition cursor-pointer">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+
+                {{-- Form Body + Fixed Footer --}}
+                <form @submit.prevent="submitPrototypeActivity()" class="flex flex-col flex-1 min-h-0 overflow-hidden">
+                    <div class="p-6 overflow-y-auto flex-1 min-h-0 space-y-5">
+
+                        {{-- BAGIAN 01: IDENTITAS KEGIATAN --}}
+                        <div class="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3.5">
+                            <div class="flex items-center gap-2 border-b border-[#E2E8F0] pb-2.5">
+                                <span class="w-6 h-6 rounded-lg bg-[#8F0A0D] text-white text-[11px] font-bold flex items-center justify-center">01</span>
+                                <div>
+                                    <h4 class="text-xs font-bold text-[#0F172A] uppercase tracking-wider">Identitas Kegiatan</h4>
+                                    <p class="text-[11px] text-[#64748B]">Informasi waktu, pelanggan, lokasi site, dan PIC Engineer On-Site</p>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-[#334155] mb-1">Tanggal Aktivitas <span class="text-[#8F0A0D]">*</span></label>
+                                    <input type="date" x-model="form.tanggal" required class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#1E293B] outline-none focus:border-[#8F0A0D]">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-[#334155] mb-1">Jam Start <span class="text-[#8F0A0D]">*</span></label>
+                                    <input type="time" x-model="form.start" required class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#1E293B] outline-none focus:border-[#8F0A0D]">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-[#334155] mb-1">Jam Finish <span class="text-[#8F0A0D]">*</span></label>
+                                    <input type="time" x-model="form.finish" required class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#1E293B] outline-none focus:border-[#8F0A0D]">
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-[#334155] mb-1">Nama Engineer On-Site (EOS) <span class="text-[#8F0A0D]">*</span></label>
+                                    <input type="text" x-model="form.identitas.engineer_pic" required placeholder="Nama lengkap Engineer EOS" class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D]">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-[#334155] mb-1">Customer / Klien <span class="text-[#8F0A0D]">*</span></label>
+                                    <input type="text" x-model="form.identitas.customer" required placeholder="Contoh: Bank Raya / LG Sinarmas" class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D]">
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-[#334155] mb-1">Site / Lokasi Penugasan</label>
+                                    <input type="text" x-model="form.identitas.site_lokasi" placeholder="Contoh: Gedung Pusat Lt. 5 / Data Center" class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D]">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-[#334155] mb-1">No. SPK / Kontrak / Tiket</label>
+                                    <input type="text" x-model="form.identitas.no_spk_contract" placeholder="Contoh: SPK-001 / CM-PROJ-..." class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D]">
+                                </div>
+                            </div>
+                        </div>
+
+                        {{-- BAGIAN 02: RINCIAN AKTIVITAS --}}
+                        <div class="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3.5">
+                            <div class="flex items-center justify-between border-b border-[#E2E8F0] pb-2.5">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-6 h-6 rounded-lg bg-[#8F0A0D] text-white text-[11px] font-bold flex items-center justify-center">02</span>
+                                    <div>
+                                        <h4 class="text-xs font-bold text-[#0F172A] uppercase tracking-wider">Rincian Aktivitas</h4>
+                                        <p class="text-[11px] text-[#64748B]">Judul aktivitas utama dan detail langkah pekerjaan di lokasi</p>
+                                    </div>
+                                </div>
+                                <button type="button" @click="addActivityRow()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-[#8F0A0D] border border-rose-200 hover:bg-rose-50 transition cursor-pointer">
+                                    + Tambah Baris
+                                </button>
+                            </div>
+
+                            <div>
+                                <label class="block text-[11px] font-bold text-[#334155] mb-1">Ringkasan / Judul Activity Utama <span class="text-[#8F0A0D]">*</span></label>
+                                <input type="text" x-model="form.activity" required placeholder="Contoh: Preventive Maintenance Switch Access & Monitoring Link WAN" class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#1E293B] outline-none focus:border-[#8F0A0D]">
+                            </div>
+
+                            <div class="space-y-2">
+                                <template x-for="(item, rIdx) in form.rincian" :key="rIdx">
+                                    <div class="p-3 rounded-xl bg-white border border-[#E2E8F0] grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                                        <div class="sm:col-span-2">
+                                            <label class="block text-[10px] font-bold text-[#64748B] mb-1">Waktu</label>
+                                            <input type="time" x-model="item.waktu" class="w-full px-2.5 py-1.5 border border-[#CBD5E1] rounded-lg text-xs outline-none focus:border-[#8F0A0D]">
+                                        </div>
+                                        <div class="sm:col-span-5">
+                                            <label class="block text-[10px] font-bold text-[#64748B] mb-1">Uraian Aktivitas</label>
+                                            <input type="text" x-model="item.aktivitas" placeholder="Deskripsi tindakan teknis..." class="w-full px-2.5 py-1.5 border border-[#CBD5E1] rounded-lg text-xs outline-none focus:border-[#8F0A0D]">
+                                        </div>
+                                        <div class="sm:col-span-2">
+                                            <label class="block text-[10px] font-bold text-[#64748B] mb-1">Perangkat</label>
+                                            <input type="text" x-model="item.perangkat" placeholder="Switch / FW" class="w-full px-2.5 py-1.5 border border-[#CBD5E1] rounded-lg text-xs outline-none focus:border-[#8F0A0D]">
+                                        </div>
+                                        <div class="sm:col-span-2">
+                                            <label class="block text-[10px] font-bold text-[#64748B] mb-1">Status</label>
+                                            <select x-model="item.status" class="w-full px-2 py-1.5 border border-[#CBD5E1] rounded-lg text-xs bg-white outline-none focus:border-[#8F0A0D]">
+                                                <option value="Selesai">Selesai</option>
+                                                <option value="In Progress">In Progress</option>
+                                                <option value="Pending">Pending</option>
+                                            </select>
+                                        </div>
+                                        <div class="sm:col-span-1 flex justify-end">
+                                            <button type="button" @click="removeActivityRow(rIdx)" x-show="form.rincian.length > 1" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition cursor-pointer" title="Hapus Baris">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        {{-- BAGIAN 03: DOKUMENTASI & EVIDENCE --}}
+                        <div class="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3.5">
+                            <div class="flex items-center gap-2 border-b border-[#E2E8F0] pb-2.5">
+                                <span class="w-6 h-6 rounded-lg bg-[#8F0A0D] text-white text-[11px] font-bold flex items-center justify-center">03</span>
+                                <div>
+                                    <h4 class="text-xs font-bold text-[#0F172A] uppercase tracking-wider">Dokumentasi &amp; Evidence</h4>
+                                    <p class="text-[11px] text-[#64748B]">Unggah foto kegiatan, hasil pengecekan, atau dokumen pendukung (bisa lebih dari 1 file)</p>
+                                </div>
+                            </div>
+
+                            <label class="flex flex-col items-center justify-center gap-1.5 p-4 rounded-xl border-2 border-dashed border-[#CBD5E1] bg-white hover:border-[#8F0A0D] hover:bg-rose-50/20 transition cursor-pointer">
+                                <svg class="w-6 h-6 text-[#8F0A0D]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                                </svg>
+                                <span class="text-xs font-bold text-[#1E293B]">Klik untuk memilih file Evidence / Dokumentasi</span>
+                                <span class="text-[10.5px] text-[#64748B]">JPG, PNG, PDF, DOC/DOCX (Pratinjau langsung di View Dokumen)</span>
+                                <input type="file" multiple accept="image/*,.pdf,.doc,.docx" @change="handleEvidenceFiles($event)" class="hidden">
+                            </label>
+
+                            <template x-if="form.evidence.length > 0">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <template x-for="(ev, eIdx) in form.evidence" :key="eIdx">
+                                        <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-white border border-[#E2E8F0]">
+                                            <div class="flex items-center gap-2 min-w-0">
+                                                <template x-if="ev.isImage">
+                                                    <img :src="ev.url" class="w-8 h-8 rounded object-cover border border-slate-200 shrink-0">
+                                                </template>
+                                                <template x-if="!ev.isImage">
+                                                    <div class="w-8 h-8 rounded bg-rose-50 text-[#8F0A0D] flex items-center justify-center text-[10px] font-bold shrink-0">DOC</div>
+                                                </template>
+                                                <span class="text-xs font-semibold text-[#1E293B] truncate" x-text="ev.name"></span>
+                                            </div>
+                                            <button type="button" @click="removeEvidence(eIdx)" class="text-[11px] font-bold text-rose-600 hover:underline shrink-0 cursor-pointer">Hapus</button>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+
+                            <div>
+                                <label class="block text-[11px] font-bold text-[#334155] mb-1">Catatan Tambahan / Hasil Akhir</label>
+                                <textarea x-model="form.notes" rows="2" placeholder="Catatan hasil pemeriksaan atau tindak lanjut..." class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D]"></textarea>
+                            </div>
+                        </div>
+
+                        {{-- BAGIAN 04: TANDA TANGAN DIGITAL EOS --}}
+                        <div class="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3">
+                            <div class="flex items-center justify-between border-b border-[#E2E8F0] pb-2.5">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-6 h-6 rounded-lg bg-[#8F0A0D] text-white text-[11px] font-bold flex items-center justify-center">04</span>
+                                    <div>
+                                        <h4 class="text-xs font-bold text-[#0F172A] uppercase tracking-wider">Tanda Tangan Digital (EOS)</h4>
+                                        <p class="text-[11px] text-[#64748B]">Bubuhkan tanda tangan sebagai validasi laporan aktivitas harian</p>
+                                    </div>
+                                </div>
+                                <button type="button" @click="clearSignature()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-600 border border-[#CBD5E1] hover:bg-slate-100 transition cursor-pointer">
+                                    Bersihkan TTD
+                                </button>
+                            </div>
+
+                            <div class="rounded-xl border border-dashed border-[#CBD5E1] bg-white p-2">
+                                <canvas x-ref="sigCanvas"
+                                        width="640"
+                                        height="150"
+                                        @mousedown="startSig($event)"
+                                        @mousemove="drawSig($event)"
+                                        @mouseup="endSig()"
+                                        @mouseleave="endSig()"
+                                        @touchstart.prevent="startSig($event)"
+                                        @touchmove.prevent="drawSig($event)"
+                                        @touchend="endSig()"
+                                        class="w-full h-[140px] cursor-crosshair touch-none rounded-lg"></canvas>
+                            </div>
+                            <div class="flex items-center justify-between text-[11px]">
+                                <span class="text-[#64748B]">Tanda tangan menggunakan mouse atau sentuhan layar.</span>
+                                <span :class="hasSignature ? 'text-emerald-700 font-bold' : 'text-amber-700 font-semibold'"
+                                      x-text="hasSignature ? '✓ Tanda tangan sudah dibubuhkan' : 'Belum ditandatangani (opsional pada prototipe)'"></span>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    {{-- Fixed Footer --}}
+                    <div class="px-6 py-3.5 border-t border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-end gap-2.5 shrink-0">
+                        <button type="button" @click="isInputModalOpen = false" class="px-4 py-2 rounded-xl text-xs font-bold text-[#334155] bg-white border border-[#CBD5E1] hover:bg-slate-100 transition cursor-pointer">
+                            Batal
+                        </button>
+                        <button type="submit" class="btn-ipnet-gradient px-5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                            Simpan Aktivitas EOS
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </template>
+
+    {{-- ═══════════════════════════════════════════════════════════════ --}}
+    {{-- MODAL 2: VIEW DOKUMEN ACTIVITY EOS (FIXED HEADER & FOOTER) --}}
+    {{-- ═══════════════════════════════════════════════════════════════ --}}
     <template x-teleport="body">
         <div x-show="isDocModalOpen"
              x-cloak
@@ -173,8 +415,8 @@
                 {{-- Fixed Header --}}
                 <div class="px-6 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between shrink-0">
                     <div class="min-w-0 pr-3">
-                        <span class="block text-[10px] font-bold uppercase tracking-wider text-[#8F0A0D]">PRATINJAU DOKUMEN ACTIVITY EOS</span>
-                        <h3 class="text-[15.5px] font-bold text-[#1E293B] truncate" x-text="selectedDocRow ? (selectedDocRow.document_name || 'Dokumen Aktivitas EOS') : 'Dokumen Aktivitas EOS'"></h3>
+                        <span class="block text-[10px] font-bold uppercase tracking-wider text-[#8F0A0D]">DOKUMEN LAPORAN ACTIVITY EOS</span>
+                        <h3 class="text-[15.5px] font-bold text-[#0F172A] truncate" x-text="selectedDocRow ? selectedDocRow.activity : 'Dokumen Aktivitas EOS'"></h3>
                     </div>
                     <button type="button" @click="isDocModalOpen = false" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition cursor-pointer">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
@@ -184,18 +426,84 @@
                 </div>
 
                 {{-- Scrollable Body --}}
-                <div class="p-6 overflow-y-auto flex-1 min-h-0 space-y-4">
-                    <template x-if="selectedDocRow && selectedDocRow.document_url">
-                        <div class="rounded-xl border border-[#E2E8F0] overflow-hidden bg-slate-50">
-                            <iframe :src="selectedDocRow.document_url" class="w-full h-[420px] border-0"></iframe>
+                <div class="p-6 overflow-y-auto flex-1 min-h-0 space-y-4 text-xs" x-show="selectedDocRow">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div class="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                            <span class="block text-[10px] font-bold text-[#64748B] uppercase">Tanggal</span>
+                            <span class="font-bold text-[#0F172A] mt-0.5 block" x-text="formatDisplayDate(selectedDocRow?.tanggal)"></span>
+                        </div>
+                        <div class="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                            <span class="block text-[10px] font-bold text-[#64748B] uppercase">Waktu</span>
+                            <span class="font-bold text-[#8F0A0D] mt-0.5 block" x-text="(selectedDocRow?.start || '-') + ' - ' + (selectedDocRow?.finish || '-')"></span>
+                        </div>
+                        <div class="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                            <span class="block text-[10px] font-bold text-[#64748B] uppercase">Customer</span>
+                            <span class="font-bold text-[#0F172A] mt-0.5 block truncate" x-text="selectedDocRow?.identitas?.customer || '—'"></span>
+                        </div>
+                        <div class="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                            <span class="block text-[10px] font-bold text-[#64748B] uppercase">Engineer EOS</span>
+                            <span class="font-bold text-[#0F172A] mt-0.5 block truncate" x-text="selectedDocRow?.identitas?.engineer_pic || '—'"></span>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
+                        <span class="block text-[10.5px] font-bold text-[#334155] uppercase tracking-wider">Rincian Aktivitas</span>
+                        <div class="space-y-1.5">
+                            <template x-for="(it, idx) in (selectedDocRow?.rincian || [])" :key="idx">
+                                <div class="p-2.5 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-between gap-3">
+                                    <div>
+                                        <span class="font-mono font-bold text-[#8F0A0D]" x-text="it.waktu || '--:--'"></span>
+                                        <span class="mx-1.5 text-slate-300">|</span>
+                                        <span class="font-semibold text-[#1E293B]" x-text="it.aktivitas || selectedDocRow?.activity"></span>
+                                        <span x-show="it.perangkat" class="text-[#64748B]" x-text="' (' + it.perangkat + ')'"></span>
+                                    </div>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0" x-text="it.status || 'Selesai'"></span>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+
+                    <div class="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
+                        <span class="block text-[10.5px] font-bold text-[#334155] uppercase tracking-wider">Dokumentasi &amp; Evidence</span>
+                        <template x-if="selectedDocRow?.evidence && selectedDocRow.evidence.length > 0">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <template x-for="(ev, idx) in selectedDocRow.evidence" :key="idx">
+                                    <a :href="ev.url" target="_blank" class="p-2 rounded-lg bg-white border border-[#E2E8F0] hover:border-[#8F0A0D] flex items-center gap-2.5 transition">
+                                        <template x-if="ev.isImage">
+                                            <img :src="ev.url" class="w-12 h-12 rounded object-cover border border-slate-200 shrink-0">
+                                        </template>
+                                        <template x-if="!ev.isImage">
+                                            <div class="w-10 h-10 rounded bg-rose-50 text-[#8F0A0D] flex items-center justify-center font-bold text-[10px] shrink-0">FILE</div>
+                                        </template>
+                                        <span class="font-semibold text-[#1E293B] truncate" x-text="ev.name"></span>
+                                    </a>
+                                </template>
+                            </div>
+                        </template>
+                        <template x-if="!selectedDocRow?.evidence || selectedDocRow.evidence.length === 0">
+                            <p class="text-slate-400 italic">Tidak ada file evidence terlampir.</p>
+                        </template>
+                    </div>
+
+                    <template x-if="selectedDocRow?.notes">
+                        <div class="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                            <span class="block text-[10.5px] font-bold text-[#334155] uppercase tracking-wider mb-1">Catatan Tambahan</span>
+                            <p class="text-[#1E293B] whitespace-pre-line" x-text="selectedDocRow?.notes"></p>
                         </div>
                     </template>
-                    <template x-if="!selectedDocRow || !selectedDocRow.document_url">
-                        <div class="py-12 px-6 text-center rounded-xl border border-dashed border-slate-300 bg-slate-50">
-                            <p class="text-sm font-bold text-slate-700">Dokumen Belum Tersedia</p>
-                            <p class="text-xs text-slate-500 mt-1">Pratinjau dokumen akan tampil di sini setelah data Activity EOS dihubungkan.</p>
+
+                    <div class="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center justify-between gap-4">
+                        <div>
+                            <span class="block text-[10.5px] font-bold text-[#334155] uppercase tracking-wider">Tanda Tangan Engineer EOS</span>
+                            <p class="text-[11px] text-[#64748B] mt-0.5" x-text="selectedDocRow?.identitas?.engineer_pic || 'Engineer On-Site'"></p>
                         </div>
-                    </template>
+                        <template x-if="selectedDocRow?.signature">
+                            <img :src="selectedDocRow?.signature" class="h-16 bg-white border border-[#E2E8F0] rounded-lg px-3 py-1 object-contain">
+                        </template>
+                        <template x-if="!selectedDocRow?.signature">
+                            <span class="text-slate-400 italic">Belum ditandatangani</span>
+                        </template>
+                    </div>
                 </div>
 
                 {{-- Fixed Footer --}}
@@ -211,12 +519,33 @@
 
 <script>
     function activityEosPrototype() {
+        const todayIso = new Date().toISOString().split('T')[0];
         return {
             searchQuery: '',
             filterDate: '',
             rows: @json($activities ?? []),
+            isInputModalOpen: false,
             isDocModalOpen: false,
             selectedDocRow: null,
+            hasSignature: false,
+            isDrawing: false,
+            form: {
+                tanggal: todayIso,
+                start: '09:00',
+                finish: '17:00',
+                activity: '',
+                notes: '',
+                identitas: {
+                    engineer_pic: @json(auth()->user()?->name ?? ''),
+                    customer: '',
+                    site_lokasi: '',
+                    no_spk_contract: '',
+                },
+                rincian: [
+                    { waktu: '09:00', aktivitas: '', perangkat: '', status: 'Selesai' }
+                ],
+                evidence: [],
+            },
 
             get filteredRows() {
                 const q = (this.searchQuery || '').trim().toLowerCase();
@@ -224,10 +553,134 @@
                 return (this.rows || []).filter(r => {
                     const matchText = !q
                         || String(r.activity || '').toLowerCase().includes(q)
+                        || String(r.identitas?.customer || '').toLowerCase().includes(q)
+                        || String(r.identitas?.engineer_pic || '').toLowerCase().includes(q)
                         || String(r.tanggal || '').toLowerCase().includes(q);
                     const matchDate = !dt || String(r.tanggal || '').startsWith(dt);
                     return matchText && matchDate;
                 });
+            },
+
+            formatDisplayDate(iso) {
+                if (!iso) return '—';
+                const parts = String(iso).split('-');
+                if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
+                return iso;
+            },
+
+            openInputModal() {
+                this.form = {
+                    tanggal: todayIso,
+                    start: '09:00',
+                    finish: '17:00',
+                    activity: '',
+                    notes: '',
+                    identitas: {
+                        engineer_pic: @json(auth()->user()?->name ?? ''),
+                        customer: '',
+                        site_lokasi: '',
+                        no_spk_contract: '',
+                    },
+                    rincian: [
+                        { waktu: '09:00', aktivitas: '', perangkat: '', status: 'Selesai' }
+                    ],
+                    evidence: [],
+                };
+                this.hasSignature = false;
+                this.isInputModalOpen = true;
+                this.$nextTick(() => this.clearSignature());
+            },
+
+            addActivityRow() {
+                this.form.rincian.push({ waktu: this.form.start || '09:00', aktivitas: '', perangkat: '', status: 'Selesai' });
+            },
+
+            removeActivityRow(idx) {
+                if (this.form.rincian.length > 1) {
+                    this.form.rincian.splice(idx, 1);
+                }
+            },
+
+            handleEvidenceFiles(event) {
+                const files = Array.from(event.target.files || []);
+                files.forEach(file => {
+                    const url = URL.createObjectURL(file);
+                    const isImage = (file.type || '').startsWith('image/');
+                    this.form.evidence.push({ name: file.name, url, isImage });
+                });
+                event.target.value = '';
+            },
+
+            removeEvidence(idx) {
+                this.form.evidence.splice(idx, 1);
+            },
+
+            getCanvasPoint(e) {
+                const canvas = this.$refs.sigCanvas;
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return {
+                    x: (clientX - rect.left) * (canvas.width / rect.width),
+                    y: (clientY - rect.top) * (canvas.height / rect.height),
+                };
+            },
+
+            startSig(e) {
+                const canvas = this.$refs.sigCanvas;
+                if (!canvas) return;
+                const ctx = canvas.getContext('2d');
+                const pt = this.getCanvasPoint(e);
+                ctx.lineWidth = 2.2;
+                ctx.lineCap = 'round';
+                ctx.strokeStyle = '#0F172A';
+                ctx.beginPath();
+                ctx.moveTo(pt.x, pt.y);
+                this.isDrawing = true;
+            },
+
+            drawSig(e) {
+                if (!this.isDrawing) return;
+                const canvas = this.$refs.sigCanvas;
+                if (!canvas) return;
+                const ctx = canvas.getContext('2d');
+                const pt = this.getCanvasPoint(e);
+                ctx.lineTo(pt.x, pt.y);
+                ctx.stroke();
+                this.hasSignature = true;
+            },
+
+            endSig() {
+                this.isDrawing = false;
+            },
+
+            clearSignature() {
+                const canvas = this.$refs.sigCanvas;
+                if (!canvas) return;
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                this.hasSignature = false;
+            },
+
+            submitPrototypeActivity() {
+                let sigDataUrl = null;
+                if (this.hasSignature && this.$refs.sigCanvas) {
+                    sigDataUrl = this.$refs.sigCanvas.toDataURL('image/png');
+                }
+                const newEntry = {
+                    id: Date.now(),
+                    tanggal: this.form.tanggal,
+                    start: this.form.start,
+                    finish: this.form.finish,
+                    activity: this.form.activity,
+                    notes: this.form.notes,
+                    identitas: { ...this.form.identitas },
+                    rincian: this.form.rincian.map(r => ({ ...r })),
+                    evidence: this.form.evidence.map(ev => ({ ...ev })),
+                    signature: sigDataUrl,
+                };
+                this.rows.unshift(newEntry);
+                this.isInputModalOpen = false;
             },
 
             openDocumentModal(row) {
