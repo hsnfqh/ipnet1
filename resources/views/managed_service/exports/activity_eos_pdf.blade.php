@@ -298,27 +298,36 @@
     @endif
 
     <div class="section-title">{{ !empty($record['notes']) ? '04' : '03' }}. Dokumentasi &amp; Evidence</div>
-    @if(count($evidence) > 0)
-        <table class="evidence-grid">
-            @foreach(array_chunk($evidence, 2) as $pair)
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th style="width: 6%; text-align:center; background-color:#EBF3FB; color:#0F172A; border-color:#CBD5E1;">No.</th>
+                <th style="width: 28%; background-color:#EBF3FB; color:#0F172A; border-color:#CBD5E1;">Evidence</th>
+                <th style="width: 38%; text-align:center; background-color:#EBF3FB; color:#0F172A; border-color:#CBD5E1;">Foto / Screenshot / Log</th>
+                <th style="width: 28%; background-color:#EBF3FB; color:#0F172A; border-color:#CBD5E1;">Keterangan</th>
+            </tr>
+        </thead>
+        <tbody>
+            @forelse($evidence as $eIdx => $ev)
                 <tr>
-                    @foreach($pair as $ev)
-                        <td>
-                            @if(!empty($ev['isImage']) && (!empty($ev['data_uri']) || !empty($ev['local_path'])))
-                                <img src="{{ $ev['data_uri'] ?? $ev['local_path'] }}" alt="{{ $ev['name'] ?? 'Evidence' }}" class="evidence-img">
-                            @endif
-                            <div style="font-size:7.5pt; font-weight:bold; color:#334155;">{{ $ev['name'] ?? 'Lampiran' }}</div>
-                        </td>
-                    @endforeach
-                    @if(count($pair) === 1)
-                        <td style="background:#F8FAFC;"></td>
-                    @endif
+                    <td style="text-align:center; font-weight:bold;">{{ $eIdx + 1 }}</td>
+                    <td style="font-weight:bold; word-break:break-word;">{{ $ev['name'] ?? 'Lampiran ' . ($eIdx + 1) }}</td>
+                    <td style="text-align:center; padding:8px;">
+                        @if(!empty($ev['isImage']) && (!empty($ev['data_uri']) || !empty($ev['local_path'])))
+                            <img src="{{ $ev['data_uri'] ?? $ev['local_path'] }}" alt="{{ $ev['name'] ?? 'Evidence' }}" class="evidence-img" style="max-height:140px; margin-bottom:0;">
+                        @else
+                            <span style="color:#64748B; font-style:italic;">Dokumen Terlampir</span>
+                        @endif
+                    </td>
+                    <td style="word-break:break-word;">{{ !empty($ev['keterangan']) ? $ev['keterangan'] : '-' }}</td>
                 </tr>
-            @endforeach
-        </table>
-    @else
-        <div class="notes-box" style="color:#64748B;">Tidak ada file evidence terlampir.</div>
-    @endif
+            @empty
+                <tr>
+                    <td colspan="4" style="text-align:center; color:#64748B; padding:12px;">Tidak ada file evidence terlampir.</td>
+                </tr>
+            @endforelse
+        </tbody>
+    </table>
 
     <table class="sig-table">
         <tr>

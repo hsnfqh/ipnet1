@@ -6230,18 +6230,20 @@ class ManagedServiceController extends Controller
             'evidence_files.*' => FileUploadHelper::fileValidationRule(10240, ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx']),
         ]);
 
+        $evidenceNotes = (array) $request->input('evidence_notes', []);
         $evidenceList = [];
         if ($request->hasFile('evidence_files')) {
-            foreach ((array) $request->file('evidence_files') as $file) {
+            foreach ((array) $request->file('evidence_files') as $idx => $file) {
                 if ($file && $file->isValid()) {
                     $storedPath = FileUploadHelper::storePublicly($file, 'eos_evidence');
                     if ($storedPath) {
                         $ext = strtolower((string) $file->getClientOriginalExtension());
                         $evidenceList[] = [
-                            'name'    => $file->getClientOriginalName() ?: basename($storedPath),
-                            'path'    => ltrim($storedPath, '/'),
-                            'url'     => asset('storage/' . ltrim($storedPath, '/')),
-                            'isImage' => in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif']),
+                            'name'       => $file->getClientOriginalName() ?: basename($storedPath),
+                            'path'       => ltrim($storedPath, '/'),
+                            'url'        => asset('storage/' . ltrim($storedPath, '/')),
+                            'isImage'    => in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif']),
+                            'keterangan' => trim((string) ($evidenceNotes[$idx] ?? '')),
                         ];
                     }
                 }
@@ -6304,17 +6306,19 @@ class ManagedServiceController extends Controller
             }
         }
 
+        $evidenceNotes = (array) $request->input('evidence_notes', []);
         if ($request->hasFile('evidence_files')) {
-            foreach ((array) $request->file('evidence_files') as $file) {
+            foreach ((array) $request->file('evidence_files') as $idx => $file) {
                 if ($file && $file->isValid()) {
                     $storedPath = FileUploadHelper::storePublicly($file, 'eos_evidence');
                     if ($storedPath) {
                         $ext = strtolower((string) $file->getClientOriginalExtension());
                         $keptEvidence[] = [
-                            'name'    => $file->getClientOriginalName() ?: basename($storedPath),
-                            'path'    => ltrim($storedPath, '/'),
-                            'url'     => asset('storage/' . ltrim($storedPath, '/')),
-                            'isImage' => in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif']),
+                            'name'       => $file->getClientOriginalName() ?: basename($storedPath),
+                            'path'       => ltrim($storedPath, '/'),
+                            'url'        => asset('storage/' . ltrim($storedPath, '/')),
+                            'isImage'    => in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif']),
+                            'keterangan' => trim((string) ($evidenceNotes[$idx] ?? '')),
                         ];
                     }
                 }

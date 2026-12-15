@@ -427,19 +427,22 @@
                             </label>
 
                             <template x-if="form.evidence.length > 0">
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <div class="space-y-2">
                                     <template x-for="(ev, eIdx) in form.evidence" :key="eIdx">
-                                        <div class="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-white border border-[#E2E8F0]">
-                                            <div class="flex items-center gap-2 min-w-0">
+                                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-2.5 rounded-lg bg-white border border-[#E2E8F0]">
+                                            <div class="flex items-center gap-2 min-w-0 sm:w-1/2">
                                                 <template x-if="ev.isImage">
-                                                    <img :src="ev.url" class="w-8 h-8 rounded object-cover border border-slate-200 shrink-0">
+                                                    <img :src="ev.url" class="w-9 h-9 rounded object-cover border border-slate-200 shrink-0">
                                                 </template>
                                                 <template x-if="!ev.isImage">
-                                                    <div class="w-8 h-8 rounded bg-rose-50 text-[#8F0A0D] flex items-center justify-center text-[10px] font-bold shrink-0">DOC</div>
+                                                    <div class="w-9 h-9 rounded bg-rose-50 text-[#8F0A0D] flex items-center justify-center text-[10px] font-bold shrink-0">DOC</div>
                                                 </template>
                                                 <span class="text-xs font-semibold text-[#1E293B] truncate" x-text="ev.name"></span>
                                             </div>
-                                            <button type="button" @click="removeEvidence(eIdx)" class="text-[11px] font-bold text-rose-600 hover:underline shrink-0 cursor-pointer">Hapus</button>
+                                            <div class="flex items-center gap-2 flex-1">
+                                                <input type="text" x-model="ev.keterangan" placeholder="Keterangan evidence (opsional)..." class="w-full px-2.5 py-1.5 bg-[#F8FAFC] border border-[#CBD5E1] rounded-lg text-xs text-[#1E293B] outline-none focus:bg-white focus:border-[#8F0A0D]">
+                                                <button type="button" @click="removeEvidence(eIdx)" class="text-[11px] font-bold text-rose-600 hover:underline shrink-0 cursor-pointer">Hapus</button>
+                                            </div>
                                         </div>
                                     </template>
                                 </div>
@@ -876,7 +879,7 @@
                 files.forEach(file => {
                     const url = URL.createObjectURL(file);
                     const isImage = (file.type || '').startsWith('image/');
-                    this.form.evidence.push({ name: file.name, url, isImage, file });
+                    this.form.evidence.push({ name: file.name, url, isImage, keterangan: '', file });
                 });
                 event.target.value = '';
             },
@@ -961,8 +964,9 @@
                     (this.form.evidence || []).forEach(ev => {
                         if (ev.file) {
                             fd.append('evidence_files[]', ev.file);
+                            fd.append('evidence_notes[]', ev.keterangan || '');
                         } else if (ev.path || ev.url) {
-                            existingEv.push({ name: ev.name, path: ev.path || '', url: ev.url || '', isImage: !!ev.isImage });
+                            existingEv.push({ name: ev.name, path: ev.path || '', url: ev.url || '', isImage: !!ev.isImage, keterangan: ev.keterangan || '' });
                         }
                     });
                     fd.append('existing_evidence', JSON.stringify(existingEv));
