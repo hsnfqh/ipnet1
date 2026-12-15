@@ -209,14 +209,13 @@
                         <strong style="font-size:12pt; color:#8F0A0D;">IPNET</strong>
                     @endif
                 </td>
-                <td style="width: 56%; text-align: center; vertical-align: middle;">
+                <td style="width: 52%; text-align: center; vertical-align: middle;">
                     <div class="doc-title">Laporan Aktivitas Engineer On-Site (EOS)</div>
                     <div class="doc-sub-corp">PT IP Network Solusindo &bull; Managed Service Operations</div>
                 </td>
-                <td style="width: 26%; text-align: right; vertical-align: middle; font-size: 6.8pt; color: #334155; line-height: 1.3;">
-                    <div><strong>No. Laporan:</strong> {{ $docNumber }}</div>
+                <td style="width: 30%; text-align: right; vertical-align: middle; font-size: 6.5pt; color: #334155; line-height: 1.3; word-wrap: break-word;">
                     <div><strong>Tanggal:</strong> {{ $tanggalFormatted }}</div>
-                    <div><strong>Customer:</strong> {{ \Illuminate\Support\Str::limit($identitas['customer'] ?? '-', 26) }}</div>
+                    <div><strong>Customer:</strong> {{ $identitas['customer'] ?? '-' }}</div>
                 </td>
             </tr>
         </table>
@@ -279,7 +278,7 @@
                 <tr>
                     <td style="text-align:center;">{{ $idx + 1 }}</td>
                     <td>{{ $it['waktu'] ?? '-' }}</td>
-                    <td>{{ !empty($it['aktivitas']) ? $it['aktivitas'] : ($record['activity'] ?? '-') }}</td>
+                    <td>{!! nl2br(e(!empty($it['aktivitas']) ? $it['aktivitas'] : ($record['activity'] ?? '-'))) !!}</td>
                     <td>{{ !empty($it['perangkat']) ? $it['perangkat'] : '-' }}</td>
                     <td style="text-align:center;"><strong>{{ $it['status'] ?? 'Selesai' }}</strong></td>
                 </tr>

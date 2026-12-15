@@ -525,33 +525,35 @@
                                 <input type="text" x-model="form.activity" required placeholder="Contoh: Preventive Maintenance Switch Access & Monitoring Link WAN" class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#1E293B] outline-none focus:border-[#8F0A0D]">
                             </div>
 
-                            <div class="space-y-2">
+                            <div class="space-y-2.5">
                                 <template x-for="(item, rIdx) in form.rincian" :key="rIdx">
-                                    <div class="p-3 rounded-xl bg-white border border-[#E2E8F0] grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-                                        <div class="sm:col-span-2">
-                                            <label class="block text-[10px] font-bold text-[#64748B] mb-1">Waktu</label>
-                                            <input type="time" x-model="item.waktu" class="w-full px-2.5 py-1.5 border border-[#CBD5E1] rounded-lg text-xs outline-none focus:border-[#8F0A0D]">
+                                    <div class="p-3.5 rounded-xl bg-white border border-[#E2E8F0] space-y-2.5">
+                                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                                            <div class="sm:col-span-3">
+                                                <label class="block text-[10px] font-bold text-[#64748B] mb-1">Waktu</label>
+                                                <input type="time" x-model="item.waktu" class="w-full px-2.5 py-1.5 border border-[#CBD5E1] rounded-lg text-xs outline-none focus:border-[#8F0A0D]">
+                                            </div>
+                                            <div class="sm:col-span-5">
+                                                <label class="block text-[10px] font-bold text-[#64748B] mb-1">Perangkat / Area</label>
+                                                <input type="text" x-model="item.perangkat" placeholder="Contoh: Core Switch / Firewall" class="w-full px-2.5 py-1.5 border border-[#CBD5E1] rounded-lg text-xs outline-none focus:border-[#8F0A0D]">
+                                            </div>
+                                            <div class="sm:col-span-3">
+                                                <label class="block text-[10px] font-bold text-[#64748B] mb-1">Status</label>
+                                                <select x-model="item.status" class="w-full px-2 py-1.5 border border-[#CBD5E1] rounded-lg text-xs bg-white outline-none focus:border-[#8F0A0D]">
+                                                    <option value="Selesai">Selesai</option>
+                                                    <option value="In Progress">In Progress</option>
+                                                    <option value="Pending">Pending</option>
+                                                </select>
+                                            </div>
+                                            <div class="sm:col-span-1 flex justify-end">
+                                                <button type="button" @click="removeActivityRow(rIdx)" x-show="form.rincian.length > 1" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition cursor-pointer" title="Hapus Baris">
+                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                                </button>
+                                            </div>
                                         </div>
-                                        <div class="sm:col-span-5">
+                                        <div>
                                             <label class="block text-[10px] font-bold text-[#64748B] mb-1">Uraian Aktivitas</label>
-                                            <input type="text" x-model="item.aktivitas" placeholder="Deskripsi tindakan teknis..." class="w-full px-2.5 py-1.5 border border-[#CBD5E1] rounded-lg text-xs outline-none focus:border-[#8F0A0D]">
-                                        </div>
-                                        <div class="sm:col-span-2">
-                                            <label class="block text-[10px] font-bold text-[#64748B] mb-1">Perangkat</label>
-                                            <input type="text" x-model="item.perangkat" placeholder="Switch / FW" class="w-full px-2.5 py-1.5 border border-[#CBD5E1] rounded-lg text-xs outline-none focus:border-[#8F0A0D]">
-                                        </div>
-                                        <div class="sm:col-span-2">
-                                            <label class="block text-[10px] font-bold text-[#64748B] mb-1">Status</label>
-                                            <select x-model="item.status" class="w-full px-2 py-1.5 border border-[#CBD5E1] rounded-lg text-xs bg-white outline-none focus:border-[#8F0A0D]">
-                                                <option value="Selesai">Selesai</option>
-                                                <option value="In Progress">In Progress</option>
-                                                <option value="Pending">Pending</option>
-                                            </select>
-                                        </div>
-                                        <div class="sm:col-span-1 flex justify-end">
-                                            <button type="button" @click="removeActivityRow(rIdx)" x-show="form.rincian.length > 1" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition cursor-pointer" title="Hapus Baris">
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                            </button>
+                                            <textarea x-model="item.aktivitas" rows="3" placeholder="Tuliskan narasi / detail tindakan teknis yang dilakukan di lokasi..." class="w-full px-3 py-2 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] leading-relaxed outline-none focus:bg-white focus:border-[#8F0A0D]"></textarea>
                                         </div>
                                     </div>
                                 </template>
@@ -602,41 +604,6 @@
                             <div>
                                 <label class="block text-[11px] font-bold text-[#334155] mb-1">Catatan Tambahan / Hasil Akhir</label>
                                 <textarea x-model="form.notes" rows="2" placeholder="Catatan hasil pemeriksaan atau tindak lanjut..." class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D]"></textarea>
-                            </div>
-                        </div>
-
-                        {{-- BAGIAN 04: TANDA TANGAN DIGITAL EOS --}}
-                        <div class="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3">
-                            <div class="flex items-center justify-between border-b border-[#E2E8F0] pb-2.5">
-                                <div class="flex items-center gap-2">
-                                    <span class="w-6 h-6 rounded-lg bg-[#8F0A0D] text-white text-[11px] font-bold flex items-center justify-center">04</span>
-                                    <div>
-                                        <h4 class="text-xs font-bold text-[#0F172A] uppercase tracking-wider">Tanda Tangan Digital (EOS)</h4>
-                                        <p class="text-[11px] text-[#64748B]">Bubuhkan tanda tangan sebagai validasi laporan aktivitas harian</p>
-                                    </div>
-                                </div>
-                                <button type="button" @click="clearSignature()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-slate-600 border border-[#CBD5E1] hover:bg-slate-100 transition cursor-pointer">
-                                    Bersihkan TTD
-                                </button>
-                            </div>
-
-                            <div class="rounded-xl border border-dashed border-[#CBD5E1] bg-white p-2">
-                                <canvas x-ref="sigCanvas"
-                                        width="640"
-                                        height="150"
-                                        @mousedown="startSig($event)"
-                                        @mousemove="drawSig($event)"
-                                        @mouseup="endSig()"
-                                        @mouseleave="endSig()"
-                                        @touchstart.prevent="startSig($event)"
-                                        @touchmove.prevent="drawSig($event)"
-                                        @touchend="endSig()"
-                                        class="w-full h-[140px] cursor-crosshair touch-none rounded-lg"></canvas>
-                            </div>
-                            <div class="flex items-center justify-between text-[11px]">
-                                <span class="text-[#64748B]">Tanda tangan menggunakan mouse atau sentuhan layar.</span>
-                                <span :class="hasSignature ? 'text-emerald-700 font-bold' : 'text-amber-700 font-semibold'"
-                                      x-text="hasSignature ? '✓ Tanda tangan sudah dibubuhkan' : 'Belum ditandatangani'"></span>
                             </div>
                         </div>
 
@@ -1198,6 +1165,9 @@
                     let sigDataUrl = '';
                     if (this.hasSignature && this.$refs.sigCanvas) {
                         sigDataUrl = this.$refs.sigCanvas.toDataURL('image/png');
+                    } else if (this.editingId) {
+                        const existingRow = (this.rows || []).find(r => r.id === this.editingId);
+                        sigDataUrl = existingRow?.signature || '';
                     }
 
                     const fd = new FormData();
