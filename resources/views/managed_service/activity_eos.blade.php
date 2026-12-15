@@ -44,7 +44,7 @@
                         <div class="flex items-center gap-2 mb-1.5">
                             <span class="w-1.5 h-1.5 rounded-full bg-[#8F0A0D] inline-block"></span>
                             <span class="text-[10.5px] font-bold text-[#8F0A0D] uppercase tracking-widest">
-                                MANAGED SERVICE &bull; PROTOTYPE
+                                MANAGED SERVICE &bull; ENGINEER ON-SITE
                             </span>
                         </div>
                         <h1 class="text-[20px] font-bold text-[#0F172A] leading-snug">
@@ -56,13 +56,6 @@
                     </div>
 
                     <div class="shrink-0 flex flex-wrap items-center gap-2.5">
-                        <span class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-[11.5px] font-bold">
-                            <svg class="w-3.5 h-3.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                            </svg>
-                            Mode Prototipe
-                        </span>
-
                         <button type="button"
                                 @click="openInputModal()"
                                 class="btn-ipnet-gradient px-5 py-2.5 rounded-xl font-bold text-[12.5px] flex items-center gap-2 transition-all cursor-pointer shadow-md whitespace-nowrap">
@@ -136,7 +129,7 @@
                                             </div>
                                             <p class="text-sm font-bold text-[#1E293B]">Belum ada data Activity EOS</p>
                                             <p class="text-xs text-[#64748B] leading-relaxed">
-                                                Halaman ini dalam tahap prototipe UI dan belum terhubung ke database. Klik <strong>Input Aktivitas</strong> untuk menguji pengisian identitas, rincian aktivitas, evidence, dan tanda tangan.
+                                                Klik tombol <strong>Input Aktivitas</strong> untuk mencatat aktivitas harian Engineer On-Site, evidence dokumentasi, dan tanda tangan digital.
                                             </p>
                                         </div>
                                     </td>
@@ -210,7 +203,7 @@
                 {{-- Fixed Header --}}
                 <div class="px-6 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between shrink-0">
                     <div>
-                        <span class="block text-[10px] font-bold uppercase tracking-wider text-[#8F0A0D]">FORMULIR LAPORAN HARIAN EOS &bull; PROTOTYPE</span>
+                        <span class="block text-[10px] font-bold uppercase tracking-wider text-[#8F0A0D]">FORMULIR LAPORAN HARIAN EOS</span>
                         <h3 class="text-[16px] font-bold text-[#0F172A]" x-text="editingId ? 'Edit Aktivitas Engineer On-Site (EOS)' : 'Input Aktivitas Engineer On-Site (EOS)'"></h3>
                     </div>
                     <button type="button" @click="isInputModalOpen = false" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition cursor-pointer">
@@ -482,7 +475,7 @@
                             <div class="flex items-center justify-between text-[11px]">
                                 <span class="text-[#64748B]">Tanda tangan menggunakan mouse atau sentuhan layar.</span>
                                 <span :class="hasSignature ? 'text-emerald-700 font-bold' : 'text-amber-700 font-semibold'"
-                                      x-text="hasSignature ? '✓ Tanda tangan sudah dibubuhkan' : 'Belum ditandatangani (opsional pada prototipe)'"></span>
+                                      x-text="hasSignature ? '✓ Tanda tangan sudah dibubuhkan' : 'Belum ditandatangani'"></span>
                             </div>
                         </div>
 
@@ -493,9 +486,9 @@
                         <button type="button" @click="isInputModalOpen = false" class="px-4 py-2 rounded-xl text-xs font-bold text-[#334155] bg-white border border-[#CBD5E1] hover:bg-slate-100 transition cursor-pointer">
                             Batal
                         </button>
-                        <button type="submit" class="btn-ipnet-gradient px-5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm">
+                        <button type="submit" :disabled="isSaving" class="btn-ipnet-gradient px-5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-60">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                            <span x-text="editingId ? 'Simpan Perubahan' : 'Simpan Aktivitas EOS'"></span>
+                            <span x-text="isSaving ? 'Menyimpan...' : (editingId ? 'Simpan Perubahan' : 'Simpan Aktivitas EOS')"></span>
                         </button>
                     </div>
                 </form>
@@ -647,12 +640,14 @@
             isDocModalOpen: false,
             selectedDocRow: null,
             editingId: null,
+            isSaving: false,
             hasSignature: false,
             isDrawing: false,
             form: {
                 tanggal: todayIso,
                 start: '09:00',
                 finish: '17:00',
+                project_id: null,
                 activity: '',
                 notes: '',
                 identitas: {
@@ -724,6 +719,7 @@
                     tanggal: todayIso,
                     start: '09:00',
                     finish: '17:00',
+                    project_id: null,
                     activity: '',
                     notes: '',
                     identitas: {
@@ -764,6 +760,7 @@
                     tanggal: row.tanggal || todayIso,
                     start: row.start || '09:00',
                     finish: row.finish || '17:00',
+                    project_id: row.project_id || null,
                     activity: row.activity || '',
                     notes: row.notes || '',
                     identitas: {
@@ -804,18 +801,34 @@
                 });
             },
 
-            deleteRow(row) {
+            async deleteRow(row) {
                 if (!row) return;
                 if (!confirm('Hapus aktivitas EOS "' + (row.activity || 'ini') + '"?')) return;
-                this.rows = (this.rows || []).filter(r => r.id !== row.id);
-                if (this.selectedDocRow && this.selectedDocRow.id === row.id) {
-                    this.isDocModalOpen = false;
-                    this.selectedDocRow = null;
+                try {
+                    const res = await fetch(`{{ url('/engineer/activity-eos') }}/${row.id}`, {
+                        method: 'DELETE',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                        },
+                    });
+                    if (res.ok) {
+                        this.rows = (this.rows || []).filter(r => r.id !== row.id);
+                        if (this.selectedDocRow && this.selectedDocRow.id === row.id) {
+                            this.isDocModalOpen = false;
+                            this.selectedDocRow = null;
+                        }
+                    } else {
+                        alert('Gagal menghapus data Activity EOS.');
+                    }
+                } catch (err) {
+                    alert('Terjadi gangguan jaringan saat menghapus data.');
                 }
             },
 
             selectProject(proj) {
                 if (!proj) return;
+                this.form.project_id = proj.id || null;
                 this.form.identitas.nama_project = proj.name || '';
                 this.form.identitas.customer = proj.client || '';
                 this.form.identitas.site_lokasi = proj.location || '';
@@ -847,7 +860,7 @@
                 files.forEach(file => {
                     const url = URL.createObjectURL(file);
                     const isImage = (file.type || '').startsWith('image/');
-                    this.form.evidence.push({ name: file.name, url, isImage });
+                    this.form.evidence.push({ name: file.name, url, isImage, file });
                 });
                 event.target.value = '';
             },
@@ -903,38 +916,80 @@
                 this.hasSignature = false;
             },
 
-            submitPrototypeActivity() {
-                let sigDataUrl = null;
-                if (this.hasSignature && this.$refs.sigCanvas) {
-                    sigDataUrl = this.$refs.sigCanvas.toDataURL('image/png');
-                }
-                const payload = {
-                    id: this.editingId || Date.now(),
-                    tanggal: this.form.tanggal,
-                    start: this.form.start,
-                    finish: this.form.finish,
-                    activity: this.form.activity,
-                    notes: this.form.notes,
-                    identitas: {
+            async submitPrototypeActivity() {
+                if (this.isSaving) return;
+                this.isSaving = true;
+                try {
+                    let sigDataUrl = '';
+                    if (this.hasSignature && this.$refs.sigCanvas) {
+                        sigDataUrl = this.$refs.sigCanvas.toDataURL('image/png');
+                    }
+
+                    const fd = new FormData();
+                    fd.append('tanggal', this.form.tanggal || '');
+                    fd.append('start', this.form.start || '');
+                    fd.append('finish', this.form.finish || '');
+                    fd.append('activity', this.form.activity || '');
+                    if (this.form.project_id) {
+                        fd.append('project_id', String(this.form.project_id));
+                    }
+                    fd.append('notes', this.form.notes || '');
+                    fd.append('signature', sigDataUrl);
+                    fd.append('identitas', JSON.stringify({
                         ...this.form.identitas,
                         jenis_aktivitas: { ...(this.form.identitas?.jenis_aktivitas || {}) },
-                    },
-                    rincian: this.form.rincian.map(r => ({ ...r })),
-                    evidence: this.form.evidence.map(ev => ({ ...ev })),
-                    signature: sigDataUrl,
-                };
-                if (this.editingId) {
-                    const idx = this.rows.findIndex(r => r.id === this.editingId);
-                    if (idx !== -1) {
-                        this.rows.splice(idx, 1, payload);
-                    } else {
-                        this.rows.unshift(payload);
+                    }));
+                    fd.append('rincian', JSON.stringify(this.form.rincian || []));
+
+                    const existingEv = [];
+                    (this.form.evidence || []).forEach(ev => {
+                        if (ev.file) {
+                            fd.append('evidence_files[]', ev.file);
+                        } else if (ev.path || ev.url) {
+                            existingEv.push({ name: ev.name, path: ev.path || '', url: ev.url || '', isImage: !!ev.isImage });
+                        }
+                    });
+                    fd.append('existing_evidence', JSON.stringify(existingEv));
+
+                    let endpoint = `{{ route('engineer.activity_eos.store') }}`;
+                    if (this.editingId) {
+                        endpoint = `{{ url('/engineer/activity-eos') }}/${this.editingId}`;
+                        fd.append('_method', 'PUT');
                     }
-                } else {
-                    this.rows.unshift(payload);
+
+                    const res = await fetch(endpoint, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                        },
+                        body: fd,
+                    });
+
+                    const json = await res.json();
+                    if (!res.ok || !json.success) {
+                        alert(json.message || 'Gagal menyimpan Activity EOS. Pastikan semua field wajib terisi.');
+                        return;
+                    }
+
+                    if (this.editingId) {
+                        const idx = this.rows.findIndex(r => r.id === this.editingId);
+                        if (idx !== -1) {
+                            this.rows.splice(idx, 1, json.record);
+                        } else {
+                            this.rows.unshift(json.record);
+                        }
+                    } else {
+                        this.rows.unshift(json.record);
+                    }
+
+                    this.editingId = null;
+                    this.isInputModalOpen = false;
+                } catch (err) {
+                    alert('Terjadi gangguan jaringan saat menyimpan Activity EOS.');
+                } finally {
+                    this.isSaving = false;
                 }
-                this.editingId = null;
-                this.isInputModalOpen = false;
             },
 
             openDocumentModal(row) {

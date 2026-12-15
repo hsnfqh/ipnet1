@@ -6077,13 +6077,69 @@ class ManagedServiceController extends Controller
         return response()->stream($callback, 200, $headers);
     }
 
+    private function ensureEosTableExists(): void
+    {
+        if (!Schema::hasTable('eos_activities')) {
+            Schema::create('eos_activities', function (\Illuminate\Database\Schema\Blueprint $table) {
+                $table->id();
+                $table->unsignedBigInteger('user_id')->nullable()->index();
+                $table->unsignedBigInteger('project_id')->nullable()->index();
+                $table->date('tanggal');
+                $table->string('start_time', 10)->nullable();
+                $table->string('finish_time', 10)->nullable();
+                $table->string('activity');
+                $table->json('identitas')->nullable();
+                $table->json('rincian')->nullable();
+                $table->json('evidence')->nullable();
+                $table->text('notes')->nullable();
+                $table->longText('signature')->nullable();
+                $table->timestamps();
+            });
+        }
+    }
+
+    private function formatEosRecord(object $row): array
+    {
+        $identitas = is_string($row->identitas) ? json_decode($row->identitas, true) : (array) ($row->identitas ?? []);
+        $rincian   = is_string($row->rincian) ? json_decode($row->rincian, true) : (array) ($row->rincian ?? []);
+        $evidence  = is_string($row->evidence) ? json_decode($row->evidence, true) : (array) ($row->evidence ?? []);
+
+        return [
+            'id'         => (int) $row->id,
+            'user_id'    => $row->user_id ? (int) $row->user_id : null,
+            'project_id' => $row->project_id ? (int) $row->project_id : null,
+            'tanggal'    => $row->tanggal ? (string) $row->tanggal : '',
+            'start'      => $row->start_time ? (string) $row->start_time : '',
+            'finish'     => $row->finish_time ? (string) $row->finish_time : '',
+            'activity'   => (string) ($row->activity ?? ''),
+            'notes'      => (string) ($row->notes ?? ''),
+            'identitas'  => $identitas ?: [],
+            'rincian'    => $rincian ?: [],
+            'evidence'   => $evidence ?: [],
+            'signature'  => $row->signature ?: null,
+        ];
+    }
+
     /**
-     * Halaman Prototipe Activity EOS (Managed Service & Engineer)
+     * Halaman Activity EOS (Managed Service & Engineer)
      */
     public function activityEos()
     {
-        $activities = [];
+        $this->ensureEosTableExists();
         $authUser = auth()->user();
+
+        $isManagerialOrMs = $authUser && (
+            \App\Helpers\ScopeHelper::isExecutive($authUser)
+            || \App\Helpers\ScopeHelper::isTeamLeader($authUser)
+            || \App\Helpers\ScopeHelper::isMaintenance($authUser)
+            || \App\Helpers\ScopeHelper::isPmo($authUser)
+        );
+
+        $eosQuery = \Illuminate\Support\Facades\DB::table('eos_activities')->orderByDesc('tanggal')->orderByDesc('id');
+        if ($authUser && !$isManagerialOrMs) {
+            $eosQuery->where('user_id', (int) $authUser->id);
+        }
+        $activities = $eosQuery->get()->map(fn($r) => $this->formatEosRecord($r))->values()->all();
 
         $eosEngineers = User::where('status', 'Active')
             ->where(function ($q) {
@@ -6097,13 +6153,6 @@ class ManagedServiceController extends Controller
             ->whereDoesntHave('roles', fn($r) => $r->whereIn('name', ['Director', 'Direktur', 'Finance', 'Finance / Accounting', 'Admin Support']))
             ->orderBy('name')
             ->get(['id', 'name', 'position']);
-
-        $isManagerialOrMs = $authUser && (
-            \App\Helpers\ScopeHelper::isExecutive($authUser)
-            || \App\Helpers\ScopeHelper::isTeamLeader($authUser)
-            || \App\Helpers\ScopeHelper::isMaintenance($authUser)
-            || \App\Helpers\ScopeHelper::isPmo($authUser)
-        );
 
         $projectQuery = Project::with('clientModel')
             ->whereNotIn('name', ['DAY OFF', 'Day Off', 'Day Off / Cuti', 'CUTI', 'Cuti']);
@@ -6161,5 +6210,144 @@ class ManagedServiceController extends Controller
         })->values();
 
         return view('managed_service.activity_eos', compact('activities', 'eosEngineers', 'projects'));
+    }
+
+    public function storeEosActivity(Request $request)
+    {
+        $this->ensureEosTableExists();
+
+        $validated = $request->validate([
+            'tanggal'          => 'required|date',
+            'start'            => 'nullable|string|max:10',
+            'finish'           => 'nullable|string|max:10',
+            'activity'         => 'required|string|max:255',
+            'project_id'       => 'nullable|integer',
+            'identitas'        => 'nullable|string',
+            'rincian'          => 'nullable|string',
+            'notes'            => 'nullable|string',
+            'signature'        => 'nullable|string',
+            'evidence_files'   => 'nullable|array|max:10',
+            'evidence_files.*' => FileUploadHelper::fileValidationRule(10240, ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx']),
+        ]);
+
+        $evidenceList = [];
+        if ($request->hasFile('evidence_files')) {
+            foreach ((array) $request->file('evidence_files') as $file) {
+                if ($file && $file->isValid()) {
+                    $storedPath = FileUploadHelper::storePublicly($file, 'eos_evidence');
+                    if ($storedPath) {
+                        $ext = strtolower((string) $file->getClientOriginalExtension());
+                        $evidenceList[] = [
+                            'name'    => $file->getClientOriginalName() ?: basename($storedPath),
+                            'path'    => ltrim($storedPath, '/'),
+                            'url'     => asset('storage/' . ltrim($storedPath, '/')),
+                            'isImage' => in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif']),
+                        ];
+                    }
+                }
+            }
+        }
+
+        $now = now();
+        $id = \Illuminate\Support\Facades\DB::table('eos_activities')->insertGetId([
+            'user_id'     => auth()->id(),
+            'project_id'  => !empty($validated['project_id']) ? (int) $validated['project_id'] : null,
+            'tanggal'     => $validated['tanggal'],
+            'start_time'  => $validated['start'] ?? null,
+            'finish_time' => $validated['finish'] ?? null,
+            'activity'    => $validated['activity'],
+            'identitas'   => $validated['identitas'] ?? json_encode([]),
+            'rincian'     => $validated['rincian'] ?? json_encode([]),
+            'evidence'    => json_encode($evidenceList),
+            'notes'       => $validated['notes'] ?? null,
+            'signature'   => $validated['signature'] ?? null,
+            'created_at'  => $now,
+            'updated_at'  => $now,
+        ]);
+
+        $row = \Illuminate\Support\Facades\DB::table('eos_activities')->where('id', $id)->first();
+
+        return response()->json([
+            'success' => true,
+            'record'  => $this->formatEosRecord($row),
+        ]);
+    }
+
+    public function updateEosActivity(Request $request, $id)
+    {
+        $this->ensureEosTableExists();
+        $existing = \Illuminate\Support\Facades\DB::table('eos_activities')->where('id', (int) $id)->first();
+        if (!$existing) {
+            return response()->json(['success' => false, 'message' => 'Data tidak ditemukan.'], 404);
+        }
+
+        $validated = $request->validate([
+            'tanggal'           => 'required|date',
+            'start'             => 'nullable|string|max:10',
+            'finish'            => 'nullable|string|max:10',
+            'activity'          => 'required|string|max:255',
+            'project_id'        => 'nullable|integer',
+            'identitas'         => 'nullable|string',
+            'rincian'           => 'nullable|string',
+            'notes'             => 'nullable|string',
+            'signature'         => 'nullable|string',
+            'existing_evidence' => 'nullable|string',
+            'evidence_files'    => 'nullable|array|max:10',
+            'evidence_files.*'  => FileUploadHelper::fileValidationRule(10240, ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx']),
+        ]);
+
+        $keptEvidence = [];
+        if (!empty($validated['existing_evidence'])) {
+            $decoded = json_decode($validated['existing_evidence'], true);
+            if (is_array($decoded)) {
+                $keptEvidence = $decoded;
+            }
+        }
+
+        if ($request->hasFile('evidence_files')) {
+            foreach ((array) $request->file('evidence_files') as $file) {
+                if ($file && $file->isValid()) {
+                    $storedPath = FileUploadHelper::storePublicly($file, 'eos_evidence');
+                    if ($storedPath) {
+                        $ext = strtolower((string) $file->getClientOriginalExtension());
+                        $keptEvidence[] = [
+                            'name'    => $file->getClientOriginalName() ?: basename($storedPath),
+                            'path'    => ltrim($storedPath, '/'),
+                            'url'     => asset('storage/' . ltrim($storedPath, '/')),
+                            'isImage' => in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif']),
+                        ];
+                    }
+                }
+            }
+        }
+
+        \Illuminate\Support\Facades\DB::table('eos_activities')->where('id', (int) $id)->update([
+            'project_id'  => !empty($validated['project_id']) ? (int) $validated['project_id'] : null,
+            'tanggal'     => $validated['tanggal'],
+            'start_time'  => $validated['start'] ?? null,
+            'finish_time' => $validated['finish'] ?? null,
+            'activity'    => $validated['activity'],
+            'identitas'   => $validated['identitas'] ?? json_encode([]),
+            'rincian'     => $validated['rincian'] ?? json_encode([]),
+            'evidence'    => json_encode(array_values($keptEvidence)),
+            'notes'       => $validated['notes'] ?? null,
+            'signature'   => $validated['signature'] ?? null,
+            'updated_at'  => now(),
+        ]);
+
+        $row = \Illuminate\Support\Facades\DB::table('eos_activities')->where('id', (int) $id)->first();
+
+        return response()->json([
+            'success' => true,
+            'record'  => $this->formatEosRecord($row),
+        ]);
+    }
+
+    public function destroyEosActivity($id)
+    {
+        $this->ensureEosTableExists();
+        \Illuminate\Support\Facades\DB::table('eos_activities')->where('id', (int) $id)->delete();
+
+        return response()->json(['success' => true]);
     }
 }
