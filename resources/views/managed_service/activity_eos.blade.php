@@ -233,7 +233,12 @@
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
                                     <label class="block text-[11px] font-bold text-[#334155] mb-1">Nama Engineer On-Site (EOS) <span class="text-[#8F0A0D]">*</span></label>
-                                    <input type="text" x-model="form.identitas.engineer_pic" required placeholder="Nama lengkap Engineer EOS" class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D]">
+                                    <select x-model="form.identitas.engineer_pic" required class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D] cursor-pointer">
+                                        <option value="">-- Pilih Nama Engineer --</option>
+                                        @foreach($eosEngineers ?? [] as $eng)
+                                            <option value="{{ $eng->name }}">{{ $eng->name }}{{ $eng->position ? ' (' . $eng->position . ')' : '' }}</option>
+                                        @endforeach
+                                    </select>
                                 </div>
                                 <div>
                                     <label class="block text-[11px] font-bold text-[#334155] mb-1">Customer / Klien <span class="text-[#8F0A0D]">*</span></label>
@@ -247,8 +252,13 @@
                                     <input type="text" x-model="form.identitas.site_lokasi" placeholder="Contoh: Gedung Pusat Lt. 5 / Data Center" class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D]">
                                 </div>
                                 <div>
-                                    <label class="block text-[11px] font-bold text-[#334155] mb-1">No. SPK / Kontrak / Tiket</label>
-                                    <input type="text" x-model="form.identitas.no_spk_contract" placeholder="Contoh: SPK-001 / CM-PROJ-..." class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D]">
+                                    <label class="block text-[11px] font-bold text-[#334155] mb-1">Nama Project</label>
+                                    <select x-model="form.identitas.nama_project" @change="onProjectChange($event.target.value)" class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D] cursor-pointer">
+                                        <option value="">-- Pilih Nama Project --</option>
+                                        @foreach($projects ?? [] as $proj)
+                                            <option value="{{ $proj->name }}">{{ $proj->name }}</option>
+                                        @endforeach
+                                    </select>
                                 </div>
                             </div>
 
@@ -482,7 +492,11 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                            <span class="block text-[10px] font-bold text-[#64748B] uppercase">Nama Project</span>
+                            <span class="font-bold text-[#0F172A] mt-0.5 block" x-text="selectedDocRow?.identitas?.nama_project || '—'"></span>
+                        </div>
                         <div class="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
                             <span class="block text-[10px] font-bold text-[#64748B] uppercase">Jenis Aktivitas</span>
                             <span class="font-bold text-[#0F172A] mt-0.5 block" x-text="formatJenisAktivitas(selectedDocRow?.identitas?.jenis_aktivitas)"></span>
@@ -571,6 +585,7 @@
             searchQuery: '',
             filterDate: '',
             rows: @json($activities ?? []),
+            projectList: @json($projects ?? []),
             isInputModalOpen: false,
             isDocModalOpen: false,
             selectedDocRow: null,
@@ -586,7 +601,7 @@
                     engineer_pic: @json(auth()->user()?->name ?? ''),
                     customer: '',
                     site_lokasi: '',
-                    no_spk_contract: '',
+                    nama_project: '',
                     pic_customer: '',
                     jenis_aktivitas: {
                         monitoring: false,
@@ -647,7 +662,7 @@
                         engineer_pic: @json(auth()->user()?->name ?? ''),
                         customer: '',
                         site_lokasi: '',
-                        no_spk_contract: '',
+                        nama_project: '',
                         pic_customer: '',
                         jenis_aktivitas: {
                             monitoring: false,
@@ -666,6 +681,14 @@
                 this.hasSignature = false;
                 this.isInputModalOpen = true;
                 this.$nextTick(() => this.clearSignature());
+            },
+
+            onProjectChange(projectName) {
+                if (!projectName) return;
+                const found = (this.projectList || []).find(p => p.name === projectName);
+                if (found && found.client && !this.form.identitas.customer) {
+                    this.form.identitas.customer = found.client;
+                }
             },
 
             addActivityRow() {

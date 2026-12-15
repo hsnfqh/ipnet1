@@ -6080,6 +6080,23 @@ class ManagedServiceController extends Controller
     {
         $activities = [];
 
-        return view('managed_service.activity_eos', compact('activities'));
+        $eosEngineers = User::where('status', 'Active')
+            ->where(function ($q) {
+                $q->whereNotNull('division_id')
+                  ->orWhereHas('roles', fn($r) => $r->whereIn('name', [
+                      'Engineer', 'Field Engineer', 'Field Support', 'Field Support (EOS)',
+                      'Network Engineer', 'Security Engineer', 'System Engineer', 'Technical Support',
+                      'Maintenance', 'Lead Maintenance', 'Managed Service', 'Lead Engineer',
+                  ]));
+            })
+            ->whereDoesntHave('roles', fn($r) => $r->whereIn('name', ['Director', 'Direktur', 'Finance', 'Finance / Accounting', 'Admin Support']))
+            ->orderBy('name')
+            ->get(['id', 'name', 'position']);
+
+        $projects = Project::whereNotIn('name', ['DAY OFF', 'Day Off', 'Day Off / Cuti', 'CUTI', 'Cuti'])
+            ->orderBy('name')
+            ->get(['id', 'name', 'client']);
+
+        return view('managed_service.activity_eos', compact('activities', 'eosEngineers', 'projects'));
     }
 }
