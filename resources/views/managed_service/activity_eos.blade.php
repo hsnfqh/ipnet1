@@ -114,7 +114,7 @@
                                 <th class="py-3.5 px-4 whitespace-nowrap">Start</th>
                                 <th class="py-3.5 px-4 whitespace-nowrap">Finish</th>
                                 <th class="py-3.5 px-4 min-w-[280px]">Activity</th>
-                                <th class="py-3.5 px-4 text-center whitespace-nowrap w-56">Dokumen &amp; Aksi</th>
+                                <th class="py-3.5 px-4 text-center whitespace-nowrap w-44">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-[#F1F5F9] bg-white">
@@ -154,14 +154,21 @@
                                         <div class="inline-flex items-center justify-center gap-1.5">
                                             <button type="button"
                                                     @click="openDocumentModal(row)"
-                                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11.5px] font-bold bg-rose-50 text-[#8F0A0D] hover:bg-rose-100 border border-rose-200 transition cursor-pointer"
-                                                    title="View Dokumen">
+                                                    class="w-8 h-8 rounded-lg bg-rose-50 text-[#8F0A0D] hover:bg-rose-100 border border-rose-200 inline-flex items-center justify-center transition cursor-pointer"
+                                                    title="Lihat Detail &amp; Dokumen">
                                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
                                                     <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
                                                 </svg>
-                                                View Dokumen
                                             </button>
+                                            <a :href="`{{ url('/engineer/activity-eos') }}/${row.id}/pdf`"
+                                               target="_blank"
+                                               class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 inline-flex items-center justify-center transition cursor-pointer"
+                                               title="Unduh PDF">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                                                </svg>
+                                            </a>
                                             <button type="button"
                                                     @click="openEditModal(row)"
                                                     class="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 inline-flex items-center justify-center transition cursor-pointer"
@@ -616,7 +623,16 @@
                 </div>
 
                 {{-- Fixed Footer --}}
-                <div class="px-6 py-3.5 border-t border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-end gap-2 shrink-0">
+                <div class="px-6 py-3.5 border-t border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-end gap-2.5 shrink-0">
+                    <a x-show="selectedDocRow"
+                       :href="selectedDocRow ? `{{ url('/engineer/activity-eos') }}/${selectedDocRow.id}/pdf` : '#'"
+                       target="_blank"
+                       class="btn-ipnet-gradient px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-sm">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                        </svg>
+                        Unduh PDF
+                    </a>
                     <button type="button" @click="isDocModalOpen = false" class="px-4 py-2 rounded-xl text-xs font-bold text-[#334155] bg-white border border-[#CBD5E1] hover:bg-slate-100 transition cursor-pointer">
                         Tutup
                     </button>

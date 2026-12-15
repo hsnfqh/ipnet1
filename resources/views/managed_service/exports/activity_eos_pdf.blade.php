@@ -1,0 +1,344 @@
+@php
+    $identitas = $record['identitas'] ?? [];
+    $rincian   = $record['rincian'] ?? [];
+    $evidence  = $record['evidence_resolved'] ?? ($record['evidence'] ?? []);
+    $ja        = $identitas['jenis_aktivitas'] ?? [];
+
+    $jenisLabels = [];
+    if (!empty($ja['monitoring'])) $jenisLabels[] = 'Monitoring';
+    if (!empty($ja['pm']))         $jenisLabels[] = 'PM';
+    if (!empty($ja['cm']))         $jenisLabels[] = 'CM';
+    if (!empty($ja['incident']))   $jenisLabels[] = 'Incident';
+    if (!empty($ja['request']))    $jenisLabels[] = 'Request';
+    if (!empty($ja['visit']))      $jenisLabels[] = 'Visit';
+    $jenisText = count($jenisLabels) > 0 ? implode(', ', $jenisLabels) : '-';
+
+    $tanggalFormatted = '-';
+    if (!empty($record['tanggal'])) {
+        try {
+            $tanggalFormatted = \Carbon\Carbon::parse($record['tanggal'])->format('d/m/Y');
+        } catch (\Throwable $e) {
+            $tanggalFormatted = $record['tanggal'];
+        }
+    }
+@endphp
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Laporan Activity EOS - {{ $record['activity'] ?? 'EOS' }} - PT IP Network Solusindo</title>
+    <style>
+        @page {
+            margin-top: 25mm;
+            margin-bottom: 16mm;
+            margin-left: 12mm;
+            margin-right: 12mm;
+            size: a4 portrait;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Helvetica', Arial, sans-serif;
+            font-size: 8.5pt;
+            color: #0F172A;
+            line-height: 1.38;
+            margin: 0;
+            padding: 0;
+        }
+        header.page-header {
+            position: fixed;
+            top: -20mm;
+            left: 0;
+            right: 0;
+            height: 15mm;
+            border-bottom: 1.5px solid #000000;
+            padding-bottom: 3px;
+        }
+        footer.page-footer {
+            position: fixed;
+            bottom: -11mm;
+            left: 0;
+            right: 0;
+            height: 8mm;
+            border-top: 1px solid #CBD5E1;
+            padding-top: 3px;
+            font-size: 7pt;
+            color: #64748B;
+        }
+        .doc-header-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .doc-header-table td {
+            padding: 0;
+            vertical-align: middle;
+        }
+        .doc-logo {
+            max-width: 90px;
+            max-height: 36px;
+        }
+        .doc-title {
+            font-size: 11pt;
+            font-weight: bold;
+            color: #000000;
+            text-transform: uppercase;
+            text-align: center;
+            letter-spacing: 0.3px;
+        }
+        .doc-sub-corp {
+            font-size: 7pt;
+            font-weight: bold;
+            color: #8F0A0D;
+            text-transform: uppercase;
+            text-align: center;
+            margin-top: 2px;
+        }
+        .section-title {
+            font-size: 8.5pt;
+            font-weight: bold;
+            color: #8F0A0D;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            border-bottom: 1px solid #CBD5E1;
+            padding-bottom: 3px;
+            margin: 12px 0 6px 0;
+        }
+        table.info-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 8px;
+        }
+        table.info-table td {
+            border: 1px solid #CBD5E1;
+            padding: 5px 8px;
+            vertical-align: top;
+            font-size: 8pt;
+        }
+        td.lbl {
+            background-color: #F8FAFC;
+            font-weight: bold;
+            color: #334155;
+            width: 18%;
+        }
+        td.val {
+            color: #0F172A;
+            width: 32%;
+        }
+        table.data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+        }
+        table.data-table th {
+            background-color: #1E293B;
+            color: #FFFFFF;
+            font-weight: bold;
+            font-size: 7.8pt;
+            text-transform: uppercase;
+            padding: 6px 8px;
+            border: 1px solid #1E293B;
+            text-align: left;
+        }
+        table.data-table td {
+            border: 1px solid #CBD5E1;
+            padding: 6px 8px;
+            font-size: 8pt;
+            vertical-align: top;
+        }
+        .notes-box {
+            border: 1px solid #CBD5E1;
+            border-left: 3px solid #8F0A0D;
+            background: #F8FAFC;
+            padding: 7px 10px;
+            font-size: 8pt;
+            margin-bottom: 10px;
+        }
+        .evidence-grid {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 12px;
+        }
+        .evidence-grid td {
+            border: 1px solid #E2E8F0;
+            padding: 6px;
+            vertical-align: top;
+            width: 50%;
+            text-align: center;
+            background: #FFFFFF;
+        }
+        .evidence-img {
+            max-width: 100%;
+            max-height: 170px;
+            border: 1px solid #E2E8F0;
+            margin-bottom: 4px;
+        }
+        .sig-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 14px;
+            page-break-inside: avoid;
+        }
+        .sig-table td {
+            border: 1px solid #CBD5E1;
+            padding: 8px 12px;
+            width: 50%;
+            text-align: center;
+            vertical-align: top;
+        }
+        .sig-box {
+            height: 68px;
+            margin: 6px 0;
+        }
+        .sig-img {
+            max-height: 64px;
+            max-width: 180px;
+        }
+    </style>
+</head>
+<body>
+    <header class="page-header">
+        <table class="doc-header-table">
+            <tr>
+                <td style="width: 22%;">
+                    @if(!empty($logoPath))
+                        <img src="{{ $logoPath }}" alt="IPNET" class="doc-logo">
+                    @else
+                        <strong style="font-size:9pt; color:#8F0A0D;">IP NETWORK SOLUSINDO</strong>
+                    @endif
+                </td>
+                <td style="width: 56%;">
+                    <div class="doc-title">Laporan Aktivitas Engineer On-Site (EOS)</div>
+                    <div class="doc-sub-corp">PT IP Network Solusindo &bull; Managed Service Operations</div>
+                </td>
+                <td style="width: 22%; text-align: right; font-size: 7pt; color: #334155;">
+                    <div><strong>No. Dok:</strong> {{ $docNumber }}</div>
+                    <div><strong>Tanggal:</strong> {{ $tanggalFormatted }}</div>
+                </td>
+            </tr>
+        </table>
+    </header>
+
+    <footer class="page-footer">
+        <table style="width:100%; border-collapse:collapse;">
+            <tr>
+                <td style="text-align:left;">PT IP Network Solusindo &bull; Dokumen Resmi Activity EOS</td>
+                <td style="text-align:right;">Dicetak pada {{ $printedAt }} oleh {{ $printedBy }}</td>
+            </tr>
+        </table>
+    </footer>
+
+    <div class="section-title">01. Identitas Kegiatan</div>
+    <table class="info-table">
+        <tr>
+            <td class="lbl">Tanggal</td>
+            <td class="val">{{ $tanggalFormatted }}</td>
+            <td class="lbl">Waktu</td>
+            <td class="val">{{ ($record['start'] ?: '-') . ' - ' . ($record['finish'] ?: '-') }} WIB</td>
+        </tr>
+        <tr>
+            <td class="lbl">Engineer EOS</td>
+            <td class="val"><strong>{{ $identitas['engineer_pic'] ?? '-' }}</strong></td>
+            <td class="lbl">Customer / Klien</td>
+            <td class="val">{{ $identitas['customer'] ?? '-' }}</td>
+        </tr>
+        <tr>
+            <td class="lbl">Nama Project</td>
+            <td class="val">{{ $identitas['nama_project'] ?? '-' }}</td>
+            <td class="lbl">PIC Customer</td>
+            <td class="val">{{ $identitas['pic_customer'] ?? '-' }}</td>
+        </tr>
+        <tr>
+            <td class="lbl">Site / Lokasi</td>
+            <td class="val">{{ $identitas['site_lokasi'] ?? '-' }}</td>
+            <td class="lbl">Jenis Aktivitas</td>
+            <td class="val"><strong>{{ $jenisText }}</strong></td>
+        </tr>
+        <tr>
+            <td class="lbl">Aktivitas Utama</td>
+            <td class="val" colspan="3"><strong>{{ $record['activity'] ?? '-' }}</strong></td>
+        </tr>
+    </table>
+
+    <div class="section-title">02. Rincian Aktivitas</div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th style="width: 6%; text-align:center;">No</th>
+                <th style="width: 12%;">Waktu</th>
+                <th style="width: 44%;">Uraian Aktivitas</th>
+                <th style="width: 22%;">Perangkat / Area</th>
+                <th style="width: 16%; text-align:center;">Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            @forelse($rincian as $idx => $it)
+                <tr>
+                    <td style="text-align:center;">{{ $idx + 1 }}</td>
+                    <td>{{ $it['waktu'] ?? '-' }}</td>
+                    <td>{{ !empty($it['aktivitas']) ? $it['aktivitas'] : ($record['activity'] ?? '-') }}</td>
+                    <td>{{ !empty($it['perangkat']) ? $it['perangkat'] : '-' }}</td>
+                    <td style="text-align:center;"><strong>{{ $it['status'] ?? 'Selesai' }}</strong></td>
+                </tr>
+            @empty
+                <tr>
+                    <td style="text-align:center;">1</td>
+                    <td>{{ $record['start'] ?? '-' }}</td>
+                    <td>{{ $record['activity'] ?? '-' }}</td>
+                    <td>-</td>
+                    <td style="text-align:center;"><strong>Selesai</strong></td>
+                </tr>
+            @endforelse
+        </tbody>
+    </table>
+
+    @if(!empty($record['notes']))
+        <div class="section-title">03. Catatan Tambahan / Hasil Akhir</div>
+        <div class="notes-box">{!! nl2br(e($record['notes'])) !!}</div>
+    @endif
+
+    <div class="section-title">{{ !empty($record['notes']) ? '04' : '03' }}. Dokumentasi &amp; Evidence</div>
+    @if(count($evidence) > 0)
+        <table class="evidence-grid">
+            @foreach(array_chunk($evidence, 2) as $pair)
+                <tr>
+                    @foreach($pair as $ev)
+                        <td>
+                            @if(!empty($ev['isImage']) && !empty($ev['local_path']))
+                                <img src="{{ $ev['local_path'] }}" alt="{{ $ev['name'] ?? 'Evidence' }}" class="evidence-img">
+                            @endif
+                            <div style="font-size:7.5pt; font-weight:bold; color:#334155;">{{ $ev['name'] ?? 'Lampiran' }}</div>
+                        </td>
+                    @endforeach
+                    @if(count($pair) === 1)
+                        <td style="background:#F8FAFC;"></td>
+                    @endif
+                </tr>
+            @endforeach
+        </table>
+    @else
+        <div class="notes-box" style="color:#64748B;">Tidak ada file evidence terlampir.</div>
+    @endif
+
+    <table class="sig-table">
+        <tr>
+            <td>
+                <div style="font-size:7.5pt; font-weight:bold; color:#334155; text-transform:uppercase;">Dibuat Oleh (Engineer On-Site)</div>
+                <div class="sig-box">
+                    @if(!empty($record['signature']))
+                        <img src="{{ $record['signature'] }}" alt="Tanda Tangan EOS" class="sig-img">
+                    @endif
+                </div>
+                <div style="font-weight:bold; font-size:8pt; border-top:1px solid #CBD5E1; padding-top:4px;">
+                    {{ $identitas['engineer_pic'] ?? 'Engineer On-Site' }}
+                </div>
+            </td>
+            <td>
+                <div style="font-size:7.5pt; font-weight:bold; color:#334155; text-transform:uppercase;">Mengetahui (PIC Customer)</div>
+                <div class="sig-box"></div>
+                <div style="font-weight:bold; font-size:8pt; border-top:1px solid #CBD5E1; padding-top:4px;">
+                    {{ !empty($identitas['pic_customer']) ? $identitas['pic_customer'] : 'Customer Representative' }}
+                </div>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>
