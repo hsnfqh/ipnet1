@@ -251,14 +251,50 @@
                                     <label class="block text-[11px] font-bold text-[#334155] mb-1">Site / Lokasi Penugasan</label>
                                     <input type="text" x-model="form.identitas.site_lokasi" placeholder="Contoh: Gedung Pusat Lt. 5 / Data Center" class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D]">
                                 </div>
-                                <div>
+                                <div class="relative" @click.outside="projectDropdownOpen = false">
                                     <label class="block text-[11px] font-bold text-[#334155] mb-1">Nama Project</label>
-                                    <select x-model="form.identitas.nama_project" @change="onProjectChange($event.target.value)" class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D] cursor-pointer">
-                                        <option value="">-- Pilih Nama Project --</option>
-                                        @foreach($projects ?? [] as $proj)
-                                            <option value="{{ $proj->name }}">{{ $proj->name }}</option>
-                                        @endforeach
-                                    </select>
+                                    <button type="button"
+                                            @click="projectDropdownOpen = !projectDropdownOpen; if (projectDropdownOpen) { $nextTick(() => $refs.projectSearchInput?.focus()); }"
+                                            class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-left flex items-center justify-between gap-2 outline-none focus:border-[#8F0A0D] hover:border-slate-400 transition cursor-pointer">
+                                        <span class="truncate"
+                                              :class="form.identitas.nama_project ? 'text-[#1E293B] font-semibold' : 'text-slate-400'"
+                                              x-text="form.identitas.nama_project || '-- Pilih Nama Project --'"></span>
+                                        <span class="flex items-center gap-1 shrink-0">
+                                            <span x-show="form.identitas.nama_project"
+                                                  @click.stop="form.identitas.nama_project = ''"
+                                                  class="text-slate-400 hover:text-rose-600 px-1 text-sm leading-none"
+                                                  title="Hapus pilihan">&times;</span>
+                                            <svg class="w-4 h-4 text-slate-400 transition-transform" :class="projectDropdownOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                                            </svg>
+                                        </span>
+                                    </button>
+
+                                    <div x-show="projectDropdownOpen"
+                                         x-transition.opacity
+                                         class="absolute left-0 right-0 mt-1.5 bg-white border border-[#E2E8F0] rounded-xl shadow-xl z-30 overflow-hidden">
+                                        <div class="p-2 border-b border-[#F1F5F9] bg-[#F8FAFC]">
+                                            <input type="text"
+                                                   x-ref="projectSearchInput"
+                                                   x-model="projectSearch"
+                                                   placeholder="Cari nama project..."
+                                                   class="w-full px-2.5 py-1.5 bg-white border border-[#CBD5E1] rounded-lg text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D]">
+                                        </div>
+                                        <div class="max-h-52 overflow-y-auto divide-y divide-[#F8FAFC]">
+                                            <template x-for="proj in filteredProjects" :key="proj.id">
+                                                <button type="button"
+                                                        @click="selectProject(proj)"
+                                                        class="w-full text-left px-3 py-2 hover:bg-rose-50/70 transition flex flex-col gap-0.5 cursor-pointer"
+                                                        :class="form.identitas.nama_project === proj.name ? 'bg-rose-50 text-[#8F0A0D]' : 'text-[#1E293B]'">
+                                                    <span class="text-xs font-semibold leading-snug break-words" x-text="proj.name"></span>
+                                                    <span x-show="proj.client" class="text-[10.5px] text-[#64748B]" x-text="proj.client"></span>
+                                                </button>
+                                            </template>
+                                            <div x-show="filteredProjects.length === 0" class="px-3 py-4 text-center text-xs text-slate-400 italic">
+                                                Project tidak ditemukan
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
 
@@ -586,6 +622,8 @@
             filterDate: '',
             rows: @json($activities ?? []),
             projectList: @json($projects ?? []),
+            projectDropdownOpen: false,
+            projectSearch: '',
             isInputModalOpen: false,
             isDocModalOpen: false,
             selectedDocRow: null,
@@ -630,6 +668,15 @@
                     const matchDate = !dt || String(r.tanggal || '').startsWith(dt);
                     return matchText && matchDate;
                 });
+            },
+
+            get filteredProjects() {
+                const q = (this.projectSearch || '').trim().toLowerCase();
+                if (!q) return this.projectList || [];
+                return (this.projectList || []).filter(p =>
+                    String(p.name || '').toLowerCase().includes(q)
+                    || String(p.client || '').toLowerCase().includes(q)
+                );
             },
 
             formatDisplayDate(iso) {
@@ -679,8 +726,20 @@
                     evidence: [],
                 };
                 this.hasSignature = false;
+                this.projectDropdownOpen = false;
+                this.projectSearch = '';
                 this.isInputModalOpen = true;
                 this.$nextTick(() => this.clearSignature());
+            },
+
+            selectProject(proj) {
+                if (!proj) return;
+                this.form.identitas.nama_project = proj.name || '';
+                if (proj.client && !this.form.identitas.customer) {
+                    this.form.identitas.customer = proj.client;
+                }
+                this.projectDropdownOpen = false;
+                this.projectSearch = '';
             },
 
             onProjectChange(projectName) {
