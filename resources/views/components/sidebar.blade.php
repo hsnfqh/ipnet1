@@ -166,8 +166,8 @@
     } else {
         $navItems = [
             ['key' => 'dashboard',          'label' => 'Dashboard',          'route' => 'dashboard.engineer'],
-            ['key' => 'tasks',              'label' => 'My Tasks',           'route' => 'tasks.index'],
-            ['key' => 'activities',         'label' => 'Activity Log',       'route' => 'engineer.activity_log.index'],
+            // ['key' => 'tasks',              'label' => 'My Tasks',           'route' => 'tasks.index'],
+            // ['key' => 'activities',         'label' => 'Activity Log',       'route' => 'engineer.activity_log.index'],
             ['key' => 'ms_activity_eos',    'label' => 'Activity EOS',       'route' => 'engineer.activity_eos.index'],
             ['key' => 'schedules',          'label' => 'Work Schedule',      'route' => 'schedules.index'],
             // ['key' => 'digital_signatures', 'label' => 'Digital Signature',  'route' => 'digital_signatures.index'],

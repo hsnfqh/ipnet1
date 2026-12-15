@@ -1084,9 +1084,132 @@ class DashboardController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'client']);
 
+        // Activity EOS milik engineer ini
+        $totalActivityCount = 0;
+        $recentEosActivities = collect([]);
+        if (\Illuminate\Support\Facades\Schema::hasTable('eos_activities')) {
+            $eosQuery = \Illuminate\Support\Facades\DB::table('eos_activities')
+                ->where('user_id', $user->id);
+            $totalActivityCount = (clone $eosQuery)->count();
+            $recentEosActivities = (clone $eosQuery)
+                ->orderByDesc('tanggal')
+                ->orderByDesc('id')
+                ->take(10)
+                ->get()
+                ->map(function ($r) {
+                    $identitas = is_string($r->identitas) ? json_decode($r->identitas, true) : (array) ($r->identitas ?? []);
+                    return [
+                        'id'           => (int) $r->id,
+                        'tanggal'      => (string) ($r->tanggal ?? ''),
+                        'start'        => (string) ($r->start_time ?? ''),
+                        'finish'       => (string) ($r->finish_time ?? ''),
+                        'activity'     => (string) ($r->activity ?? ''),
+                        'customer'     => (string) ($identitas['customer'] ?? ''),
+                        'nama_project' => (string) ($identitas['nama_project'] ?? ''),
+                        'site_lokasi'  => (string) ($identitas['site_lokasi'] ?? ''),
+                    ];
+                });
+        }
+
+        // Work Schedules (Monthly View) terintegrasi milik engineer ini
+        $calendarEvents = [];
+
+        $engineerSchedules = Schedule::with($scheduleRelations)
+            ->where(function ($q) use ($user, $hasScheduleUser) {
+                $q->where('engineer_id', $user->id);
+                if ($hasScheduleUser) {
+                    $q->orWhereHas('engineers', fn($sq) => $sq->where('users.id', $user->id));
+                }
+            })
+            ->whereNotNull('date')
+            ->get();
+
+        foreach ($engineerSchedules as $sch) {
+            $dStr = $sch->date instanceof \Carbon\Carbon
+                ? $sch->date->format('Y-m-d')
+                : \Carbon\Carbon::parse($sch->date)->format('Y-m-d');
+            $startT = $sch->start_time ? substr((string) $sch->start_time, 0, 5) : '';
+            $endT   = $sch->end_time ? substr((string) $sch->end_time, 0, 5) : '';
+            $timeLbl = $startT ? ($endT && $endT !== $startT ? "{$startT} - {$endT}" : $startT) : 'Sepanjang Hari';
+
+            $calendarEvents[] = [
+                'id'       => 'sch-' . $sch->id,
+                'type'     => 'schedule',
+                'badge'    => $sch->category ?: 'Field Schedule',
+                'title'    => $sch->title ?: 'Agenda Lapangan',
+                'date'     => $dStr,
+                'time'     => $timeLbl,
+                'client'   => $sch->project?->client ?: '-',
+                'project'  => $sch->project?->name ?: 'Internal / Umum',
+                'engineer' => $user->name,
+                'location' => $sch->location ?: ($sch->project?->location ?: '-'),
+                'link'     => route('schedules.index'),
+            ];
+        }
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('managed_service_pm_cycles')) {
+            $engPmCycles = \App\Models\ManagedServicePmCycle::with('project:id,name,client,location')
+                ->where('assigned_engineer_id', $user->id)
+                ->whereNotNull('target_date')
+                ->get();
+
+            foreach ($engPmCycles as $pm) {
+                $dStr = $pm->target_date instanceof \Carbon\Carbon
+                    ? $pm->target_date->format('Y-m-d')
+                    : \Carbon\Carbon::parse($pm->target_date)->format('Y-m-d');
+
+                $calendarEvents[] = [
+                    'id'       => 'pm-' . $pm->id,
+                    'type'     => 'pm',
+                    'badge'    => 'Preventive Maintenance',
+                    'title'    => ($pm->cycle_label ?: 'PM') . ($pm->project ? ': ' . $pm->project->name : ''),
+                    'date'     => $dStr,
+                    'time'     => '09:00',
+                    'client'   => $pm->project?->client ?: '-',
+                    'project'  => $pm->project?->name ?: '-',
+                    'engineer' => $user->name,
+                    'location' => $pm->project?->location ?: '-',
+                    'link'     => route('schedules.index'),
+                ];
+            }
+        }
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('managed_service_tickets')) {
+            $engTickets = \App\Models\ManagedServiceTicket::with('project:id,name,client,location')
+                ->where('assigned_to', $user->id)
+                ->get();
+
+            foreach ($engTickets as $tk) {
+                $tkDate = $tk->incident_date ?: $tk->created_at;
+                if (!$tkDate) {
+                    continue;
+                }
+                $dStr = $tkDate instanceof \Carbon\Carbon
+                    ? $tkDate->format('Y-m-d')
+                    : \Carbon\Carbon::parse($tkDate)->format('Y-m-d');
+
+                $calendarEvents[] = [
+                    'id'       => 'cm-' . $tk->id,
+                    'type'     => 'cm',
+                    'badge'    => 'Tiket CM',
+                    'title'    => '[' . ($tk->ticket_number ?: 'CM') . '] ' . ($tk->title ?: 'Corrective Maintenance'),
+                    'date'     => $dStr,
+                    'time'     => $tk->start_time ? substr((string) $tk->start_time, 0, 5) : '09:00',
+                    'client'   => $tk->client_name ?: ($tk->project?->client ?: '-'),
+                    'project'  => $tk->project?->name ?: '-',
+                    'engineer' => $user->name,
+                    'location' => $tk->project?->location ?: '-',
+                    'link'     => route('schedules.index'),
+                ];
+            }
+        }
+
         $data = [
             'myTasksCount'        => $myTasks->count(),
             'todaySchedulesCount' => $todaySchedules->count(),
+            'totalActivityCount'  => $totalActivityCount,
+            'recentEosActivities' => $recentEosActivities,
+            'calendarEvents'      => $calendarEvents,
             'myTasks'             => $myTasks->sortByDesc('created_at')->values(),
             'todaySchedules'      => $todaySchedules,
             'avgProgress'         => $myTasks->count() ? round($myTasks->avg('progress')) : 0,
