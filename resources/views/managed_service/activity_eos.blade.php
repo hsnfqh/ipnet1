@@ -725,6 +725,9 @@
                     ],
                     evidence: [],
                 };
+                if ((this.projectList || []).length === 1) {
+                    this.selectProject(this.projectList[0]);
+                }
                 this.hasSignature = false;
                 this.projectDropdownOpen = false;
                 this.projectSearch = '';
@@ -735,9 +738,9 @@
             selectProject(proj) {
                 if (!proj) return;
                 this.form.identitas.nama_project = proj.name || '';
-                if (proj.client && !this.form.identitas.customer) {
-                    this.form.identitas.customer = proj.client;
-                }
+                this.form.identitas.customer = proj.client || '';
+                this.form.identitas.site_lokasi = proj.location || '';
+                this.form.identitas.pic_customer = proj.pic_customer || '';
                 this.projectDropdownOpen = false;
                 this.projectSearch = '';
             },

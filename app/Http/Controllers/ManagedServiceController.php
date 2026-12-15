@@ -6078,11 +6078,12 @@ class ManagedServiceController extends Controller
     }
 
     /**
-     * Halaman Prototipe Activity EOS (Managed Service)
+     * Halaman Prototipe Activity EOS (Managed Service & Engineer)
      */
     public function activityEos()
     {
         $activities = [];
+        $authUser = auth()->user();
 
         $eosEngineers = User::where('status', 'Active')
             ->where(function ($q) {
@@ -6097,9 +6098,66 @@ class ManagedServiceController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'position']);
 
-        $projects = Project::whereNotIn('name', ['DAY OFF', 'Day Off', 'Day Off / Cuti', 'CUTI', 'Cuti'])
-            ->orderBy('name')
-            ->get(['id', 'name', 'client']);
+        $isManagerialOrMs = $authUser && (
+            \App\Helpers\ScopeHelper::isExecutive($authUser)
+            || \App\Helpers\ScopeHelper::isTeamLeader($authUser)
+            || \App\Helpers\ScopeHelper::isMaintenance($authUser)
+            || \App\Helpers\ScopeHelper::isPmo($authUser)
+        );
+
+        $projectQuery = Project::with('clientRecord:id,name,address,pic_name')
+            ->whereNotIn('name', ['DAY OFF', 'Day Off', 'Day Off / Cuti', 'CUTI', 'Cuti']);
+
+        $allProjectsCollection = (clone $projectQuery)->orderBy('name')->get([
+            'id', 'name', 'client', 'client_id', 'location', 'customer_pic', 'customer_pic_technical', 'handover_data'
+        ]);
+
+        if ($authUser && !$isManagerialOrMs) {
+            $uid = (int) $authUser->id;
+            $assignedProjects = (clone $projectQuery)
+                ->where(function ($q) use ($uid) {
+                    $q->whereHas('tasks', fn($t) => $t->where('engineer_id', $uid))
+                      ->orWhereHas('pmCycles', fn($pm) => $pm->where('assigned_engineer_id', $uid))
+                      ->orWhereHas('managedServiceTickets', fn($tk) => $tk->where('assigned_to', $uid))
+                      ->orWhereHas('schedules', fn($sc) => $sc->where('engineer_id', $uid)->orWhereHas('engineers', fn($e) => $e->where('users.id', $uid)));
+                })
+                ->orderBy('name')
+                ->get(['id', 'name', 'client', 'client_id', 'location', 'customer_pic', 'customer_pic_technical', 'handover_data']);
+
+            // Sertakan juga proyek yang mencantumkan user di handover_data['team_members']
+            $hdMatchedIds = $allProjectsCollection->filter(function ($p) use ($uid) {
+                $members = $p->handover_data['team_members'] ?? [];
+                foreach ((array) $members as $m) {
+                    if ((int) ($m['id'] ?? 0) === $uid) {
+                        return true;
+                    }
+                }
+                return false;
+            })->pluck('id');
+
+            if ($hdMatchedIds->isNotEmpty()) {
+                $assignedProjects = $assignedProjects->merge(
+                    $allProjectsCollection->whereIn('id', $hdMatchedIds)
+                )->unique('id')->sortBy('name')->values();
+            }
+
+            $rawProjects = $assignedProjects->isNotEmpty() ? $assignedProjects : $allProjectsCollection;
+        } else {
+            $rawProjects = $allProjectsCollection;
+        }
+
+        $projects = $rawProjects->map(function ($p) {
+            $clientName = trim((string) ($p->client ?: ($p->clientRecord?->name ?? '')));
+            $siteLocation = trim((string) ($p->location ?: ($p->clientRecord?->address ?? '')));
+            $picCustomer = trim((string) ($p->customer_pic_technical ?: ($p->customer_pic ?: ($p->clientRecord?->pic_name ?? ''))));
+            return [
+                'id'           => $p->id,
+                'name'         => $p->name,
+                'client'       => $clientName,
+                'location'     => $siteLocation,
+                'pic_customer' => $picCustomer,
+            ];
+        })->values();
 
         return view('managed_service.activity_eos', compact('activities', 'eosEngineers', 'projects'));
     }
