@@ -6072,4 +6072,14 @@ class ManagedServiceController extends Controller
 
         return response()->stream($callback, 200, $headers);
     }
+
+    /**
+     * Halaman Prototipe Activity EOS (Managed Service)
+     */
+    public function activityEos()
+    {
+        $activities = [];
+
+        return view('managed_service.activity_eos', compact('activities'));
+    }
 }

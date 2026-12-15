@@ -1578,6 +1578,9 @@ Route::middleware(['auth'])->group(function () {
 
         // Incoming Service Handovers (Accept & Activate)
         Route::post('/handovers/{project}/accept', [\App\Http\Controllers\ManagedServiceController::class, 'acceptServiceHandover'])->name('ms.handovers.accept');
+
+        // Activity EOS (Prototype)
+        Route::get('/activity-eos', [\App\Http\Controllers\ManagedServiceController::class, 'activityEos'])->name('ms.activity_eos.index');
     });
 
     // Fallback direct route
