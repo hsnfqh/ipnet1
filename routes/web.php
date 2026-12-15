@@ -1368,6 +1368,11 @@ Route::middleware(['auth'])->group(function () {
         ->name('engineer.activity_log.index')
         ->middleware('role:Network Engineer|Security Engineer|Field Support (EOS)|Field Support|Managed Service|Engineer|Engineer L1|Engineer L2|Maintenance|Lead Engineer|Team Leader Engineering|Team Leader|Lead Maintenance|Lead Divisi|Director|Direktur|Division Head|Group Leader|Group Leader Delivery & Operation|PMO|Project Manager');
 
+    // Activity EOS Prototype (Dapat diakses oleh semua Engineer, Lead Engineer, & Managed Service)
+    Route::get('/engineer/activity-eos', [\App\Http\Controllers\ManagedServiceController::class, 'activityEos'])
+        ->name('engineer.activity_eos.index')
+        ->middleware('role:Network Engineer|Security Engineer|Field Support (EOS)|Field Support|Managed Service|Engineer|Engineer L1|Engineer L2|Maintenance|Lead Engineer|Lead Engineer Network|Lead Security|Team Leader Engineering|Team Leader|Lead Maintenance|Lead Divisi|Director|Direktur|HD / Direktur|Division Head|Kepala Divisi|Head of Division|Head Divisi|Group Leader|Group Leader Delivery & Operation|PMO|Project Manager');
+
     Route::post('/engineer/activity-logs', [DashboardController::class, 'storeActivityLog'])
         ->name('engineer.activity_log.store')
         ->middleware('role:Network Engineer|Security Engineer|Field Support (EOS)|Field Support|Managed Service|Engineer|Engineer L1|Engineer L2|Maintenance|Lead Engineer|Team Leader Engineering|Team Leader|Lead Maintenance|Lead Divisi|Director|Direktur|Division Head|Group Leader|Group Leader Delivery & Operation|PMO|Project Manager');

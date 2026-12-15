@@ -157,7 +157,7 @@
             ['key' => 'projects',          'label' => 'Projects',          'route' => 'projects.index'],
             ['key' => 'tasks',             'label' => 'Team Tasks',        'route' => 'tasks.index'],
             ['key' => 'activities',        'label' => 'Activity Log',      'route' => 'engineer.activity_log.index'],
-            ['key' => 'ms_activity_eos',   'label' => 'Activity EOS',      'route' => 'ms.activity_eos.index'],
+            ['key' => 'ms_activity_eos',   'label' => 'Activity EOS',      'route' => 'engineer.activity_eos.index'],
             ['key' => 'schedules',         'label' => 'Work Schedule',     'route' => 'schedules.index'],
             // ['key' => 'digital_signatures','label' => 'Digital Signature', 'route' => 'digital_signatures.index'],
             // ['key' => 'timesheets',        'label' => 'Timesheet',         'route' => 'timesheets.index'],
@@ -168,6 +168,7 @@
             ['key' => 'dashboard',          'label' => 'Dashboard',          'route' => 'dashboard.engineer'],
             ['key' => 'tasks',              'label' => 'My Tasks',           'route' => 'tasks.index'],
             ['key' => 'activities',         'label' => 'Activity Log',       'route' => 'engineer.activity_log.index'],
+            ['key' => 'ms_activity_eos',    'label' => 'Activity EOS',       'route' => 'engineer.activity_eos.index'],
             ['key' => 'schedules',          'label' => 'Work Schedule',      'route' => 'schedules.index'],
             // ['key' => 'digital_signatures', 'label' => 'Digital Signature',  'route' => 'digital_signatures.index'],
             // ['key' => 'timesheets',         'label' => 'Timesheet',          'route' => 'timesheets.index'],
@@ -391,6 +392,7 @@
                                  ($item['key'] === 'ms_projects' && in_array($currentRoute, ['ms.projects.index', 'ms.projects.show'])) ||
                                  ($item['key'] === 'ms_assets' && in_array($currentRoute, ['ms.assets.index', 'ms.assets.internal', 'ms.assets.external'])) ||
                                  ($item['key'] === 'ms_reporting' && in_array($currentRoute, ['ms.reporting.index', 'ms.reports.index'])) ||
+                                 ($item['key'] === 'ms_activity_eos' && in_array($currentRoute, ['ms.activity_eos.index', 'engineer.activity_eos.index'])) ||
                                  ($item['key'] === 'pmo_reporting' && in_array($currentRoute, ['pmo.reporting.index'])) ||
                                  ($item['key'] === 'ms_monitoring' && (in_array($currentRoute, ['ms.monitoring.index', 'ms.monitoring.pm', 'ms.monitoring.cm']) || $childActive)) ||
                                  ($item['key'] === 'settings' && str_starts_with($currentRoute, 'settings.')) ||
