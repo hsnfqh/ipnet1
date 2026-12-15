@@ -6367,20 +6367,28 @@ class ManagedServiceController extends Controller
                 $absPath = storage_path('app/public/' . $relPath);
             }
             $ev['local_path'] = ($absPath && file_exists($absPath)) ? $absPath : null;
+            if (!empty($ev['isImage']) && $ev['local_path']) {
+                $mime = @mime_content_type($ev['local_path']) ?: 'image/png';
+                $ev['data_uri'] = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($ev['local_path']));
+            }
             return $ev;
         })->all();
 
-        $logoPath = public_path('images/logo.png');
+        $logoPath = public_path('images/ipnet_small.png');
         if (!file_exists($logoPath)) {
-            $logoPath = public_path('logo.png');
+            $logoPath = public_path('images/ipnet1.png');
         }
+        if (!file_exists($logoPath)) {
+            $logoPath = public_path('images/ipnet.png');
+        }
+        $logoBase64 = file_exists($logoPath) ? 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath)) : '';
 
         $pdf = Pdf::loadView('managed_service.exports.activity_eos_pdf', [
-            'record'    => $record,
-            'logoPath'  => file_exists($logoPath) ? $logoPath : null,
-            'docNumber' => 'EOS-ACT/' . date('Y/m/', strtotime($record['tanggal'] ?: 'now')) . str_pad($record['id'], 4, '0', STR_PAD_LEFT),
-            'printedAt' => now()->format('d F Y H:i') . ' WIB',
-            'printedBy' => auth()->user()?->name ?? 'Engineer On-Site',
+            'record'     => $record,
+            'logoBase64' => $logoBase64,
+            'docNumber'  => 'EOS-ACT/' . date('Y/m/', strtotime($record['tanggal'] ?: 'now')) . str_pad($record['id'], 4, '0', STR_PAD_LEFT),
+            'printedAt'  => now()->format('d F Y H:i') . ' WIB',
+            'printedBy'  => auth()->user()?->name ?? 'Engineer On-Site',
         ])->setPaper('a4', 'portrait');
 
         $filename = 'Activity_EOS_' . ($record['tanggal'] ?: date('Y-m-d')) . '_' . $record['id'] . '.pdf';

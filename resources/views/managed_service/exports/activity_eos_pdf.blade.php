@@ -93,13 +93,14 @@
             margin-top: 2px;
         }
         .section-title {
-            font-size: 8.5pt;
+            font-size: 8pt;
             font-weight: bold;
-            color: #8F0A0D;
+            color: #000000;
             text-transform: uppercase;
-            letter-spacing: 0.4px;
-            border-bottom: 1px solid #CBD5E1;
-            padding-bottom: 3px;
+            letter-spacing: 0.2px;
+            background-color: #F1F5F9;
+            padding: 4px 8px;
+            border-left: 3px solid #8F0A0D;
             margin: 12px 0 6px 0;
         }
         table.info-table {
@@ -198,20 +199,21 @@
     <header class="page-header">
         <table class="doc-header-table">
             <tr>
-                <td style="width: 22%;">
-                    @if(!empty($logoPath))
-                        <img src="{{ $logoPath }}" alt="IPNET" class="doc-logo">
+                <td style="width: 18%; text-align: left; vertical-align: middle;">
+                    @if(!empty($logoBase64))
+                        <img src="{{ $logoBase64 }}" alt="IPNET Logo" class="doc-logo">
                     @else
-                        <strong style="font-size:9pt; color:#8F0A0D;">IP NETWORK SOLUSINDO</strong>
+                        <strong style="font-size:12pt; color:#8F0A0D;">IPNET</strong>
                     @endif
                 </td>
-                <td style="width: 56%;">
+                <td style="width: 56%; text-align: center; vertical-align: middle;">
                     <div class="doc-title">Laporan Aktivitas Engineer On-Site (EOS)</div>
                     <div class="doc-sub-corp">PT IP Network Solusindo &bull; Managed Service Operations</div>
                 </td>
-                <td style="width: 22%; text-align: right; font-size: 7pt; color: #334155;">
-                    <div><strong>No. Dok:</strong> {{ $docNumber }}</div>
+                <td style="width: 26%; text-align: right; vertical-align: middle; font-size: 6.8pt; color: #334155; line-height: 1.3;">
+                    <div><strong>No. Laporan:</strong> {{ $docNumber }}</div>
                     <div><strong>Tanggal:</strong> {{ $tanggalFormatted }}</div>
+                    <div><strong>Customer:</strong> {{ \Illuminate\Support\Str::limit($identitas['customer'] ?? '-', 26) }}</div>
                 </td>
             </tr>
         </table>
@@ -302,8 +304,8 @@
                 <tr>
                     @foreach($pair as $ev)
                         <td>
-                            @if(!empty($ev['isImage']) && !empty($ev['local_path']))
-                                <img src="{{ $ev['local_path'] }}" alt="{{ $ev['name'] ?? 'Evidence' }}" class="evidence-img">
+                            @if(!empty($ev['isImage']) && (!empty($ev['data_uri']) || !empty($ev['local_path'])))
+                                <img src="{{ $ev['data_uri'] ?? $ev['local_path'] }}" alt="{{ $ev['name'] ?? 'Evidence' }}" class="evidence-img">
                             @endif
                             <div style="font-size:7.5pt; font-weight:bold; color:#334155;">{{ $ev['name'] ?? 'Lampiran' }}</div>
                         </td>
