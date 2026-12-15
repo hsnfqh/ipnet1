@@ -199,6 +199,7 @@
         cmNewSuratTugasFiles: [],
         isDeletingFile: false,
         cmPicMsId: '',
+        cmAssignedTo: '',
         picMsUserIds: @json(($picMsUsers ?? collect())->pluck('id')->map(fn($v) => (int)$v)->values()),
 
         getAssignedFieldEngineerName(t) {
@@ -220,6 +221,7 @@
         openEditTicket(t) {
             this.activeCmTicket = t;
             this.cmPicMsId = t.created_by ? String(t.created_by) : '';
+            this.cmAssignedTo = t.assigned_to ? String(t.assigned_to) : '';
             this.cmStartTime = t.start_time || (t.incident_date ? String(t.incident_date).substring(11, 16) : '') || '09:00';
             this.cmEndTime = t.end_time || '';
             this.cmDurationHours = t.duration_hours !== null && t.duration_hours !== undefined ? t.duration_hours : '';
@@ -2815,7 +2817,7 @@
                         <div>
                             <label class="block text-xs font-semibold text-[#334155] mb-1">Engineer Pelaksana (Ditugaskan Lead)</label>
                             @if($canAssignFieldEngineer ?? false)
-                                <select name="assigned_to" :value="activeCmTicket ? activeCmTicket.assigned_to : ''" class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D] cursor-pointer">
+                                <select name="assigned_to" x-model="cmAssignedTo" class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D] cursor-pointer">
                                     <option value="">-- Pilih Engineer Lapangan --</option>
                                     @foreach($allEngineers ?? $picMsUsers as $eng)
                                         <option value="{{ $eng->id }}">{{ $eng->name }}</option>

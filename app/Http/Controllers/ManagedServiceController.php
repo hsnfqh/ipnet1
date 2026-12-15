@@ -43,9 +43,8 @@ class ManagedServiceController extends Controller
     }
 
     /**
-     * Hanya Lead Engineer / Manajerial Delivery (atau Admin/Director) yang berwenang
-     * menetapkan / mengubah Engineer Pelaksana Lapangan.
-     * Tim Managed Service (Eris / Maryo) tidak dapat memilih engineer langsung (read-only).
+     * Lead Engineer, Manajerial Delivery, serta Tim Managed Service / Maintenance
+     * dapat menetapkan / memperbarui Engineer Pelaksana Lapangan.
      */
     private function canAssignFieldEngineerFromMs($user = null): bool
     {
@@ -55,6 +54,11 @@ class ManagedServiceController extends Controller
         }
 
         return $user->hasAnyRole([
+            'Managed Service',
+            'Maintenance',
+            'Lead Maintenance',
+            'Field Support',
+            'Field Support (EOS)',
             'Lead Engineer',
             'Lead Engineer Network',
             'Lead Security',
