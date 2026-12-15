@@ -101,7 +101,10 @@
             background-color: #F1F5F9;
             padding: 4px 8px;
             border-left: 3px solid #8F0A0D;
-            margin: 12px 0 6px 0;
+            margin: 18px 0 7px 0;
+        }
+        .section-title.first-section {
+            margin-top: 4px;
         }
         table.info-table {
             width: 100%;
@@ -228,7 +231,7 @@
         </table>
     </footer>
 
-    <div class="section-title">01. Identitas Kegiatan</div>
+    <div class="section-title first-section">01. Identitas Kegiatan</div>
     <table class="info-table">
         <tr>
             <td class="lbl">Tanggal</td>
