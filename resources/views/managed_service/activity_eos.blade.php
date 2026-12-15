@@ -68,27 +68,87 @@
                 </div>
             </div>
 
-            {{-- Filter & Pencarian Bar --}}
-            <div class="ipnet-card p-4 sm:p-5">
-                <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            {{-- Filter & Periode Bar --}}
+            <div class="ipnet-card p-4 sm:p-5 space-y-3.5">
+                {{-- Baris 1: Toggle Periode (Semua / Harian / Mingguan / Tahunan) + Search --}}
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div class="inline-flex items-center p-1 rounded-xl bg-[#F1F5F9] border border-[#E2E8F0] self-start">
+                        <button type="button" @click="setPeriodMode('all')"
+                                :class="periodMode === 'all' ? 'bg-white text-[#8F0A0D] shadow-xs font-bold' : 'text-[#64748B] hover:text-[#1E293B] font-semibold'"
+                                class="px-3 py-1.5 rounded-lg text-xs transition cursor-pointer">
+                            Semua
+                        </button>
+                        <button type="button" @click="setPeriodMode('daily')"
+                                :class="periodMode === 'daily' ? 'bg-white text-[#8F0A0D] shadow-xs font-bold' : 'text-[#64748B] hover:text-[#1E293B] font-semibold'"
+                                class="px-3 py-1.5 rounded-lg text-xs transition cursor-pointer">
+                            Harian
+                        </button>
+                        <button type="button" @click="setPeriodMode('weekly')"
+                                :class="periodMode === 'weekly' ? 'bg-white text-[#8F0A0D] shadow-xs font-bold' : 'text-[#64748B] hover:text-[#1E293B] font-semibold'"
+                                class="px-3 py-1.5 rounded-lg text-xs transition cursor-pointer">
+                            Mingguan
+                        </button>
+                        <button type="button" @click="setPeriodMode('yearly')"
+                                :class="periodMode === 'yearly' ? 'bg-white text-[#8F0A0D] shadow-xs font-bold' : 'text-[#64748B] hover:text-[#1E293B] font-semibold'"
+                                class="px-3 py-1.5 rounded-lg text-xs transition cursor-pointer">
+                            Tahunan
+                        </button>
+                    </div>
+
                     <div class="relative flex-1 max-w-md">
                         <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                         </svg>
                         <input type="text"
                                x-model="searchQuery"
-                               placeholder="Cari aktivitas EOS, klien, atau tanggal..."
+                               placeholder="Cari aktivitas, klien, atau lokasi..."
                                class="w-full pl-10 pr-4 py-2 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:bg-white focus:border-[#8F0A0D] transition">
                     </div>
+                </div>
 
-                    <div class="flex items-center gap-2.5">
+                {{-- Baris 2: Filter by Nama EOS, Nama Project, Tanggal / Tahun --}}
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 pt-2 border-t border-[#F1F5F9] items-end">
+                    <div class="lg:col-span-3">
+                        <label class="block text-[10.5px] font-bold text-[#64748B] uppercase tracking-wider mb-1">Filter Nama EOS</label>
+                        <select x-model="filterEngineer" class="w-full px-3 py-2 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#1E293B] outline-none focus:bg-white focus:border-[#8F0A0D] cursor-pointer">
+                            <option value="">Semua Engineer EOS</option>
+                            @foreach($eosEngineers ?? [] as $eng)
+                                <option value="{{ $eng->name }}">{{ $eng->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div class="lg:col-span-5">
+                        <label class="block text-[10.5px] font-bold text-[#64748B] uppercase tracking-wider mb-1">Filter Nama Project</label>
+                        <select x-model="filterProject" class="w-full px-3 py-2 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#1E293B] outline-none focus:bg-white focus:border-[#8F0A0D] cursor-pointer truncate">
+                            <option value="">Semua Project</option>
+                            <template x-for="proj in projectList" :key="proj.id">
+                                <option :value="proj.name" x-text="proj.name"></option>
+                            </template>
+                        </select>
+                    </div>
+
+                    <div class="lg:col-span-3" x-show="periodMode !== 'yearly'">
+                        <label class="block text-[10.5px] font-bold text-[#64748B] uppercase tracking-wider mb-1"
+                               x-text="periodMode === 'weekly' ? 'Acuan Tanggal Minggu' : 'Filter Tanggal'"></label>
                         <input type="date"
                                x-model="filterDate"
-                               class="px-3 py-2 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#1E293B] outline-none focus:bg-white focus:border-[#8F0A0D] transition">
+                               class="w-full px-3 py-2 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#1E293B] outline-none focus:bg-white focus:border-[#8F0A0D] transition">
+                    </div>
+
+                    <div class="lg:col-span-3" x-show="periodMode === 'yearly'">
+                        <label class="block text-[10.5px] font-bold text-[#64748B] uppercase tracking-wider mb-1">Filter Tahun</label>
+                        <select x-model="filterYear" class="w-full px-3 py-2 bg-[#F8FAFC] border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#1E293B] outline-none focus:bg-white focus:border-[#8F0A0D] cursor-pointer">
+                            <template x-for="yr in availableYears" :key="yr">
+                                <option :value="yr" x-text="yr"></option>
+                            </template>
+                        </select>
+                    </div>
+
+                    <div class="lg:col-span-1 flex justify-end">
                         <button type="button"
-                                @click="searchQuery = ''; filterDate = ''"
-                                x-show="searchQuery || filterDate"
-                                class="px-3 py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
+                                @click="resetFilters()"
+                                class="w-full px-3 py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 transition cursor-pointer text-center">
                             Reset
                         </button>
                     </div>
@@ -97,12 +157,13 @@
 
             {{-- Tabel Utama Activity EOS --}}
             <div class="ipnet-card overflow-hidden">
-                <div class="px-5 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between">
+                <div class="px-5 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
                         <h3 class="text-sm font-bold text-[#1E293B]">Log Aktivitas EOS</h3>
                         <span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-slate-200/80 text-slate-700"
                               x-text="filteredRows.length + ' Data'"></span>
                     </div>
+                    <span class="text-[11px] font-semibold text-[#64748B]" x-text="periodSummaryLabel"></span>
                 </div>
 
                 <div class="overflow-x-auto">
@@ -111,16 +172,17 @@
                             <tr class="bg-[#F8FAFC] text-[10.5px] font-bold tracking-wider text-[#64748B] uppercase border-b border-[#E2E8F0]">
                                 <th class="py-3.5 px-4 w-14 text-center whitespace-nowrap">No</th>
                                 <th class="py-3.5 px-4 whitespace-nowrap">Tanggal</th>
+                                <th class="py-3.5 px-4 whitespace-nowrap">Engineer</th>
                                 <th class="py-3.5 px-4 whitespace-nowrap">Start</th>
                                 <th class="py-3.5 px-4 whitespace-nowrap">Finish</th>
-                                <th class="py-3.5 px-4 min-w-[280px]">Activity</th>
+                                <th class="py-3.5 px-4 min-w-[260px]">Activity</th>
                                 <th class="py-3.5 px-4 text-center whitespace-nowrap w-44">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-[#F1F5F9] bg-white">
                             <template x-if="filteredRows.length === 0">
                                 <tr>
-                                    <td colspan="6" class="py-14 px-6 text-center">
+                                    <td colspan="7" class="py-14 px-6 text-center">
                                         <div class="max-w-sm mx-auto space-y-2.5">
                                             <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto border border-slate-200">
                                                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8">
@@ -140,14 +202,20 @@
                                 <tr class="hover:bg-[#F8FAFC]/80 transition">
                                     <td class="py-3.5 px-4 text-center font-bold text-[#64748B]" x-text="idx + 1"></td>
                                     <td class="py-3.5 px-4 whitespace-nowrap font-semibold text-[#1E293B]" x-text="formatDisplayDate(row.tanggal)"></td>
+                                    <td class="py-3.5 px-4 whitespace-nowrap">
+                                        <div class="flex items-center gap-2">
+                                            <span class="w-6 h-6 rounded-full bg-rose-50 text-[#8F0A0D] border border-rose-200 font-bold text-[10px] flex items-center justify-center shrink-0"
+                                                  x-text="(row.identitas?.engineer_pic || 'E').substring(0, 1).toUpperCase()"></span>
+                                            <span class="font-semibold text-[#1E293B]" x-text="row.identitas?.engineer_pic || '—'"></span>
+                                        </div>
+                                    </td>
                                     <td class="py-3.5 px-4 whitespace-nowrap font-mono font-bold text-emerald-700" x-text="row.start || '—'"></td>
                                     <td class="py-3.5 px-4 whitespace-nowrap font-mono font-bold text-slate-700" x-text="row.finish || '—'"></td>
                                     <td class="py-3.5 px-4">
                                         <div class="font-bold text-[#1E293B] text-[12.5px]" x-text="row.activity || '—'"></div>
                                         <div class="text-[11px] text-[#64748B] mt-0.5 flex flex-wrap items-center gap-2">
-                                            <span x-show="row.identitas?.customer" x-text="row.identitas?.customer"></span>
-                                            <span x-show="row.identitas?.site_lokasi" x-text="'• ' + row.identitas?.site_lokasi"></span>
-                                            <span x-show="row.identitas?.engineer_pic" class="text-[#8F0A0D] font-semibold" x-text="'• EOS: ' + row.identitas?.engineer_pic"></span>
+                                            <span x-show="row.identitas?.nama_project" class="font-semibold text-[#334155]" x-text="row.identitas?.nama_project"></span>
+                                            <span x-show="row.identitas?.customer" x-text="'• ' + row.identitas?.customer"></span>
                                         </div>
                                     </td>
                                     <td class="py-3.5 px-4 text-center whitespace-nowrap">
@@ -651,6 +719,10 @@
         return {
             searchQuery: '',
             filterDate: '',
+            filterEngineer: '',
+            filterProject: '',
+            filterYear: String(new Date().getFullYear()),
+            periodMode: 'all',
             rows: @json($activities ?? []),
             projectList: @json($projects ?? []),
             projectDropdownOpen: false,
@@ -690,18 +762,93 @@
                 evidence: [],
             },
 
+            get availableYears() {
+                const yrs = new Set([String(new Date().getFullYear()), String(new Date().getFullYear() - 1), String(new Date().getFullYear() + 1)]);
+                (this.rows || []).forEach(r => {
+                    if (r.tanggal && String(r.tanggal).length >= 4) {
+                        yrs.add(String(r.tanggal).substring(0, 4));
+                    }
+                });
+                return Array.from(yrs).sort().reverse();
+            },
+
+            get weekRange() {
+                const refIso = this.filterDate || todayIso;
+                const d = new Date(refIso + 'T00:00:00');
+                const day = d.getDay();
+                const diffToMon = (day === 0 ? -6 : 1 - day);
+                const mon = new Date(d);
+                mon.setDate(d.getDate() + diffToMon);
+                const sun = new Date(mon);
+                sun.setDate(mon.getDate() + 6);
+                const toIso = (dt) => dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+                return { start: toIso(mon), end: toIso(sun) };
+            },
+
+            get periodSummaryLabel() {
+                if (this.periodMode === 'daily') {
+                    return 'Tampilan Harian: ' + this.formatDisplayDate(this.filterDate || todayIso);
+                }
+                if (this.periodMode === 'weekly') {
+                    const wr = this.weekRange;
+                    return 'Tampilan Mingguan: ' + this.formatDisplayDate(wr.start) + ' s/d ' + this.formatDisplayDate(wr.end);
+                }
+                if (this.periodMode === 'yearly') {
+                    return 'Tampilan Tahunan: Tahun ' + this.filterYear;
+                }
+                return this.filterDate ? ('Tanggal: ' + this.formatDisplayDate(this.filterDate)) : 'Semua Periode';
+            },
+
             get filteredRows() {
                 const q = (this.searchQuery || '').trim().toLowerCase();
                 const dt = (this.filterDate || '').trim();
+                const eng = (this.filterEngineer || '').trim().toLowerCase();
+                const proj = (this.filterProject || '').trim().toLowerCase();
+                const yr = (this.filterYear || '').trim();
+                const wr = this.weekRange;
+
                 return (this.rows || []).filter(r => {
+                    const rDate = String(r.tanggal || '').substring(0, 10);
                     const matchText = !q
                         || String(r.activity || '').toLowerCase().includes(q)
                         || String(r.identitas?.customer || '').toLowerCase().includes(q)
+                        || String(r.identitas?.site_lokasi || '').toLowerCase().includes(q)
+                        || String(r.identitas?.nama_project || '').toLowerCase().includes(q)
                         || String(r.identitas?.engineer_pic || '').toLowerCase().includes(q)
-                        || String(r.tanggal || '').toLowerCase().includes(q);
-                    const matchDate = !dt || String(r.tanggal || '').startsWith(dt);
-                    return matchText && matchDate;
+                        || rDate.includes(q);
+                    const matchEng = !eng || String(r.identitas?.engineer_pic || '').toLowerCase() === eng;
+                    const matchProj = !proj || String(r.identitas?.nama_project || '').toLowerCase() === proj;
+
+                    let matchPeriod = true;
+                    if (this.periodMode === 'daily') {
+                        const target = dt || todayIso;
+                        matchPeriod = (rDate === target);
+                    } else if (this.periodMode === 'weekly') {
+                        matchPeriod = (rDate >= wr.start && rDate <= wr.end);
+                    } else if (this.periodMode === 'yearly') {
+                        matchPeriod = rDate.startsWith(yr);
+                    } else if (dt) {
+                        matchPeriod = (rDate === dt);
+                    }
+
+                    return matchText && matchEng && matchProj && matchPeriod;
                 });
+            },
+
+            setPeriodMode(mode) {
+                this.periodMode = mode;
+                if (mode === 'daily' && !this.filterDate) {
+                    this.filterDate = todayIso;
+                }
+            },
+
+            resetFilters() {
+                this.searchQuery = '';
+                this.filterDate = '';
+                this.filterEngineer = '';
+                this.filterProject = '';
+                this.filterYear = String(new Date().getFullYear());
+                this.periodMode = 'all';
             },
 
             get filteredProjects() {
