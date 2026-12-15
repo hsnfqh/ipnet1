@@ -121,7 +121,7 @@
                                 <th class="py-3.5 px-4 whitespace-nowrap">Start</th>
                                 <th class="py-3.5 px-4 whitespace-nowrap">Finish</th>
                                 <th class="py-3.5 px-4 min-w-[280px]">Activity</th>
-                                <th class="py-3.5 px-4 text-center whitespace-nowrap w-40">Dokumen</th>
+                                <th class="py-3.5 px-4 text-center whitespace-nowrap w-56">Dokumen &amp; Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-[#F1F5F9] bg-white">
@@ -158,15 +158,34 @@
                                         </div>
                                     </td>
                                     <td class="py-3.5 px-4 text-center whitespace-nowrap">
-                                        <button type="button"
-                                                @click="openDocumentModal(row)"
-                                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11.5px] font-bold bg-rose-50 text-[#8F0A0D] hover:bg-rose-100 border border-rose-200 transition cursor-pointer">
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                                            </svg>
-                                            View Dokumen
-                                        </button>
+                                        <div class="inline-flex items-center justify-center gap-1.5">
+                                            <button type="button"
+                                                    @click="openDocumentModal(row)"
+                                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11.5px] font-bold bg-rose-50 text-[#8F0A0D] hover:bg-rose-100 border border-rose-200 transition cursor-pointer"
+                                                    title="View Dokumen">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                                </svg>
+                                                View Dokumen
+                                            </button>
+                                            <button type="button"
+                                                    @click="openEditModal(row)"
+                                                    class="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 inline-flex items-center justify-center transition cursor-pointer"
+                                                    title="Edit Aktivitas">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                                                </svg>
+                                            </button>
+                                            <button type="button"
+                                                    @click="deleteRow(row)"
+                                                    class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 inline-flex items-center justify-center transition cursor-pointer"
+                                                    title="Hapus Aktivitas">
+                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                                </svg>
+                                            </button>
+                                        </div>
                                     </td>
                                 </tr>
                             </template>
@@ -192,7 +211,7 @@
                 <div class="px-6 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between shrink-0">
                     <div>
                         <span class="block text-[10px] font-bold uppercase tracking-wider text-[#8F0A0D]">FORMULIR LAPORAN HARIAN EOS &bull; PROTOTYPE</span>
-                        <h3 class="text-[16px] font-bold text-[#0F172A]">Input Aktivitas Engineer On-Site (EOS)</h3>
+                        <h3 class="text-[16px] font-bold text-[#0F172A]" x-text="editingId ? 'Edit Aktivitas Engineer On-Site (EOS)' : 'Input Aktivitas Engineer On-Site (EOS)'"></h3>
                     </div>
                     <button type="button" @click="isInputModalOpen = false" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition cursor-pointer">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
@@ -476,7 +495,7 @@
                         </button>
                         <button type="submit" class="btn-ipnet-gradient px-5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
-                            Simpan Aktivitas EOS
+                            <span x-text="editingId ? 'Simpan Perubahan' : 'Simpan Aktivitas EOS'"></span>
                         </button>
                     </div>
                 </form>
@@ -627,6 +646,7 @@
             isInputModalOpen: false,
             isDocModalOpen: false,
             selectedDocRow: null,
+            editingId: null,
             hasSignature: false,
             isDrawing: false,
             form: {
@@ -699,6 +719,7 @@
             },
 
             openInputModal() {
+                this.editingId = null;
                 this.form = {
                     tanggal: todayIso,
                     start: '09:00',
@@ -733,6 +754,64 @@
                 this.projectSearch = '';
                 this.isInputModalOpen = true;
                 this.$nextTick(() => this.clearSignature());
+            },
+
+            openEditModal(row) {
+                if (!row) return;
+                this.editingId = row.id;
+                const ja = row.identitas?.jenis_aktivitas || {};
+                this.form = {
+                    tanggal: row.tanggal || todayIso,
+                    start: row.start || '09:00',
+                    finish: row.finish || '17:00',
+                    activity: row.activity || '',
+                    notes: row.notes || '',
+                    identitas: {
+                        engineer_pic: row.identitas?.engineer_pic || '',
+                        customer: row.identitas?.customer || '',
+                        site_lokasi: row.identitas?.site_lokasi || '',
+                        nama_project: row.identitas?.nama_project || '',
+                        pic_customer: row.identitas?.pic_customer || '',
+                        jenis_aktivitas: {
+                            monitoring: !!ja.monitoring,
+                            pm: !!ja.pm,
+                            cm: !!ja.cm,
+                            incident: !!ja.incident,
+                            request: !!ja.request,
+                            visit: !!ja.visit,
+                        },
+                    },
+                    rincian: (row.rincian && row.rincian.length > 0)
+                        ? row.rincian.map(r => ({ ...r }))
+                        : [{ waktu: row.start || '09:00', aktivitas: '', perangkat: '', status: 'Selesai' }],
+                    evidence: (row.evidence || []).map(ev => ({ ...ev })),
+                };
+                this.projectDropdownOpen = false;
+                this.projectSearch = '';
+                this.isInputModalOpen = true;
+                this.$nextTick(() => {
+                    this.clearSignature();
+                    if (row.signature && this.$refs.sigCanvas) {
+                        const canvas = this.$refs.sigCanvas;
+                        const ctx = canvas.getContext('2d');
+                        const img = new Image();
+                        img.onload = () => {
+                            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                            this.hasSignature = true;
+                        };
+                        img.src = row.signature;
+                    }
+                });
+            },
+
+            deleteRow(row) {
+                if (!row) return;
+                if (!confirm('Hapus aktivitas EOS "' + (row.activity || 'ini') + '"?')) return;
+                this.rows = (this.rows || []).filter(r => r.id !== row.id);
+                if (this.selectedDocRow && this.selectedDocRow.id === row.id) {
+                    this.isDocModalOpen = false;
+                    this.selectedDocRow = null;
+                }
             },
 
             selectProject(proj) {
@@ -829,8 +908,8 @@
                 if (this.hasSignature && this.$refs.sigCanvas) {
                     sigDataUrl = this.$refs.sigCanvas.toDataURL('image/png');
                 }
-                const newEntry = {
-                    id: Date.now(),
+                const payload = {
+                    id: this.editingId || Date.now(),
                     tanggal: this.form.tanggal,
                     start: this.form.start,
                     finish: this.form.finish,
@@ -844,7 +923,17 @@
                     evidence: this.form.evidence.map(ev => ({ ...ev })),
                     signature: sigDataUrl,
                 };
-                this.rows.unshift(newEntry);
+                if (this.editingId) {
+                    const idx = this.rows.findIndex(r => r.id === this.editingId);
+                    if (idx !== -1) {
+                        this.rows.splice(idx, 1, payload);
+                    } else {
+                        this.rows.unshift(payload);
+                    }
+                } else {
+                    this.rows.unshift(payload);
+                }
+                this.editingId = null;
                 this.isInputModalOpen = false;
             },
 
