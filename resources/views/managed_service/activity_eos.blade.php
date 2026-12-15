@@ -251,6 +251,42 @@
                                     <input type="text" x-model="form.identitas.no_spk_contract" placeholder="Contoh: SPK-001 / CM-PROJ-..." class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D]">
                                 </div>
                             </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-[#334155] mb-1.5">Jenis Aktivitas</label>
+                                    <div class="grid grid-cols-3 gap-2 p-2.5 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B]">
+                                        <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                                            <input type="checkbox" x-model="form.identitas.jenis_aktivitas.monitoring" class="rounded border-[#CBD5E1] text-[#8F0A0D] focus:ring-[#8F0A0D]">
+                                            <span class="font-semibold">Monitoring</span>
+                                        </label>
+                                        <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                                            <input type="checkbox" x-model="form.identitas.jenis_aktivitas.pm" class="rounded border-[#CBD5E1] text-[#8F0A0D] focus:ring-[#8F0A0D]">
+                                            <span class="font-semibold">PM</span>
+                                        </label>
+                                        <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                                            <input type="checkbox" x-model="form.identitas.jenis_aktivitas.cm" class="rounded border-[#CBD5E1] text-[#8F0A0D] focus:ring-[#8F0A0D]">
+                                            <span class="font-semibold">CM</span>
+                                        </label>
+                                        <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                                            <input type="checkbox" x-model="form.identitas.jenis_aktivitas.incident" class="rounded border-[#CBD5E1] text-[#8F0A0D] focus:ring-[#8F0A0D]">
+                                            <span class="font-semibold">Incident</span>
+                                        </label>
+                                        <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                                            <input type="checkbox" x-model="form.identitas.jenis_aktivitas.request" class="rounded border-[#CBD5E1] text-[#8F0A0D] focus:ring-[#8F0A0D]">
+                                            <span class="font-semibold">Request</span>
+                                        </label>
+                                        <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                                            <input type="checkbox" x-model="form.identitas.jenis_aktivitas.visit" class="rounded border-[#CBD5E1] text-[#8F0A0D] focus:ring-[#8F0A0D]">
+                                            <span class="font-semibold">Visit</span>
+                                        </label>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-[#334155] mb-1.5">PIC Customer</label>
+                                    <input type="text" x-model="form.identitas.pic_customer" placeholder="Nama PIC / Kontak dari pihak Customer" class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs text-[#1E293B] outline-none focus:border-[#8F0A0D]">
+                                </div>
+                            </div>
                         </div>
 
                         {{-- BAGIAN 02: RINCIAN AKTIVITAS --}}
@@ -446,6 +482,17 @@
                         </div>
                     </div>
 
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                            <span class="block text-[10px] font-bold text-[#64748B] uppercase">Jenis Aktivitas</span>
+                            <span class="font-bold text-[#0F172A] mt-0.5 block" x-text="formatJenisAktivitas(selectedDocRow?.identitas?.jenis_aktivitas)"></span>
+                        </div>
+                        <div class="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                            <span class="block text-[10px] font-bold text-[#64748B] uppercase">PIC Customer</span>
+                            <span class="font-bold text-[#0F172A] mt-0.5 block truncate" x-text="selectedDocRow?.identitas?.pic_customer || '—'"></span>
+                        </div>
+                    </div>
+
                     <div class="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
                         <span class="block text-[10.5px] font-bold text-[#334155] uppercase tracking-wider">Rincian Aktivitas</span>
                         <div class="space-y-1.5">
@@ -540,6 +587,15 @@
                     customer: '',
                     site_lokasi: '',
                     no_spk_contract: '',
+                    pic_customer: '',
+                    jenis_aktivitas: {
+                        monitoring: false,
+                        pm: false,
+                        cm: false,
+                        incident: false,
+                        request: false,
+                        visit: false,
+                    },
                 },
                 rincian: [
                     { waktu: '09:00', aktivitas: '', perangkat: '', status: 'Selesai' }
@@ -568,6 +624,18 @@
                 return iso;
             },
 
+            formatJenisAktivitas(ja) {
+                if (!ja) return '—';
+                const labels = [];
+                if (ja.monitoring) labels.push('Monitoring');
+                if (ja.pm) labels.push('PM');
+                if (ja.cm) labels.push('CM');
+                if (ja.incident) labels.push('Incident');
+                if (ja.request) labels.push('Request');
+                if (ja.visit) labels.push('Visit');
+                return labels.length > 0 ? labels.join(', ') : '—';
+            },
+
             openInputModal() {
                 this.form = {
                     tanggal: todayIso,
@@ -580,6 +648,15 @@
                         customer: '',
                         site_lokasi: '',
                         no_spk_contract: '',
+                        pic_customer: '',
+                        jenis_aktivitas: {
+                            monitoring: false,
+                            pm: false,
+                            cm: false,
+                            incident: false,
+                            request: false,
+                            visit: false,
+                        },
                     },
                     rincian: [
                         { waktu: '09:00', aktivitas: '', perangkat: '', status: 'Selesai' }
@@ -674,7 +751,10 @@
                     finish: this.form.finish,
                     activity: this.form.activity,
                     notes: this.form.notes,
-                    identitas: { ...this.form.identitas },
+                    identitas: {
+                        ...this.form.identitas,
+                        jenis_aktivitas: { ...(this.form.identitas?.jenis_aktivitas || {}) },
+                    },
                     rincian: this.form.rincian.map(r => ({ ...r })),
                     evidence: this.form.evidence.map(ev => ({ ...ev })),
                     signature: sigDataUrl,
