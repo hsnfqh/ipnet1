@@ -6109,7 +6109,7 @@ class ManagedServiceController extends Controller
             ->whereNotIn('name', ['DAY OFF', 'Day Off', 'Day Off / Cuti', 'CUTI', 'Cuti']);
 
         $allProjectsCollection = (clone $projectQuery)->orderBy('name')->get([
-            'id', 'name', 'client', 'location', 'customer_pic', 'customer_pic_technical', 'handover_data'
+            'id', 'name', 'client', 'location', 'customer_pic_technical', 'handover_data'
         ]);
 
         if ($authUser && !$isManagerialOrMs) {
@@ -6122,7 +6122,7 @@ class ManagedServiceController extends Controller
                       ->orWhereHas('schedules', fn($sc) => $sc->where('engineer_id', $uid)->orWhereHas('engineers', fn($e) => $e->where('users.id', $uid)));
                 })
                 ->orderBy('name')
-                ->get(['id', 'name', 'client', 'location', 'customer_pic', 'customer_pic_technical', 'handover_data']);
+                ->get(['id', 'name', 'client', 'location', 'customer_pic_technical', 'handover_data']);
 
             // Sertakan juga proyek yang mencantumkan user di handover_data['team_members']
             $hdMatchedIds = $allProjectsCollection->filter(function ($p) use ($uid) {
@@ -6150,7 +6150,7 @@ class ManagedServiceController extends Controller
             $clientObj = $p->clientModel;
             $clientName = trim((string) ($p->client ?: ($clientObj?->name ?? '')));
             $siteLocation = trim((string) ($p->location ?: ($clientObj?->address ?? '')));
-            $picCustomer = trim((string) ($p->customer_pic_technical ?: ($p->customer_pic ?: ($clientObj?->pic_name ?? ''))));
+            $picCustomer = trim((string) ($p->customer_pic_technical ?: ($p->handover_data['customer_pic'] ?? ($clientObj?->pic_name ?? ''))));
             return [
                 'id'           => $p->id,
                 'name'         => $p->name,
