@@ -37,19 +37,25 @@
 
         <div class="p-4 sm:p-6 lg:p-7 space-y-6 max-w-[1600px] mx-auto animate-fade-in">
 
-            {{-- Header Card --}}
-            <div class="ipnet-card p-5 sm:p-6">
+            {{-- ═══ Page Banner (Konsisten dengan Activity Log) ═══ --}}
+            <div class="bg-white border border-[#E2E8F0] rounded-2xl px-6 py-5 shadow-sm">
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                    <div class="space-y-1">
-                        <div class="flex items-center gap-2">
-                            <span class="w-2 h-2 rounded-full bg-[#8F0A0D]"></span>
-                            <span class="text-[11px] font-bold text-[#8F0A0D] uppercase tracking-wider">MANAGED SERVICE &bull; PROTOTYPE</span>
+                    <div>
+                        <div class="flex items-center gap-2 mb-1.5">
+                            <span class="w-1.5 h-1.5 rounded-full bg-[#8F0A0D] inline-block"></span>
+                            <span class="text-[10.5px] font-bold text-[#8F0A0D] uppercase tracking-widest">
+                                MANAGED SERVICE &bull; PROTOTYPE
+                            </span>
                         </div>
-                        <h2 class="text-lg sm:text-xl font-extrabold text-[#1E293B] tracking-tight">Activity Engineer On-Site (EOS)</h2>
-                        <p class="text-xs text-[#64748B]">Daftar pencatatan aktivitas harian EOS beserta pratinjau dokumen pendukung.</p>
+                        <h1 class="text-[20px] font-bold text-[#0F172A] leading-snug">
+                            Activity Engineer On-Site (EOS)
+                        </h1>
+                        <p class="text-[12.5px] text-[#64748B] mt-1">
+                            Daftar pencatatan aktivitas harian EOS beserta pratinjau dokumen pendukung.
+                        </p>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2.5">
+                    <div class="shrink-0 flex flex-wrap items-center gap-2.5">
                         <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-[11.5px] font-bold">
                             <svg class="w-3.5 h-3.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
