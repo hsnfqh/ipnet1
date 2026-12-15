@@ -293,7 +293,13 @@
                                         </div>
                                     </td>
                                     <td class="py-3.5 px-4 whitespace-nowrap font-mono font-bold text-emerald-700" x-text="row.start || '—'"></td>
-                                    <td class="py-3.5 px-4 whitespace-nowrap font-mono font-bold text-slate-700" x-text="row.finish || '—'"></td>
+                                    <td class="py-3.5 px-4 whitespace-nowrap">
+                                        <div class="font-mono font-bold text-slate-700" x-text="row.finish || '—'"></div>
+                                        <template x-if="calculateOvertime(row.start, row.finish).hasOvertime">
+                                            <span class="inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold"
+                                                  x-text="'Lembur ' + calculateOvertime(row.start, row.finish).durationLabel"></span>
+                                        </template>
+                                    </td>
                                     <td class="py-3.5 px-4">
                                         <div class="font-bold text-[#1E293B] text-[12.5px]" x-text="row.activity || '—'"></div>
                                         <div class="text-[11px] text-[#64748B] mt-0.5 flex flex-wrap items-center gap-2">
@@ -399,6 +405,22 @@
                                     <input type="time" x-model="form.finish" required class="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl text-xs font-semibold text-[#1E293B] outline-none focus:border-[#8F0A0D]">
                                 </div>
                             </div>
+
+                            <template x-if="calculateOvertime(form.start, form.finish).hasOvertime">
+                                <div class="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                    <div class="flex items-center gap-2 text-amber-900 font-semibold">
+                                        <svg class="w-4 h-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                        </svg>
+                                        <span>
+                                            Terhitung Lembur (Di luar jam 17:30):
+                                            <strong x-text="calculateOvertime(form.start, form.finish).rangeLabel"></strong>
+                                        </span>
+                                    </div>
+                                    <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 font-bold text-[11px]"
+                                          x-text="'Total Lembur: ' + calculateOvertime(form.start, form.finish).durationLabel"></span>
+                                </div>
+                            </template>
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
@@ -529,15 +551,11 @@
                                 <template x-for="(item, rIdx) in form.rincian" :key="rIdx">
                                     <div class="p-3.5 rounded-xl bg-white border border-[#E2E8F0] space-y-2.5">
                                         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-                                            <div class="sm:col-span-3">
-                                                <label class="block text-[10px] font-bold text-[#64748B] mb-1">Waktu</label>
-                                                <input type="time" x-model="item.waktu" class="w-full px-2.5 py-1.5 border border-[#CBD5E1] rounded-lg text-xs outline-none focus:border-[#8F0A0D]">
-                                            </div>
-                                            <div class="sm:col-span-5">
+                                            <div class="sm:col-span-7">
                                                 <label class="block text-[10px] font-bold text-[#64748B] mb-1">Perangkat / Area</label>
                                                 <input type="text" x-model="item.perangkat" placeholder="Contoh: Core Switch / Firewall" class="w-full px-2.5 py-1.5 border border-[#CBD5E1] rounded-lg text-xs outline-none focus:border-[#8F0A0D]">
                                             </div>
-                                            <div class="sm:col-span-3">
+                                            <div class="sm:col-span-4">
                                                 <label class="block text-[10px] font-bold text-[#64748B] mb-1">Status</label>
                                                 <select x-model="item.status" class="w-full px-2 py-1.5 border border-[#CBD5E1] rounded-lg text-xs bg-white outline-none focus:border-[#8F0A0D]">
                                                     <option value="Selesai">Selesai</option>
@@ -657,6 +675,10 @@
                         <div class="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
                             <span class="block text-[10px] font-bold text-[#64748B] uppercase">Waktu</span>
                             <span class="font-bold text-[#8F0A0D] mt-0.5 block" x-text="(selectedDocRow?.start || '-') + ' - ' + (selectedDocRow?.finish || '-')"></span>
+                            <template x-if="calculateOvertime(selectedDocRow?.start, selectedDocRow?.finish).hasOvertime">
+                                <span class="inline-block mt-1 px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold"
+                                      x-text="'Lembur: ' + calculateOvertime(selectedDocRow?.start, selectedDocRow?.finish).rangeLabel + ' (' + calculateOvertime(selectedDocRow?.start, selectedDocRow?.finish).durationLabel + ')'"></span>
+                            </template>
                         </div>
                         <div class="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
                             <span class="block text-[10px] font-bold text-[#64748B] uppercase">Customer</span>
@@ -687,12 +709,10 @@
                         <span class="block text-[10.5px] font-bold text-[#334155] uppercase tracking-wider">Rincian Aktivitas</span>
                         <div class="space-y-1.5">
                             <template x-for="(it, idx) in (selectedDocRow?.rincian || [])" :key="idx">
-                                <div class="p-2.5 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-between gap-3">
-                                    <div>
-                                        <span class="font-mono font-bold text-[#8F0A0D]" x-text="it.waktu || '--:--'"></span>
-                                        <span class="mx-1.5 text-slate-300">|</span>
-                                        <span class="font-semibold text-[#1E293B]" x-text="it.aktivitas || selectedDocRow?.activity"></span>
-                                        <span x-show="it.perangkat" class="text-[#64748B]" x-text="' (' + it.perangkat + ')'"></span>
+                                <div class="p-2.5 rounded-lg bg-white border border-[#E2E8F0] flex items-start justify-between gap-3">
+                                    <div class="space-y-0.5">
+                                        <div class="font-semibold text-[#1E293B] whitespace-pre-line" x-text="(idx + 1) + '. ' + (it.aktivitas || selectedDocRow?.activity)"></div>
+                                        <div x-show="it.perangkat" class="text-[11px] text-[#64748B]" x-text="'Perangkat / Area: ' + it.perangkat"></div>
                                     </div>
                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0" x-text="it.status || 'Selesai'"></span>
                                 </div>
@@ -934,6 +954,53 @@
                     String(p.name || '').toLowerCase().includes(q)
                     || String(p.client || '').toLowerCase().includes(q)
                 );
+            },
+
+            calculateOvertime(startStr, finishStr) {
+                const empty = { hasOvertime: false, minutes: 0, rangeLabel: '', durationLabel: '' };
+                if (!finishStr || !String(finishStr).includes(':')) return empty;
+
+                const parseMin = (t) => {
+                    const parts = String(t).trim().split(':');
+                    if (parts.length < 2) return null;
+                    const h = parseInt(parts[0], 10);
+                    const m = parseInt(parts[1], 10);
+                    if (isNaN(h) || isNaN(m)) return null;
+                    return h * 60 + m;
+                };
+
+                const startMin = parseMin(startStr);
+                let finishMin = parseMin(finishStr);
+                if (finishMin === null) return empty;
+
+                if (startMin !== null && finishMin < startMin) {
+                    finishMin += 1440;
+                }
+
+                const cutoffMin = 17 * 60 + 30; // 17:30 WIB
+                if (finishMin <= cutoffMin) return empty;
+
+                const otStartMin = (startMin !== null && startMin > cutoffMin) ? startMin : cutoffMin;
+                const otMin = finishMin - otStartMin;
+                if (otMin <= 0) return empty;
+
+                const fmtMin = (total) => {
+                    const norm = ((total % 1440) + 1440) % 1440;
+                    return String(Math.floor(norm / 60)).padStart(2, '0') + ':' + String(norm % 60).padStart(2, '0');
+                };
+
+                const hrs = Math.floor(otMin / 60);
+                const mins = otMin % 60;
+                const durParts = [];
+                if (hrs > 0) durParts.push(hrs + ' Jam');
+                if (mins > 0) durParts.push(mins + ' Menit');
+
+                return {
+                    hasOvertime: true,
+                    minutes: otMin,
+                    rangeLabel: fmtMin(otStartMin) + ' - ' + fmtMin(finishMin) + ' WIB',
+                    durationLabel: durParts.join(' ') || '0 Menit',
+                };
             },
 
             formatDisplayDate(iso) {

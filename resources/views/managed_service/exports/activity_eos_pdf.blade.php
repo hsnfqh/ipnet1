@@ -21,6 +21,43 @@
             $tanggalFormatted = $record['tanggal'];
         }
     }
+
+    // Hitung lembur otomatis jika selesai > 17:30 WIB
+    $overtimeInfo = ['has' => false, 'range' => '', 'duration' => ''];
+    $parseMinutes = function ($t) {
+        if (empty($t) || !str_contains((string) $t, ':')) return null;
+        $p = explode(':', trim((string) $t));
+        if (count($p) < 2) return null;
+        return ((int) $p[0]) * 60 + ((int) $p[1]);
+    };
+    $sMin = $parseMinutes($record['start'] ?? null);
+    $fMin = $parseMinutes($record['finish'] ?? null);
+    if ($fMin !== null) {
+        if ($sMin !== null && $fMin < $sMin) {
+            $fMin += 1440;
+        }
+        $cutoff = 17 * 60 + 30;
+        if ($fMin > $cutoff) {
+            $otStart = ($sMin !== null && $sMin > $cutoff) ? $sMin : $cutoff;
+            $otDiff = $fMin - $otStart;
+            if ($otDiff > 0) {
+                $fmtM = function ($tot) {
+                    $n = (($tot % 1440) + 1440) % 1440;
+                    return str_pad((string) floor($n / 60), 2, '0', STR_PAD_LEFT) . ':' . str_pad((string) ($n % 60), 2, '0', STR_PAD_LEFT);
+                };
+                $h = (int) floor($otDiff / 60);
+                $m = $otDiff % 60;
+                $parts = [];
+                if ($h > 0) $parts[] = $h . ' Jam';
+                if ($m > 0) $parts[] = $m . ' Menit';
+                $overtimeInfo = [
+                    'has'      => true,
+                    'range'    => $fmtM($otStart) . ' - ' . $fmtM($fMin) . ' WIB',
+                    'duration' => implode(' ', $parts),
+                ];
+            }
+        }
+    }
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -236,7 +273,14 @@
             <td class="lbl">Tanggal</td>
             <td class="val">{{ $tanggalFormatted }}</td>
             <td class="lbl">Waktu</td>
-            <td class="val">{{ ($record['start'] ?: '-') . ' - ' . ($record['finish'] ?: '-') }} WIB</td>
+            <td class="val">
+                {{ ($record['start'] ?: '-') . ' - ' . ($record['finish'] ?: '-') }} WIB
+                @if($overtimeInfo['has'])
+                    <div style="margin-top:3px; color:#92400E; font-weight:bold; font-size:7.5pt;">
+                        Lembur: {{ $overtimeInfo['range'] }} ({{ $overtimeInfo['duration'] }})
+                    </div>
+                @endif
+            </td>
         </tr>
         <tr>
             <td class="lbl">Engineer EOS</td>
@@ -266,10 +310,9 @@
     <table class="data-table">
         <thead>
             <tr>
-                <th style="width: 6%; text-align:center;">No</th>
-                <th style="width: 12%;">Waktu</th>
-                <th style="width: 44%;">Uraian Aktivitas</th>
-                <th style="width: 22%;">Perangkat / Area</th>
+                <th style="width: 7%; text-align:center;">No</th>
+                <th style="width: 53%;">Uraian Aktivitas</th>
+                <th style="width: 24%;">Perangkat / Area</th>
                 <th style="width: 16%; text-align:center;">Status</th>
             </tr>
         </thead>
@@ -277,7 +320,6 @@
             @forelse($rincian as $idx => $it)
                 <tr>
                     <td style="text-align:center;">{{ $idx + 1 }}</td>
-                    <td>{{ $it['waktu'] ?? '-' }}</td>
                     <td>{!! nl2br(e(!empty($it['aktivitas']) ? $it['aktivitas'] : ($record['activity'] ?? '-'))) !!}</td>
                     <td>{{ !empty($it['perangkat']) ? $it['perangkat'] : '-' }}</td>
                     <td style="text-align:center;"><strong>{{ $it['status'] ?? 'Selesai' }}</strong></td>
@@ -285,7 +327,6 @@
             @empty
                 <tr>
                     <td style="text-align:center;">1</td>
-                    <td>{{ $record['start'] ?? '-' }}</td>
                     <td>{{ $record['activity'] ?? '-' }}</td>
                     <td>-</td>
                     <td style="text-align:center;"><strong>Selesai</strong></td>
