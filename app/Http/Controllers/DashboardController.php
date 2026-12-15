@@ -1148,29 +1148,41 @@ class DashboardController extends Controller
         }
 
         if (\Illuminate\Support\Facades\Schema::hasTable('managed_service_pm_cycles')) {
-            $engPmCycles = \App\Models\ManagedServicePmCycle::with('project:id,name,client,location')
-                ->where('assigned_engineer_id', $user->id)
-                ->whereNotNull('target_date')
-                ->get();
+            try {
+                $engPmCycles = \App\Models\ManagedServicePmCycle::with('project:id,name,client,location')
+                    ->where(function ($q) use ($user) {
+                        $q->where('assigned_engineer_id', $user->id)
+                          ->orWhereJsonContains('assigned_engineers', (int) $user->id)
+                          ->orWhereJsonContains('assigned_engineers', (string) $user->id);
+                    })
+                    ->whereNotNull('scheduled_date')
+                    ->get();
 
-            foreach ($engPmCycles as $pm) {
-                $dStr = $pm->target_date instanceof \Carbon\Carbon
-                    ? $pm->target_date->format('Y-m-d')
-                    : \Carbon\Carbon::parse($pm->target_date)->format('Y-m-d');
+                foreach ($engPmCycles as $pm) {
+                    $pmDateVal = $pm->actual_date ?: $pm->scheduled_date;
+                    if (!$pmDateVal) {
+                        continue;
+                    }
+                    $dStr = $pmDateVal instanceof \Carbon\Carbon
+                        ? $pmDateVal->format('Y-m-d')
+                        : \Carbon\Carbon::parse($pmDateVal)->format('Y-m-d');
 
-                $calendarEvents[] = [
-                    'id'       => 'pm-' . $pm->id,
-                    'type'     => 'pm',
-                    'badge'    => 'Preventive Maintenance',
-                    'title'    => ($pm->cycle_label ?: 'PM') . ($pm->project ? ': ' . $pm->project->name : ''),
-                    'date'     => $dStr,
-                    'time'     => '09:00',
-                    'client'   => $pm->project?->client ?: '-',
-                    'project'  => $pm->project?->name ?: '-',
-                    'engineer' => $user->name,
-                    'location' => $pm->project?->location ?: '-',
-                    'link'     => route('schedules.index'),
-                ];
+                    $calendarEvents[] = [
+                        'id'       => 'pm-' . $pm->id,
+                        'type'     => 'pm',
+                        'badge'    => 'Preventive Maintenance',
+                        'title'    => ($pm->cycle_label ?: 'PM') . ($pm->project ? ': ' . $pm->project->name : ''),
+                        'date'     => $dStr,
+                        'time'     => '09:00',
+                        'client'   => $pm->project?->client ?: '-',
+                        'project'  => $pm->project?->name ?: '-',
+                        'engineer' => $user->name,
+                        'location' => $pm->project?->location ?: '-',
+                        'link'     => route('schedules.index'),
+                    ];
+                }
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Engineer dashboard PM load skipped: ' . $e->getMessage());
             }
         }
 
