@@ -6863,7 +6863,7 @@ class ManagedServiceController extends Controller
     }
 
     /**
-     * Perbarui data Sertifikat (Managed Service).
+     * Perbarui data Sertifikat (dan tambah sertifikat baru milik engineer yang sama jika ada).
      */
     public function updateCertificate(Request $request, $id)
     {
@@ -6872,6 +6872,104 @@ class ManagedServiceController extends Controller
         $existing = \Illuminate\Support\Facades\DB::table('ms_certificates')->where('id', (int) $id)->first();
         if (!$existing) {
             return redirect()->route('ms.certificates.index')->with('error', 'Data sertifikat tidak ditemukan.');
+        }
+
+        if ($request->has('items') && is_array($request->input('items'))) {
+            $validated = $request->validate([
+                'user_id'                   => 'required|integer|exists:users,id',
+                'items'                     => 'required|array|min:1',
+                'items.*.id'                => 'nullable|integer',
+                'items.*.certificate_name'  => 'required|string|max:255',
+                'items.*.vendor'            => 'nullable|string|max:150',
+                'items.*.issued_date'       => 'required|date',
+                'items.*.expired_date'      => 'nullable|date',
+                'items.*.file_certificate'  => ['nullable', FileUploadHelper::fileValidationRule(20480, ['pdf', 'png', 'jpg', 'jpeg'])],
+                'deleted_ids'               => 'nullable|array',
+                'deleted_ids.*'             => 'integer',
+            ]);
+
+            $engineer = User::findOrFail((int) $validated['user_id']);
+
+            // Hapus hanya baris yang secara eksplisit dihapus dari daftar di modal Edit
+            $deletedIds = collect($validated['deleted_ids'] ?? [])->map(fn($v) => (int) $v)->filter()->unique()->all();
+            if (!empty($deletedIds)) {
+                $toDelete = \Illuminate\Support\Facades\DB::table('ms_certificates')
+                    ->whereIn('id', $deletedIds)
+                    ->where(function ($q) use ($existing, $engineer) {
+                        if ($existing->user_id) {
+                            $q->where('user_id', (int) $existing->user_id)->orWhere('user_id', (int) $engineer->id);
+                        } else {
+                            $q->where('engineer_name', $existing->engineer_name);
+                        }
+                    })
+                    ->get();
+
+                foreach ($toDelete as $delRow) {
+                    if (!empty($delRow->file_path)) {
+                        FileUploadHelper::deletePublicFile($delRow->file_path);
+                    }
+                    \Illuminate\Support\Facades\DB::table('ms_certificates')->where('id', (int) $delRow->id)->delete();
+                }
+            }
+
+            foreach ($validated['items'] as $idx => $item) {
+                $itemId = !empty($item['id']) ? (int) $item['id'] : null;
+                $file = $request->file("items.{$idx}.file_certificate");
+
+                if ($itemId) {
+                    $row = \Illuminate\Support\Facades\DB::table('ms_certificates')->where('id', $itemId)->first();
+                    if (!$row) {
+                        continue;
+                    }
+                    $filePath = $row->file_path;
+                    $fileName = $row->file_name;
+                    if ($file) {
+                        if (!empty($row->file_path)) {
+                            FileUploadHelper::deletePublicFile($row->file_path);
+                        }
+                        $fileName = $file->getClientOriginalName();
+                        $filePath = FileUploadHelper::storePublicly($file, 'certificates');
+                    }
+
+                    \Illuminate\Support\Facades\DB::table('ms_certificates')
+                        ->where('id', $itemId)
+                        ->update([
+                            'user_id'          => (int) $engineer->id,
+                            'engineer_name'    => $engineer->name,
+                            'certificate_name' => trim($item['certificate_name']),
+                            'vendor'           => !empty($item['vendor']) ? trim($item['vendor']) : null,
+                            'issued_date'      => $item['issued_date'],
+                            'expired_date'     => !empty($item['expired_date']) ? $item['expired_date'] : null,
+                            'file_path'        => $filePath,
+                            'file_name'        => $fileName,
+                            'updated_at'       => now(),
+                        ]);
+                } else {
+                    $filePath = null;
+                    $fileName = null;
+                    if ($file) {
+                        $fileName = $file->getClientOriginalName();
+                        $filePath = FileUploadHelper::storePublicly($file, 'certificates');
+                    }
+
+                    \Illuminate\Support\Facades\DB::table('ms_certificates')->insert([
+                        'user_id'          => (int) $engineer->id,
+                        'engineer_name'    => $engineer->name,
+                        'certificate_name' => trim($item['certificate_name']),
+                        'vendor'           => !empty($item['vendor']) ? trim($item['vendor']) : null,
+                        'issued_date'      => $item['issued_date'],
+                        'expired_date'     => !empty($item['expired_date']) ? $item['expired_date'] : null,
+                        'file_path'        => $filePath,
+                        'file_name'        => $fileName,
+                        'created_by'       => auth()->id(),
+                        'created_at'       => now(),
+                        'updated_at'       => now(),
+                    ]);
+                }
+            }
+
+            return redirect()->route('ms.certificates.index')
+                ->with('success', 'Data sertifikat engineer berhasil diperbarui.');
         }
 
         $validated = $request->validate([

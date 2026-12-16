@@ -147,7 +147,7 @@
                     <div class="flex items-center gap-2.5">
                         <h3 class="text-sm font-bold text-[#1E293B]">Daftar Sertifikasi Engineer</h3>
                         <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold"
-                              x-text="filteredCertificates.length + ' Data'"></span>
+                              x-text="groupedEngineers.length + ' Engineer • ' + filteredCertificates.length + ' Sertifikat'"></span>
                     </div>
                 </div>
 
@@ -164,55 +164,64 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100 text-xs">
-                            <template x-for="(item, idx) in filteredCertificates" :key="item.id">
-                                <tr class="hover:bg-slate-50/80 transition">
-                                    <td class="py-3 px-4 text-center font-bold text-slate-500" x-text="idx + 1"></td>
-                                    <td class="py-3 px-4 whitespace-nowrap font-bold text-[#1E293B]" x-text="item.engineer_name"></td>
-                                    <td class="py-3 px-4">
-                                        <div class="font-bold text-[#1E293B]" x-text="item.certificate_name"></div>
-                                        <template x-if="item.vendor">
-                                            <span class="inline-flex items-center mt-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-slate-100 text-slate-600 border border-slate-200"
-                                                  x-text="'Vendor: ' + item.vendor"></span>
-                                        </template>
+                            <template x-for="item in groupedCertificateRows" :key="item.id">
+                                <tr class="hover:bg-slate-50/80 transition" :class="item._itemIdx === 0 && item._gIdx > 0 ? 'border-t-2 border-slate-200/80' : ''">
+                                    <td class="py-3 px-4 text-center font-bold text-slate-500 align-top">
+                                        <span x-show="item._itemIdx === 0" x-text="item._gIdx + 1"></span>
                                     </td>
-                                    <td class="py-3 px-4 whitespace-nowrap font-semibold text-slate-700" x-text="item.issued_display"></td>
-                                    <td class="py-3 px-4 whitespace-nowrap">
-                                        <div class="flex flex-wrap items-center gap-2">
-                                            <span class="font-semibold text-slate-700" x-text="item.expired_display"></span>
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border"
-                                                  :class="statusBadgeClass(item.status_key)"
-                                                  x-text="item.status_label"></span>
+                                    <td class="py-3 px-4 whitespace-nowrap align-top">
+                                        <div x-show="item._itemIdx === 0" class="flex flex-col items-start gap-1">
+                                            <span class="font-bold text-[#1E293B]" x-text="item.engineer_name"></span>
+                                            <span x-show="item._groupCount > 1"
+                                                  class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-[#8F0A0D] border border-red-200"
+                                                  x-text="item._groupCount + ' Sertifikat'"></span>
                                         </div>
                                     </td>
-                                    <td class="py-3 px-4 text-center whitespace-nowrap">
-                                        <div class="inline-flex items-center justify-center gap-1.5">
-                                            {{-- View Sertifikat --}}
-                                            <button type="button" @click="openViewModal(item)" title="View Sertifikat"
-                                                    class="w-7 h-7 rounded-lg border border-red-200 bg-red-50 text-[#8F0A0D] hover:bg-[#8F0A0D] hover:text-white flex items-center justify-center transition cursor-pointer">
-                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                                                </svg>
-                                            </button>
+                                        <td class="py-3 px-4">
+                                            <div class="font-bold text-[#1E293B]" x-text="item.certificate_name"></div>
+                                            <template x-if="item.vendor">
+                                                <span class="inline-flex items-center mt-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold bg-slate-100 text-slate-600 border border-slate-200"
+                                                      x-text="'Vendor: ' + item.vendor"></span>
+                                            </template>
+                                        </td>
+                                        <td class="py-3 px-4 whitespace-nowrap font-semibold text-slate-700" x-text="item.issued_display"></td>
+                                        <td class="py-3 px-4 whitespace-nowrap">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span class="font-semibold text-slate-700" x-text="item.expired_display"></span>
+                                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                                                      :class="statusBadgeClass(item.status_key)"
+                                                      x-text="item.status_label"></span>
+                                            </div>
+                                        </td>
+                                        <td class="py-3 px-4 text-center whitespace-nowrap">
+                                            <div class="inline-flex items-center justify-center gap-1.5">
+                                                {{-- View Sertifikat --}}
+                                                <button type="button" @click="openViewModal(item)" title="View Sertifikat"
+                                                        class="w-7 h-7 rounded-lg border border-red-200 bg-red-50 text-[#8F0A0D] hover:bg-[#8F0A0D] hover:text-white flex items-center justify-center transition cursor-pointer">
+                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                                    </svg>
+                                                </button>
 
-                                            {{-- Edit --}}
-                                            <button type="button" @click="openEditModal(item)" title="Edit Sertifikat"
-                                                    class="w-7 h-7 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white flex items-center justify-center transition cursor-pointer">
-                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
-                                                </svg>
-                                            </button>
+                                                {{-- Edit / Tambah Sertifikat Engineer --}}
+                                                <button type="button" @click="openEditModal(item)" title="Edit / Tambah Sertifikat Engineer"
+                                                        class="w-7 h-7 rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white flex items-center justify-center transition cursor-pointer">
+                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+                                                    </svg>
+                                                </button>
 
-                                            {{-- Hapus --}}
-                                            <button type="button" @click="openDeleteModal(item)" title="Hapus Sertifikat"
-                                                    class="w-7 h-7 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white flex items-center justify-center transition cursor-pointer">
-                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                                                </svg>
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
+                                                {{-- Hapus --}}
+                                                <button type="button" @click="openDeleteModal(item)" title="Hapus Sertifikat"
+                                                        class="w-7 h-7 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white flex items-center justify-center transition cursor-pointer">
+                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                                    </svg>
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
                             </template>
 
                             <tr x-show="filteredCertificates.length === 0">
@@ -281,122 +290,81 @@
                             @endforeach
                         </datalist>
 
-                        {{-- MODE TAMBAH BANYAK SERTIFIKAT SEKALIGUS --}}
-                        <template x-if="!isEditing">
-                            <div class="space-y-3">
-                                <div class="flex items-center justify-between gap-2 pt-1">
-                                    <div class="text-xs font-bold text-slate-700">
-                                        Daftar Sertifikat (<span x-text="form.items.length"></span>)
-                                    </div>
-                                    <button type="button" @click="addCertRow()"
-                                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#8F0A0D]/30 bg-red-50 hover:bg-[#8F0A0D] text-[#8F0A0D] hover:text-white text-[11.5px] font-bold transition cursor-pointer">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-                                        <span>Tambah Sertifikat</span>
-                                    </button>
-                                </div>
-
-                                <template x-for="(row, idx) in form.items" :key="row._key">
-                                    <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
-                                        <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/80">
-                                            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-[#1E293B]">
-                                                <span class="w-5 h-5 rounded-md bg-[#8F0A0D] text-white text-[10.5px] font-bold flex items-center justify-center" x-text="idx + 1"></span>
-                                                <span>Sertifikat #<span x-text="idx + 1"></span></span>
-                                            </span>
-                                            <button type="button" x-show="form.items.length > 1" @click="removeCertRow(idx)"
-                                                    class="text-[11px] font-bold text-rose-600 hover:text-rose-700 hover:underline cursor-pointer">
-                                                Hapus
-                                            </button>
-                                        </div>
-
-                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                            <div class="space-y-1 sm:col-span-2">
-                                                <label class="block text-xs font-bold text-slate-700">Nama Sertifikasi <span class="text-red-500">*</span></label>
-                                                <input type="text" :name="`items[${idx}][certificate_name]`" x-model="row.certificate_name" required
-                                                       placeholder="Contoh: Cisco Certified Network Associate (CCNA) / Fortinet NSE 4"
-                                                       class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none font-semibold text-slate-800">
-                                            </div>
-
-                                            <div class="space-y-1 sm:col-span-2">
-                                                <label class="block text-xs font-bold text-slate-700">Vendor / Penerbit</label>
-                                                <input type="text" :name="`items[${idx}][vendor]`" x-model="row.vendor" list="certVendorList"
-                                                       placeholder="Contoh: Cisco, Fortinet, Juniper, MikroTik, Palo Alto"
-                                                       class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none">
-                                            </div>
-
-                                            <div class="space-y-1">
-                                                <label class="block text-xs font-bold text-slate-700">Tanggal Terbit <span class="text-red-500">*</span></label>
-                                                <input type="date" :name="`items[${idx}][issued_date]`" x-model="row.issued_date" required
-                                                       class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none">
-                                            </div>
-
-                                            <div class="space-y-1">
-                                                <label class="block text-xs font-bold text-slate-700">Tanggal Kedaluwarsa <span class="text-slate-400 font-normal">(Opsional)</span></label>
-                                                <input type="date" :name="`items[${idx}][expired_date]`" x-model="row.expired_date"
-                                                       class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none">
-                                            </div>
-
-                                            <div class="space-y-1 sm:col-span-2">
-                                                <label class="block text-xs font-bold text-slate-700">
-                                                    Upload Sertifikat <span class="text-slate-400 font-normal">(PDF, PNG, JPG, JPEG &bull; Maks. 20MB)</span>
-                                                </label>
-                                                <div class="p-2.5 rounded-xl border border-dashed border-slate-300 bg-white">
-                                                    <input type="file" :name="`items[${idx}][file_certificate]`" accept=".pdf,.png,.jpg,.jpeg"
-                                                           class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-300 file:text-xs file:font-semibold file:bg-slate-50 file:text-slate-700 hover:file:bg-slate-100 cursor-pointer">
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </template>
-                            </div>
+                        {{-- DAFTAR SERTIFIKAT (BISA TAMBAH > 1 SERTIFIKAT BAIK SAAT ADD MAUPUN EDIT) --}}
+                        <template x-for="did in form.deleted_ids" :key="did">
+                            <input type="hidden" name="deleted_ids[]" :value="did">
                         </template>
 
-                        {{-- MODE EDIT SINGLE SERTIFIKAT --}}
-                        <template x-if="isEditing">
-                            <div class="space-y-4">
-                                <div class="space-y-1">
-                                    <label class="block text-xs font-bold text-slate-700">Nama Sertifikasi <span class="text-red-500">*</span></label>
-                                    <input type="text" name="certificate_name" x-model="form.certificate_name" required
-                                           placeholder="Contoh: Cisco Certified Network Associate (CCNA) / Fortinet NSE 4"
-                                           class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none font-semibold text-slate-800">
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between gap-2 pt-1">
+                                <div class="text-xs font-bold text-slate-700">
+                                    Daftar Sertifikat (<span x-text="form.items.length"></span>)
                                 </div>
-
-                                <div class="space-y-1">
-                                    <label class="block text-xs font-bold text-slate-700">Vendor / Penerbit</label>
-                                    <input type="text" name="vendor" x-model="form.vendor" list="certVendorList"
-                                           placeholder="Contoh: Cisco, Fortinet, Juniper, MikroTik, Palo Alto"
-                                           class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none">
-                                </div>
-
-                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div class="space-y-1">
-                                        <label class="block text-xs font-bold text-slate-700">Tanggal Terbit <span class="text-red-500">*</span></label>
-                                        <input type="date" name="issued_date" x-model="form.issued_date" required
-                                               class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none bg-white">
-                                    </div>
-
-                                    <div class="space-y-1">
-                                        <label class="block text-xs font-bold text-slate-700">Tanggal Kedaluwarsa <span class="text-slate-400 font-normal">(Opsional)</span></label>
-                                        <input type="date" name="expired_date" x-model="form.expired_date"
-                                               class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none bg-white">
-                                        <p class="text-[10.5px] text-slate-400">Kosongkan jika sertifikat berlaku seumur hidup.</p>
-                                    </div>
-                                </div>
-
-                                <div class="space-y-1.5">
-                                    <label class="block text-xs font-bold text-slate-700">
-                                        Upload Sertifikat <span class="text-slate-400 font-normal">(PDF, PNG, JPG, JPEG &bull; Maks. 20MB)</span>
-                                    </label>
-                                    <div class="p-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
-                                        <input type="file" name="file_certificate" accept=".pdf,.png,.jpg,.jpeg"
-                                               @change="form.selectedFileName = $event.target.files[0] ? $event.target.files[0].name : ''"
-                                               class="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-300 file:text-xs file:font-semibold file:bg-white file:text-slate-700 hover:file:bg-slate-100 cursor-pointer">
-                                        <template x-if="form.existing_file_name && !form.selectedFileName">
-                                            <span class="text-[11px] text-emerald-700 font-semibold truncate" x-text="'File saat ini: ' + form.existing_file_name"></span>
-                                        </template>
-                                    </div>
-                                </div>
+                                <button type="button" @click="addCertRow()"
+                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#8F0A0D]/30 bg-red-50 hover:bg-[#8F0A0D] text-[#8F0A0D] hover:text-white text-[11.5px] font-bold transition cursor-pointer">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                                    <span>Tambah Sertifikat</span>
+                                </button>
                             </div>
-                        </template>
+
+                            <template x-for="(row, idx) in form.items" :key="row._key">
+                                <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                                    <input type="hidden" :name="`items[${idx}][id]`" :value="row.id || ''">
+                                    <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/80">
+                                        <span class="inline-flex items-center gap-1.5 text-xs font-bold text-[#1E293B]">
+                                            <span class="w-5 h-5 rounded-md bg-[#8F0A0D] text-white text-[10.5px] font-bold flex items-center justify-center" x-text="idx + 1"></span>
+                                            <span>Sertifikat #<span x-text="idx + 1"></span></span>
+                                        </span>
+                                        <button type="button" x-show="form.items.length > 1" @click="removeCertRow(idx)"
+                                                class="text-[11px] font-bold text-rose-600 hover:text-rose-700 hover:underline cursor-pointer">
+                                            Hapus
+                                        </button>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        <div class="space-y-1 sm:col-span-2">
+                                            <label class="block text-xs font-bold text-slate-700">Nama Sertifikasi <span class="text-red-500">*</span></label>
+                                            <input type="text" :name="`items[${idx}][certificate_name]`" x-model="row.certificate_name" required
+                                                   placeholder="Contoh: Cisco Certified Network Associate (CCNA) / Fortinet NSE 4"
+                                                   class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none font-semibold text-slate-800">
+                                        </div>
+
+                                        <div class="space-y-1 sm:col-span-2">
+                                            <label class="block text-xs font-bold text-slate-700">Vendor / Penerbit</label>
+                                            <input type="text" :name="`items[${idx}][vendor]`" x-model="row.vendor" list="certVendorList"
+                                                   placeholder="Contoh: Cisco, Fortinet, Juniper, MikroTik, Palo Alto"
+                                                   class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none">
+                                        </div>
+
+                                        <div class="space-y-1">
+                                            <label class="block text-xs font-bold text-slate-700">Tanggal Terbit <span class="text-red-500">*</span></label>
+                                            <input type="date" :name="`items[${idx}][issued_date]`" x-model="row.issued_date" required
+                                                   class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none">
+                                        </div>
+
+                                        <div class="space-y-1">
+                                            <label class="block text-xs font-bold text-slate-700">Tanggal Kedaluwarsa <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                                            <input type="date" :name="`items[${idx}][expired_date]`" x-model="row.expired_date"
+                                                   class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none">
+                                        </div>
+
+                                        <div class="space-y-1 sm:col-span-2">
+                                            <label class="block text-xs font-bold text-slate-700">
+                                                Upload Sertifikat <span class="text-slate-400 font-normal">(PDF, PNG, JPG, JPEG &bull; Maks. 20MB)</span>
+                                            </label>
+                                            <div class="p-2.5 rounded-xl border border-dashed border-slate-300 bg-white flex flex-wrap items-center justify-between gap-2">
+                                                <input type="file" :name="`items[${idx}][file_certificate]`" accept=".pdf,.png,.jpg,.jpeg"
+                                                       @change="row.selected_file_name = $event.target.files[0] ? $event.target.files[0].name : ''"
+                                                       class="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-300 file:text-xs file:font-semibold file:bg-slate-50 file:text-slate-700 hover:file:bg-slate-100 cursor-pointer">
+                                                <template x-if="row.existing_file_name && !row.selected_file_name">
+                                                    <span class="text-[11px] text-emerald-700 font-semibold truncate" x-text="'File saat ini: ' + row.existing_file_name"></span>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
                     </div>
 
                     {{-- Footer --}}
@@ -555,29 +523,31 @@
             form: {
                 id: null,
                 user_id: '',
-                certificate_name: '',
-                vendor: '',
-                issued_date: '{{ date("Y-m-d") }}',
-                expired_date: '',
-                existing_file_name: '',
-                selectedFileName: '',
+                deleted_ids: [],
                 items: [
-                    { _key: Date.now(), certificate_name: '', vendor: '', issued_date: '{{ date("Y-m-d") }}', expired_date: '' }
+                    { _key: Date.now(), id: null, certificate_name: '', vendor: '', issued_date: '{{ date("Y-m-d") }}', expired_date: '', existing_file_name: '', selected_file_name: '' }
                 ],
             },
 
             addCertRow() {
                 this.form.items.push({
                     _key: Date.now() + Math.random(),
+                    id: null,
                     certificate_name: '',
                     vendor: '',
                     issued_date: '{{ date("Y-m-d") }}',
                     expired_date: '',
+                    existing_file_name: '',
+                    selected_file_name: '',
                 });
             },
 
             removeCertRow(idx) {
                 if (this.form.items.length > 1) {
+                    const removed = this.form.items[idx];
+                    if (removed && removed.id) {
+                        this.form.deleted_ids.push(removed.id);
+                    }
                     this.form.items.splice(idx, 1);
                 }
             },
@@ -593,6 +563,37 @@
                     }
                     return true;
                 });
+            },
+
+            get groupedEngineers() {
+                const map = new Map();
+                this.filteredCertificates.forEach(item => {
+                    const key = item.user_id ? `u_${item.user_id}` : `n_${(item.engineer_name || '').toLowerCase()}`;
+                    if (!map.has(key)) {
+                        map.set(key, {
+                            key,
+                            user_id: item.user_id,
+                            engineer_name: item.engineer_name,
+                            items: [],
+                        });
+                    }
+                    map.get(key).items.push(item);
+                });
+                return Array.from(map.values());
+            },
+
+            get groupedCertificateRows() {
+                const rows = [];
+                this.groupedEngineers.forEach((group, gIdx) => {
+                    group.items.forEach((item, itemIdx) => {
+                        rows.push(Object.assign({}, item, {
+                            _gIdx: gIdx,
+                            _itemIdx: itemIdx,
+                            _groupCount: group.items.length,
+                        }));
+                    });
+                });
+                return rows;
             },
 
             resetFilters() {
@@ -612,14 +613,9 @@
                 this.form = {
                     id: null,
                     user_id: '',
-                    certificate_name: '',
-                    vendor: '',
-                    issued_date: '{{ date("Y-m-d") }}',
-                    expired_date: '',
-                    existing_file_name: '',
-                    selectedFileName: '',
+                    deleted_ids: [],
                     items: [
-                        { _key: Date.now(), certificate_name: '', vendor: '', issued_date: '{{ date("Y-m-d") }}', expired_date: '' }
+                        { _key: Date.now(), id: null, certificate_name: '', vendor: '', issued_date: '{{ date("Y-m-d") }}', expired_date: '', existing_file_name: '', selected_file_name: '' }
                     ],
                 };
                 this.showFormModal = true;
@@ -627,15 +623,25 @@
 
             openEditModal(item) {
                 this.isEditing = true;
+                const engineerCerts = this.certificates.filter(c =>
+                    (item.user_id && c.user_id === item.user_id) ||
+                    (!item.user_id && c.engineer_name === item.engineer_name)
+                );
+                const list = engineerCerts.length > 0 ? engineerCerts : [item];
                 this.form = {
                     id: item.id,
                     user_id: item.user_id ? String(item.user_id) : '',
-                    certificate_name: item.certificate_name,
-                    vendor: item.vendor || '',
-                    issued_date: item.issued_date,
-                    expired_date: item.expired_date || '',
-                    existing_file_name: item.file_name || '',
-                    selectedFileName: '',
+                    deleted_ids: [],
+                    items: list.map((c, i) => ({
+                        _key: Date.now() + i,
+                        id: c.id,
+                        certificate_name: c.certificate_name,
+                        vendor: c.vendor || '',
+                        issued_date: c.issued_date,
+                        expired_date: c.expired_date || '',
+                        existing_file_name: c.file_name || '',
+                        selected_file_name: '',
+                    })),
                 };
                 this.showFormModal = true;
             },
