@@ -1608,6 +1608,12 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/internal-letters', [\App\Http\Controllers\ManagedServiceController::class, 'storeInternalLetter'])->name('ms.internal_letters.store');
         Route::put('/internal-letters/{id}', [\App\Http\Controllers\ManagedServiceController::class, 'updateInternalLetter'])->name('ms.internal_letters.update');
         Route::delete('/internal-letters/{id}', [\App\Http\Controllers\ManagedServiceController::class, 'destroyInternalLetter'])->name('ms.internal_letters.destroy');
+
+        // Certificates (Managed Service Only)
+        Route::get('/certificates', [\App\Http\Controllers\ManagedServiceController::class, 'certificates'])->name('ms.certificates.index');
+        Route::post('/certificates', [\App\Http\Controllers\ManagedServiceController::class, 'storeCertificate'])->name('ms.certificates.store');
+        Route::put('/certificates/{id}', [\App\Http\Controllers\ManagedServiceController::class, 'updateCertificate'])->name('ms.certificates.update');
+        Route::delete('/certificates/{id}', [\App\Http\Controllers\ManagedServiceController::class, 'destroyCertificate'])->name('ms.certificates.destroy');
     });
 
     // Fallback direct route

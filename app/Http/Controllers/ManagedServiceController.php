@@ -6676,4 +6676,218 @@ class ManagedServiceController extends Controller
         return redirect()->route('ms.internal_letters.index')
             ->with('success', 'Data Internal Letter berhasil dihapus.');
     }
+
+    /**
+     * Pastikan tabel ms_certificates tersedia tanpa mengganggu data lain.
+     */
+    private function ensureCertificatesTableExists(): void
+    {
+        if (!Schema::hasTable('ms_certificates')) {
+            Schema::create('ms_certificates', function ($table) {
+                $table->id();
+                $table->unsignedBigInteger('user_id')->nullable();
+                $table->string('engineer_name', 255);
+                $table->string('certificate_name', 255);
+                $table->string('vendor', 150)->nullable();
+                $table->date('issued_date');
+                $table->date('expired_date')->nullable();
+                $table->string('file_path', 500)->nullable();
+                $table->string('file_name', 255)->nullable();
+                $table->unsignedBigInteger('created_by')->nullable();
+                $table->timestamps();
+            });
+        }
+    }
+
+    /**
+     * Halaman Certificates khusus Managed Service.
+     */
+    public function certificates()
+    {
+        $this->ensureCertificatesTableExists();
+
+        $rows = \Illuminate\Support\Facades\DB::table('ms_certificates')
+            ->orderByDesc('issued_date')
+            ->orderByDesc('id')
+            ->get();
+
+        $today = Carbon::today();
+        $certificates = $rows->map(function ($r) use ($today) {
+            $filePath = $r->file_path ? ltrim((string) $r->file_path, '/') : null;
+            $fileUrl = $filePath ? FileUploadHelper::url($filePath) : null;
+            $ext = $r->file_name ? strtolower(pathinfo($r->file_name, PATHINFO_EXTENSION)) : ($filePath ? strtolower(pathinfo($filePath, PATHINFO_EXTENSION)) : '');
+
+            $statusKey = 'active';
+            $statusLabel = 'Aktif';
+            if (!empty($r->expired_date)) {
+                $exp = Carbon::parse($r->expired_date)->startOfDay();
+                $diffDays = (int) $today->diffInDays($exp, false);
+                if ($diffDays < 0) {
+                    $statusKey = 'expired';
+                    $statusLabel = 'Kedaluwarsa';
+                } elseif ($diffDays <= 30) {
+                    $statusKey = 'expiring';
+                    $statusLabel = 'Segera Berakhir';
+                }
+            } else {
+                $statusKey = 'lifetime';
+                $statusLabel = 'Seumur Hidup';
+            }
+
+            return [
+                'id'               => (int) $r->id,
+                'user_id'          => $r->user_id ? (int) $r->user_id : null,
+                'engineer_name'    => (string) $r->engineer_name,
+                'certificate_name' => (string) $r->certificate_name,
+                'vendor'           => (string) ($r->vendor ?? ''),
+                'issued_date'      => (string) $r->issued_date,
+                'issued_display'   => $r->issued_date ? Carbon::parse($r->issued_date)->format('d M Y') : '-',
+                'expired_date'     => $r->expired_date ? (string) $r->expired_date : '',
+                'expired_display'  => $r->expired_date ? Carbon::parse($r->expired_date)->format('d M Y') : 'Tanpa Kedaluwarsa',
+                'status_key'       => $statusKey,
+                'status_label'     => $statusLabel,
+                'file_path'        => $filePath,
+                'file_name'        => $r->file_name ?: ($filePath ? basename($filePath) : null),
+                'file_url'         => $fileUrl,
+                'file_ext'         => $ext,
+                'is_pdf'           => $ext === 'pdf',
+                'is_image'         => in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true),
+            ];
+        })->values()->all();
+
+        $engineers = User::where('status', 'Active')
+            ->where(function ($q) {
+                $q->whereHas('roles', fn($r) => $r->whereIn('name', [
+                    'Network Engineer', 'Security Engineer', 'Engineer', 'Engineer L1', 'Engineer L2',
+                    'Lead Engineer', 'Lead Engineer Network', 'Lead Security', 'Lead Maintenance',
+                    'Maintenance', 'Managed Service', 'Field Support', 'Field Support (EOS)',
+                ]))
+                ->orWhere('position', 'like', '%Engineer%')
+                ->orWhere('position', 'like', '%Maintenance%');
+            })
+            ->orderBy('name')
+            ->get(['id', 'name', 'position']);
+
+        $vendorSuggestions = ['Cisco', 'Fortinet', 'Juniper', 'MikroTik', 'Palo Alto', 'Aruba', 'HPE', 'AWS', 'CompTIA'];
+
+        return view('managed_service.certificates', compact('certificates', 'engineers', 'vendorSuggestions'));
+    }
+
+    /**
+     * Simpan Sertifikat baru (Managed Service).
+     */
+    public function storeCertificate(Request $request)
+    {
+        $this->ensureCertificatesTableExists();
+
+        $validated = $request->validate([
+            'user_id'          => 'required|integer|exists:users,id',
+            'certificate_name' => 'required|string|max:255',
+            'vendor'           => 'nullable|string|max:150',
+            'issued_date'      => 'required|date',
+            'expired_date'     => 'nullable|date|after_or_equal:issued_date',
+            'file_certificate' => ['nullable', FileUploadHelper::fileValidationRule(20480, ['pdf', 'png', 'jpg', 'jpeg'])],
+        ]);
+
+        $engineer = User::findOrFail((int) $validated['user_id']);
+
+        $filePath = null;
+        $fileName = null;
+        if ($request->hasFile('file_certificate')) {
+            $file = $request->file('file_certificate');
+            $fileName = $file->getClientOriginalName();
+            $filePath = FileUploadHelper::storePublicly($file, 'certificates');
+        }
+
+        \Illuminate\Support\Facades\DB::table('ms_certificates')->insert([
+            'user_id'          => (int) $engineer->id,
+            'engineer_name'    => $engineer->name,
+            'certificate_name' => trim($validated['certificate_name']),
+            'vendor'           => !empty($validated['vendor']) ? trim($validated['vendor']) : null,
+            'issued_date'      => $validated['issued_date'],
+            'expired_date'     => !empty($validated['expired_date']) ? $validated['expired_date'] : null,
+            'file_path'        => $filePath,
+            'file_name'        => $fileName,
+            'created_by'       => auth()->id(),
+            'created_at'       => now(),
+            'updated_at'       => now(),
+        ]);
+
+        return redirect()->route('ms.certificates.index')
+            ->with('success', 'Data sertifikat berhasil disimpan.');
+    }
+
+    /**
+     * Perbarui data Sertifikat (Managed Service).
+     */
+    public function updateCertificate(Request $request, $id)
+    {
+        $this->ensureCertificatesTableExists();
+
+        $existing = \Illuminate\Support\Facades\DB::table('ms_certificates')->where('id', (int) $id)->first();
+        if (!$existing) {
+            return redirect()->route('ms.certificates.index')->with('error', 'Data sertifikat tidak ditemukan.');
+        }
+
+        $validated = $request->validate([
+            'user_id'          => 'required|integer|exists:users,id',
+            'certificate_name' => 'required|string|max:255',
+            'vendor'           => 'nullable|string|max:150',
+            'issued_date'      => 'required|date',
+            'expired_date'     => 'nullable|date|after_or_equal:issued_date',
+            'file_certificate' => ['nullable', FileUploadHelper::fileValidationRule(20480, ['pdf', 'png', 'jpg', 'jpeg'])],
+        ]);
+
+        $engineer = User::findOrFail((int) $validated['user_id']);
+
+        $filePath = $existing->file_path;
+        $fileName = $existing->file_name;
+        if ($request->hasFile('file_certificate')) {
+            if (!empty($existing->file_path)) {
+                FileUploadHelper::deletePublicFile($existing->file_path);
+            }
+            $file = $request->file('file_certificate');
+            $fileName = $file->getClientOriginalName();
+            $filePath = FileUploadHelper::storePublicly($file, 'certificates');
+        }
+
+        \Illuminate\Support\Facades\DB::table('ms_certificates')
+            ->where('id', (int) $id)
+            ->update([
+                'user_id'          => (int) $engineer->id,
+                'engineer_name'    => $engineer->name,
+                'certificate_name' => trim($validated['certificate_name']),
+                'vendor'           => !empty($validated['vendor']) ? trim($validated['vendor']) : null,
+                'issued_date'      => $validated['issued_date'],
+                'expired_date'     => !empty($validated['expired_date']) ? $validated['expired_date'] : null,
+                'file_path'        => $filePath,
+                'file_name'        => $fileName,
+                'updated_at'       => now(),
+            ]);
+
+        return redirect()->route('ms.certificates.index')
+            ->with('success', 'Data sertifikat berhasil diperbarui.');
+    }
+
+    /**
+     * Hapus data Sertifikat (Managed Service).
+     */
+    public function destroyCertificate($id)
+    {
+        $this->ensureCertificatesTableExists();
+
+        $existing = \Illuminate\Support\Facades\DB::table('ms_certificates')->where('id', (int) $id)->first();
+        if (!$existing) {
+            return redirect()->route('ms.certificates.index')->with('error', 'Data sertifikat tidak ditemukan.');
+        }
+
+        if (!empty($existing->file_path)) {
+            FileUploadHelper::deletePublicFile($existing->file_path);
+        }
+
+        \Illuminate\Support\Facades\DB::table('ms_certificates')->where('id', (int) $id)->delete();
+
+        return redirect()->route('ms.certificates.index')
+            ->with('success', 'Data sertifikat berhasil dihapus.');
+    }
 }
