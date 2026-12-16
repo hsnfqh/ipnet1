@@ -125,10 +125,8 @@
                         <label class="block text-[10.5px] font-bold text-slate-500 uppercase tracking-wider">Status Masa Berlaku</label>
                         <select x-model="filters.status" class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none bg-white font-semibold text-slate-700">
                             <option value="">Semua Status</option>
-                            <option value="active">Aktif</option>
-                            <option value="expiring">Segera Berakhir (&le; 30 Hari)</option>
-                            <option value="expired">Kedaluwarsa</option>
-                            <option value="lifetime">Seumur Hidup</option>
+                            <option value="active">Active</option>
+                            <option value="expired">Expired</option>
                         </select>
                     </div>
 
@@ -619,9 +617,7 @@
 
             statusBadgeClass(key) {
                 if (key === 'active') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-                if (key === 'expiring') return 'bg-amber-50 text-amber-800 border-amber-200';
                 if (key === 'expired') return 'bg-rose-50 text-rose-700 border-rose-200';
-                if (key === 'lifetime') return 'bg-blue-50 text-blue-700 border-blue-200';
                 return 'bg-slate-100 text-slate-600 border-slate-200';
             },
 
@@ -656,7 +652,7 @@
                         certificate_name: c.certificate_name,
                         vendor: c.vendor || '',
                         issued_date: c.issued_date,
-                        expired_date: c.expired_date || '',
+                        expired_date: c.expired_date || this.addTwoYears(c.issued_date),
                         existing_file_name: c.file_name || '',
                         selected_file_name: '',
                     })),

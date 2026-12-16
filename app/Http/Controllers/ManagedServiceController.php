@@ -6717,21 +6717,19 @@ class ManagedServiceController extends Controller
             $fileUrl = $filePath ? FileUploadHelper::url($filePath) : null;
             $ext = $r->file_name ? strtolower(pathinfo($r->file_name, PATHINFO_EXTENSION)) : ($filePath ? strtolower(pathinfo($filePath, PATHINFO_EXTENSION)) : '');
 
+            $issuedCarbon = $r->issued_date ? Carbon::parse($r->issued_date) : null;
+            $expCarbon = !empty($r->expired_date)
+                ? Carbon::parse($r->expired_date)
+                : ($issuedCarbon ? $issuedCarbon->copy()->addYears(2) : null);
+
             $statusKey = 'active';
-            $statusLabel = 'Aktif';
-            if (!empty($r->expired_date)) {
-                $exp = Carbon::parse($r->expired_date)->startOfDay();
-                $diffDays = (int) $today->diffInDays($exp, false);
-                if ($diffDays < 0) {
+            $statusLabel = 'Active';
+            if ($expCarbon) {
+                $expStart = $expCarbon->copy()->startOfDay();
+                if ($expStart->lt($today)) {
                     $statusKey = 'expired';
-                    $statusLabel = 'Kedaluwarsa';
-                } elseif ($diffDays <= 30) {
-                    $statusKey = 'expiring';
-                    $statusLabel = 'Segera Berakhir';
+                    $statusLabel = 'Expired';
                 }
-            } else {
-                $statusKey = 'lifetime';
-                $statusLabel = 'Seumur Hidup';
             }
 
             return [
@@ -6741,9 +6739,9 @@ class ManagedServiceController extends Controller
                 'certificate_name' => (string) $r->certificate_name,
                 'vendor'           => (string) ($r->vendor ?? ''),
                 'issued_date'      => (string) $r->issued_date,
-                'issued_display'   => $r->issued_date ? Carbon::parse($r->issued_date)->format('d M Y') : '-',
-                'expired_date'     => $r->expired_date ? (string) $r->expired_date : '',
-                'expired_display'  => $r->expired_date ? Carbon::parse($r->expired_date)->format('d M Y') : 'Tanpa Kedaluwarsa',
+                'issued_display'   => $issuedCarbon ? $issuedCarbon->format('d M Y') : '-',
+                'expired_date'     => $expCarbon ? $expCarbon->format('Y-m-d') : '',
+                'expired_display'  => $expCarbon ? $expCarbon->format('d M Y') : '-',
                 'status_key'       => $statusKey,
                 'status_label'     => $statusLabel,
                 'file_path'        => $filePath,
@@ -6803,13 +6801,17 @@ class ManagedServiceController extends Controller
                     $filePath = FileUploadHelper::storePublicly($file, 'certificates');
                 }
 
+                $resolvedExpired = !empty($item['expired_date'])
+                    ? $item['expired_date']
+                    : Carbon::parse($item['issued_date'])->addYears(2)->format('Y-m-d');
+
                 \Illuminate\Support\Facades\DB::table('ms_certificates')->insert([
                     'user_id'          => (int) $engineer->id,
                     'engineer_name'    => $engineer->name,
                     'certificate_name' => trim($item['certificate_name']),
                     'vendor'           => !empty($item['vendor']) ? trim($item['vendor']) : null,
                     'issued_date'      => $item['issued_date'],
-                    'expired_date'     => !empty($item['expired_date']) ? $item['expired_date'] : null,
+                    'expired_date'     => $resolvedExpired,
                     'file_path'        => $filePath,
                     'file_name'        => $fileName,
                     'created_by'       => auth()->id(),
@@ -6844,13 +6846,17 @@ class ManagedServiceController extends Controller
             $filePath = FileUploadHelper::storePublicly($file, 'certificates');
         }
 
+        $resolvedExpired = !empty($validated['expired_date'])
+            ? $validated['expired_date']
+            : Carbon::parse($validated['issued_date'])->addYears(2)->format('Y-m-d');
+
         \Illuminate\Support\Facades\DB::table('ms_certificates')->insert([
             'user_id'          => (int) $engineer->id,
             'engineer_name'    => $engineer->name,
             'certificate_name' => trim($validated['certificate_name']),
             'vendor'           => !empty($validated['vendor']) ? trim($validated['vendor']) : null,
             'issued_date'      => $validated['issued_date'],
-            'expired_date'     => !empty($validated['expired_date']) ? $validated['expired_date'] : null,
+            'expired_date'     => $resolvedExpired,
             'file_path'        => $filePath,
             'file_name'        => $fileName,
             'created_by'       => auth()->id(),
@@ -6931,6 +6937,10 @@ class ManagedServiceController extends Controller
                         $filePath = FileUploadHelper::storePublicly($file, 'certificates');
                     }
 
+                    $resolvedExpired = !empty($item['expired_date'])
+                        ? $item['expired_date']
+                        : Carbon::parse($item['issued_date'])->addYears(2)->format('Y-m-d');
+
                     \Illuminate\Support\Facades\DB::table('ms_certificates')
                         ->where('id', $itemId)
                         ->update([
@@ -6939,7 +6949,7 @@ class ManagedServiceController extends Controller
                             'certificate_name' => trim($item['certificate_name']),
                             'vendor'           => !empty($item['vendor']) ? trim($item['vendor']) : null,
                             'issued_date'      => $item['issued_date'],
-                            'expired_date'     => !empty($item['expired_date']) ? $item['expired_date'] : null,
+                            'expired_date'     => $resolvedExpired,
                             'file_path'        => $filePath,
                             'file_name'        => $fileName,
                             'updated_at'       => now(),
@@ -6952,13 +6962,17 @@ class ManagedServiceController extends Controller
                         $filePath = FileUploadHelper::storePublicly($file, 'certificates');
                     }
 
+                    $resolvedExpired = !empty($item['expired_date'])
+                        ? $item['expired_date']
+                        : Carbon::parse($item['issued_date'])->addYears(2)->format('Y-m-d');
+
                     \Illuminate\Support\Facades\DB::table('ms_certificates')->insert([
                         'user_id'          => (int) $engineer->id,
                         'engineer_name'    => $engineer->name,
                         'certificate_name' => trim($item['certificate_name']),
                         'vendor'           => !empty($item['vendor']) ? trim($item['vendor']) : null,
                         'issued_date'      => $item['issued_date'],
-                        'expired_date'     => !empty($item['expired_date']) ? $item['expired_date'] : null,
+                        'expired_date'     => $resolvedExpired,
                         'file_path'        => $filePath,
                         'file_name'        => $fileName,
                         'created_by'       => auth()->id(),
@@ -6994,6 +7008,10 @@ class ManagedServiceController extends Controller
             $filePath = FileUploadHelper::storePublicly($file, 'certificates');
         }
 
+        $resolvedExpired = !empty($validated['expired_date'])
+            ? $validated['expired_date']
+            : Carbon::parse($validated['issued_date'])->addYears(2)->format('Y-m-d');
+
         \Illuminate\Support\Facades\DB::table('ms_certificates')
             ->where('id', (int) $id)
             ->update([
@@ -7002,7 +7020,7 @@ class ManagedServiceController extends Controller
                 'certificate_name' => trim($validated['certificate_name']),
                 'vendor'           => !empty($validated['vendor']) ? trim($validated['vendor']) : null,
                 'issued_date'      => $validated['issued_date'],
-                'expired_date'     => !empty($validated['expired_date']) ? $validated['expired_date'] : null,
+                'expired_date'     => $resolvedExpired,
                 'file_path'        => $filePath,
                 'file_name'        => $fileName,
                 'updated_at'       => now(),
