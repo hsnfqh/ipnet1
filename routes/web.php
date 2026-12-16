@@ -1602,6 +1602,12 @@ Route::middleware(['auth'])->group(function () {
 
         // Activity EOS (Prototype)
         Route::get('/activity-eos', [\App\Http\Controllers\ManagedServiceController::class, 'activityEos'])->name('ms.activity_eos.index');
+
+        // Internal Letters (Managed Service Only)
+        Route::get('/internal-letters', [\App\Http\Controllers\ManagedServiceController::class, 'internalLetters'])->name('ms.internal_letters.index');
+        Route::post('/internal-letters', [\App\Http\Controllers\ManagedServiceController::class, 'storeInternalLetter'])->name('ms.internal_letters.store');
+        Route::put('/internal-letters/{id}', [\App\Http\Controllers\ManagedServiceController::class, 'updateInternalLetter'])->name('ms.internal_letters.update');
+        Route::delete('/internal-letters/{id}', [\App\Http\Controllers\ManagedServiceController::class, 'destroyInternalLetter'])->name('ms.internal_letters.destroy');
     });
 
     // Fallback direct route

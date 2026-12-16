@@ -94,6 +94,7 @@
             // ['key' => 'tasks',             'label' => 'Maintenance Tasks', 'route' => 'tasks.index'],
             ['key' => 'activities',        'label' => 'Activity Log',      'route' => 'engineer.activity_log.index'],
             ['key' => 'ms_activity_eos',   'label' => 'Activity EOS',      'route' => 'ms.activity_eos.index'],
+            ['key' => 'ms_internal_letters','label' => 'Internal Letters', 'route' => 'ms.internal_letters.index'],
             ['key' => 'schedules',         'label' => 'Work Schedule',     'route' => 'schedules.index'],
             ['key' => 'ms_assets',         'label' => 'Asset',             'route' => 'ms.assets.internal'],
             // ['key' => 'digital_signatures','label' => 'Digital Signature', 'route' => 'digital_signatures.index'],
@@ -393,6 +394,7 @@
                                  ($item['key'] === 'ms_assets' && in_array($currentRoute, ['ms.assets.index', 'ms.assets.internal', 'ms.assets.external'])) ||
                                  ($item['key'] === 'ms_reporting' && in_array($currentRoute, ['ms.reporting.index', 'ms.reports.index'])) ||
                                  ($item['key'] === 'ms_activity_eos' && in_array($currentRoute, ['ms.activity_eos.index', 'engineer.activity_eos.index'])) ||
+                                 ($item['key'] === 'ms_internal_letters' && str_starts_with($currentRoute, 'ms.internal_letters.')) ||
                                  ($item['key'] === 'pmo_reporting' && in_array($currentRoute, ['pmo.reporting.index'])) ||
                                  ($item['key'] === 'ms_monitoring' && (in_array($currentRoute, ['ms.monitoring.index', 'ms.monitoring.pm', 'ms.monitoring.cm']) || $childActive)) ||
                                  ($item['key'] === 'settings' && str_starts_with($currentRoute, 'settings.')) ||
@@ -686,6 +688,11 @@
                     @case('ms_monitoring')
                     <svg style="width:17px; height:17px; flex-shrink:0;" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+                    </svg>
+                    @break
+                    @case('ms_internal_letters')
+                    <svg style="width:17px; height:17px; flex-shrink:0;" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
                     </svg>
                     @break
                     @case('tasks')

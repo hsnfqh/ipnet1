@@ -6482,4 +6482,196 @@ class ManagedServiceController extends Controller
         $filename = 'Activity_EOS_' . ($record['tanggal'] ?: date('Y-m-d')) . '_' . $record['id'] . '.pdf';
         return $pdf->download($filename);
     }
+
+    /**
+     * Pastikan tabel ms_internal_letters tersedia tanpa mengganggu data lain.
+     */
+    private function ensureInternalLettersTableExists(): void
+    {
+        if (!Schema::hasTable('ms_internal_letters')) {
+            Schema::create('ms_internal_letters', function ($table) {
+                $table->id();
+                $table->unsignedTinyInteger('bulan');
+                $table->date('tanggal_surat');
+                $table->string('tipe_surat', 50);
+                $table->string('no_surat', 150);
+                $table->text('keperluan_surat');
+                $table->string('user_client', 255);
+                $table->string('nama_request', 100);
+                $table->string('file_path', 500)->nullable();
+                $table->string('file_name', 255)->nullable();
+                $table->unsignedBigInteger('created_by')->nullable();
+                $table->timestamps();
+            });
+        }
+    }
+
+    /**
+     * Halaman Internal Letters khusus Managed Service.
+     */
+    public function internalLetters()
+    {
+        $this->ensureInternalLettersTableExists();
+
+        $rows = \Illuminate\Support\Facades\DB::table('ms_internal_letters')
+            ->orderByDesc('tanggal_surat')
+            ->orderByDesc('id')
+            ->get();
+
+        $letters = $rows->map(function ($r) {
+            $filePath = $r->file_path ? ltrim((string) $r->file_path, '/') : null;
+            $fileUrl = $filePath ? FileUploadHelper::url($filePath) : null;
+            $ext = $r->file_name ? strtolower(pathinfo($r->file_name, PATHINFO_EXTENSION)) : ($filePath ? strtolower(pathinfo($filePath, PATHINFO_EXTENSION)) : '');
+
+            return [
+                'id'               => (int) $r->id,
+                'bulan'            => (int) $r->bulan,
+                'tanggal_surat'    => (string) $r->tanggal_surat,
+                'tanggal_display'  => $r->tanggal_surat ? Carbon::parse($r->tanggal_surat)->format('d-M-Y') : '-',
+                'tahun'            => $r->tanggal_surat ? (int) Carbon::parse($r->tanggal_surat)->format('Y') : (int) date('Y'),
+                'tipe_surat'       => (string) $r->tipe_surat,
+                'no_surat'         => (string) $r->no_surat,
+                'keperluan_surat'  => (string) $r->keperluan_surat,
+                'user_client'      => (string) $r->user_client,
+                'nama_request'     => (string) $r->nama_request,
+                'file_path'        => $filePath,
+                'file_name'        => $r->file_name ?: ($filePath ? basename($filePath) : null),
+                'file_url'         => $fileUrl,
+                'file_ext'         => $ext,
+                'is_pdf'           => $ext === 'pdf',
+                'is_image'         => in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true),
+            ];
+        })->values()->all();
+
+        $clientSuggestions = self::getManagedServiceProjectsQuery()
+            ->whereNotNull('client')
+            ->where('client', '!=', '')
+            ->distinct()
+            ->orderBy('client')
+            ->pluck('client')
+            ->values()
+            ->all();
+
+        return view('managed_service.internal_letters', compact('letters', 'clientSuggestions'));
+    }
+
+    /**
+     * Simpan Surat Internal baru (Managed Service).
+     */
+    public function storeInternalLetter(Request $request)
+    {
+        $this->ensureInternalLettersTableExists();
+
+        $validated = $request->validate([
+            'bulan'           => 'required|integer|between:1,12',
+            'tanggal_surat'   => 'required|date',
+            'tipe_surat'      => 'required|string|in:Surat Tugas,BAPP,BAST',
+            'no_surat'        => 'required|string|max:150',
+            'keperluan_surat' => 'required|string|max:3000',
+            'user_client'     => 'required|string|max:255',
+            'nama_request'    => 'required|string|in:Maryo,Eris',
+            'file_surat'      => ['nullable', FileUploadHelper::fileValidationRule(20480, ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'])],
+        ]);
+
+        $filePath = null;
+        $fileName = null;
+        if ($request->hasFile('file_surat')) {
+            $file = $request->file('file_surat');
+            $fileName = $file->getClientOriginalName();
+            $filePath = FileUploadHelper::storePublicly($file, 'internal_letters');
+        }
+
+        \Illuminate\Support\Facades\DB::table('ms_internal_letters')->insert([
+            'bulan'           => (int) $validated['bulan'],
+            'tanggal_surat'   => $validated['tanggal_surat'],
+            'tipe_surat'      => $validated['tipe_surat'],
+            'no_surat'        => trim($validated['no_surat']),
+            'keperluan_surat' => trim($validated['keperluan_surat']),
+            'user_client'     => trim($validated['user_client']),
+            'nama_request'    => $validated['nama_request'],
+            'file_path'       => $filePath,
+            'file_name'       => $fileName,
+            'created_by'      => auth()->id(),
+            'created_at'      => now(),
+            'updated_at'      => now(),
+        ]);
+
+        return redirect()->route('ms.internal_letters.index')
+            ->with('success', 'Data Internal Letter berhasil disimpan.');
+    }
+
+    /**
+     * Perbarui data Surat Internal (Managed Service).
+     */
+    public function updateInternalLetter(Request $request, $id)
+    {
+        $this->ensureInternalLettersTableExists();
+
+        $existing = \Illuminate\Support\Facades\DB::table('ms_internal_letters')->where('id', (int) $id)->first();
+        if (!$existing) {
+            return redirect()->route('ms.internal_letters.index')->with('error', 'Data surat tidak ditemukan.');
+        }
+
+        $validated = $request->validate([
+            'bulan'           => 'required|integer|between:1,12',
+            'tanggal_surat'   => 'required|date',
+            'tipe_surat'      => 'required|string|in:Surat Tugas,BAPP,BAST',
+            'no_surat'        => 'required|string|max:150',
+            'keperluan_surat' => 'required|string|max:3000',
+            'user_client'     => 'required|string|max:255',
+            'nama_request'    => 'required|string|in:Maryo,Eris',
+            'file_surat'      => ['nullable', FileUploadHelper::fileValidationRule(20480, ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'])],
+        ]);
+
+        $filePath = $existing->file_path;
+        $fileName = $existing->file_name;
+        if ($request->hasFile('file_surat')) {
+            if (!empty($existing->file_path)) {
+                FileUploadHelper::deletePublicFile($existing->file_path);
+            }
+            $file = $request->file('file_surat');
+            $fileName = $file->getClientOriginalName();
+            $filePath = FileUploadHelper::storePublicly($file, 'internal_letters');
+        }
+
+        \Illuminate\Support\Facades\DB::table('ms_internal_letters')
+            ->where('id', (int) $id)
+            ->update([
+                'bulan'           => (int) $validated['bulan'],
+                'tanggal_surat'   => $validated['tanggal_surat'],
+                'tipe_surat'      => $validated['tipe_surat'],
+                'no_surat'        => trim($validated['no_surat']),
+                'keperluan_surat' => trim($validated['keperluan_surat']),
+                'user_client'     => trim($validated['user_client']),
+                'nama_request'    => $validated['nama_request'],
+                'file_path'       => $filePath,
+                'file_name'       => $fileName,
+                'updated_at'      => now(),
+            ]);
+
+        return redirect()->route('ms.internal_letters.index')
+            ->with('success', 'Data Internal Letter berhasil diperbarui.');
+    }
+
+    /**
+     * Hapus data Surat Internal (Managed Service).
+     */
+    public function destroyInternalLetter($id)
+    {
+        $this->ensureInternalLettersTableExists();
+
+        $existing = \Illuminate\Support\Facades\DB::table('ms_internal_letters')->where('id', (int) $id)->first();
+        if (!$existing) {
+            return redirect()->route('ms.internal_letters.index')->with('error', 'Data surat tidak ditemukan.');
+        }
+
+        if (!empty($existing->file_path)) {
+            FileUploadHelper::deletePublicFile($existing->file_path);
+        }
+
+        \Illuminate\Support\Facades\DB::table('ms_internal_letters')->where('id', (int) $id)->delete();
+
+        return redirect()->route('ms.internal_letters.index')
+            ->with('success', 'Data Internal Letter berhasil dihapus.');
+    }
 }
