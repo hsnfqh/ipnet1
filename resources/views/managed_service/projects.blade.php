@@ -1335,13 +1335,6 @@
                                                                class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none">
                                                     </div>
                                                 </div>
-
-                                                <div class="flex items-start gap-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px]">
-                                                    <svg class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                                                    </svg>
-                                                    <span>Engineer EOS yang dipilih otomatis terhubung ke proyek ini dan dapat langsung login ke Dashboard Engineer &rarr; menu <strong>Activity EOS</strong> untuk mengisi laporan aktivitas.</span>
-                                                </div>
                                             </div>
                                         </div>
                                     </div>
