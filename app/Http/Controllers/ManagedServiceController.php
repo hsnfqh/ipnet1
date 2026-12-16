@@ -6629,7 +6629,7 @@ class ManagedServiceController extends Controller
         $fileName = $existing->file_name;
         if ($request->hasFile('file_surat')) {
             if (!empty($existing->file_path)) {
-                FileUploadHelper::deletePublicFile($existing->file_path);
+                FileUploadHelper::delete($existing->file_path);
             }
             $file = $request->file('file_surat');
             $fileName = $file->getClientOriginalName();
@@ -6668,7 +6668,7 @@ class ManagedServiceController extends Controller
         }
 
         if (!empty($existing->file_path)) {
-            FileUploadHelper::deletePublicFile($existing->file_path);
+            FileUploadHelper::delete($existing->file_path);
         }
 
         \Illuminate\Support\Facades\DB::table('ms_internal_letters')->where('id', (int) $id)->delete();
@@ -6912,7 +6912,7 @@ class ManagedServiceController extends Controller
 
                 foreach ($toDelete as $delRow) {
                     if (!empty($delRow->file_path)) {
-                        FileUploadHelper::deletePublicFile($delRow->file_path);
+                        FileUploadHelper::delete($delRow->file_path);
                     }
                     \Illuminate\Support\Facades\DB::table('ms_certificates')->where('id', (int) $delRow->id)->delete();
                 }
@@ -6931,7 +6931,7 @@ class ManagedServiceController extends Controller
                     $fileName = $row->file_name;
                     if ($file) {
                         if (!empty($row->file_path)) {
-                            FileUploadHelper::deletePublicFile($row->file_path);
+                            FileUploadHelper::delete($row->file_path);
                         }
                         $fileName = $file->getClientOriginalName();
                         $filePath = FileUploadHelper::storePublicly($file, 'certificates');
@@ -7001,7 +7001,7 @@ class ManagedServiceController extends Controller
         $fileName = $existing->file_name;
         if ($request->hasFile('file_certificate')) {
             if (!empty($existing->file_path)) {
-                FileUploadHelper::deletePublicFile($existing->file_path);
+                FileUploadHelper::delete($existing->file_path);
             }
             $file = $request->file('file_certificate');
             $fileName = $file->getClientOriginalName();
@@ -7043,7 +7043,7 @@ class ManagedServiceController extends Controller
         }
 
         if (!empty($existing->file_path)) {
-            FileUploadHelper::deletePublicFile($existing->file_path);
+            FileUploadHelper::delete($existing->file_path);
         }
 
         \Illuminate\Support\Facades\DB::table('ms_certificates')->where('id', (int) $id)->delete();
