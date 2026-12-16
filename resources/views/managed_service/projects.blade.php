@@ -1267,18 +1267,18 @@
                                                         <p class="text-[10.5px] text-slate-500">Aktifkan jika proyek ini memiliki Engineer On-Site agar otomatis terhubung ke menu Activity EOS</p>
                                                     </div>
                                                 </div>
-                                                <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer select-none transition"
-                                                       :class="hasEos ? 'bg-[#8F0A0D] text-white border-[#8F0A0D] shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'">
-                                                    <input type="checkbox" x-model="hasEos" class="sr-only">
+                                                <button type="button" @click="hasEos = !hasEos"
+                                                        class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer select-none transition"
+                                                        :class="hasEos ? 'bg-[#8F0A0D] text-white border-[#8F0A0D] shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'">
                                                     <span class="w-3.5 h-3.5 rounded flex items-center justify-center border"
                                                           :class="hasEos ? 'border-white bg-white text-[#8F0A0D]' : 'border-slate-300 bg-white'">
                                                         <svg x-show="hasEos" class="w-2.5 h-2.5 text-[#8F0A0D]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                                                     </span>
                                                     <span x-text="hasEos ? 'Menggunakan EOS' : 'Tambah Informasi EOS'"></span>
-                                                </label>
+                                                </button>
                                             </div>
 
-                                            <div x-show="hasEos" x-transition class="pt-3 border-t border-slate-200/80 space-y-3">
+                                            <div x-show="hasEos" class="pt-3 border-t border-slate-200/80 space-y-3">
                                                 <div class="space-y-1.5">
                                                     <div class="flex flex-wrap items-center justify-between gap-2">
                                                         <label class="block text-xs font-bold text-slate-700">
@@ -1292,7 +1292,8 @@
                                                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto p-2 rounded-xl border border-slate-200 bg-white">
                                                         @foreach($fieldEngineers ?? [] as $eng)
                                                             <button type="button"
-                                                                    x-show="!eosSearch || '{{ strtolower($eng->name . ' ' . ($eng->position ?? '')) }}'.includes(eosSearch.toLowerCase())"
+                                                                    data-search="{{ strtolower($eng->name . ' ' . ($eng->position ?? '')) }}"
+                                                                    x-show="!eosSearch || ($el.dataset.search || '').includes((eosSearch || '').toLowerCase())"
                                                                     @click="toggleEosEngineer('{{ $eng->id }}')"
                                                                     :class="selectedEosEngineers.includes('{{ $eng->id }}')
                                                                         ? 'bg-red-50 border-[#8F0A0D] text-[#8F0A0D]'
@@ -1816,18 +1817,18 @@
                                                         <p class="text-[10.5px] text-slate-500">Kelola Engineer On-Site yang terhubung ke proyek ini dan menu Activity EOS</p>
                                                     </div>
                                                 </div>
-                                                <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer select-none transition"
-                                                       :class="editProject.has_eos ? 'bg-[#8F0A0D] text-white border-[#8F0A0D] shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'">
-                                                    <input type="checkbox" x-model="editProject.has_eos" class="sr-only">
+                                                <button type="button" @click="editProject.has_eos = !editProject.has_eos"
+                                                        class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer select-none transition"
+                                                        :class="editProject.has_eos ? 'bg-[#8F0A0D] text-white border-[#8F0A0D] shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'">
                                                     <span class="w-3.5 h-3.5 rounded flex items-center justify-center border"
                                                           :class="editProject.has_eos ? 'border-white bg-white text-[#8F0A0D]' : 'border-slate-300 bg-white'">
                                                         <svg x-show="editProject.has_eos" class="w-2.5 h-2.5 text-[#8F0A0D]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                                                     </span>
                                                     <span x-text="editProject.has_eos ? 'Menggunakan EOS' : 'Tambah Informasi EOS'"></span>
-                                                </label>
+                                                </button>
                                             </div>
 
-                                            <div x-show="editProject.has_eos" x-transition class="pt-3 border-t border-slate-200/80 space-y-3">
+                                            <div x-show="editProject.has_eos" class="pt-3 border-t border-slate-200/80 space-y-3">
                                                 <div class="space-y-1.5">
                                                     <div class="flex flex-wrap items-center justify-between gap-2">
                                                         <label class="block text-xs font-bold text-slate-700">
@@ -1841,7 +1842,8 @@
                                                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto p-2 rounded-xl border border-slate-200 bg-white">
                                                         @foreach($fieldEngineers ?? [] as $eng)
                                                             <button type="button"
-                                                                    x-show="!editProject.eosSearch || '{{ strtolower($eng->name . ' ' . ($eng->position ?? '')) }}'.includes((editProject.eosSearch || '').toLowerCase())"
+                                                                    data-search="{{ strtolower($eng->name . ' ' . ($eng->position ?? '')) }}"
+                                                                    x-show="!editProject.eosSearch || ($el.dataset.search || '').includes((editProject.eosSearch || '').toLowerCase())"
                                                                     @click="toggleEditEosEngineer('{{ $eng->id }}')"
                                                                     :class="(editProject.eos_engineer_ids || []).includes('{{ $eng->id }}')
                                                                         ? 'bg-red-50 border-[#8F0A0D] text-[#8F0A0D]'
