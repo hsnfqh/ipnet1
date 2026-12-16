@@ -515,21 +515,42 @@
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         {{-- Chart 3: Resource Allocation & Workload --}}
                         <div class="ipnet-card p-5 flex flex-col justify-between space-y-3">
-                            <div class="flex items-start justify-between gap-2">
+                            <div class="flex flex-wrap items-start justify-between gap-2">
                                 <div>
                                     <p class="text-[10.5px] font-bold text-[#64748B] uppercase tracking-wider">Kapasitas Tim</p>
                                     <h3 class="text-[15px] font-bold text-[#1E293B] tracking-tight">Resource Allocation &amp; Workload</h3>
-                                    <p class="text-[11px] text-slate-500 mt-0.5">Jumlah keterlibatan proyek aktif per personil (PMO &amp; Managed Service)</p>
+                                    <p class="text-[11px] text-slate-500 mt-0.5">Keterlibatan proyek aktif seluruh Engineer (Network &amp; Security), Lead, PM &amp; Managed Service</p>
                                 </div>
-                                <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[10.5px] font-bold shrink-0">
-                                    {{ ($allSdmNames ?? collect())->count() }} Resources
-                                </span>
+                                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                    <div class="flex gap-1 bg-[#F1F5F9] p-1 rounded-xl border border-[#E2E8F0]">
+                                        <button type="button" onclick="setHeadResourcePeriod('week')" id="headResPeriodWeek"
+                                                class="text-[10.5px] font-bold px-2.5 py-1 rounded-lg transition cursor-pointer"
+                                                style="background:transparent; color:#64748B;">
+                                            Mingguan
+                                        </button>
+                                        <button type="button" onclick="setHeadResourcePeriod('month')" id="headResPeriodMonth"
+                                                class="text-[10.5px] font-bold px-2.5 py-1 rounded-lg transition cursor-pointer shadow-xs"
+                                                style="background:linear-gradient(135deg, #B91C1C 0%, #8F0A0D 60%, #750608 100%); color:#FFFFFF;">
+                                            Bulanan
+                                        </button>
+                                        <button type="button" onclick="setHeadResourcePeriod('all')" id="headResPeriodAll"
+                                                class="text-[10.5px] font-bold px-2.5 py-1 rounded-lg transition cursor-pointer"
+                                                style="background:transparent; color:#64748B;">
+                                            Semua
+                                        </button>
+                                    </div>
+                                    <span id="headResourceCountBadge" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[10.5px] font-bold shrink-0">
+                                        {{ $totalResourcesCount ?? count($resourceWorkload ?? []) }} Resources
+                                    </span>
+                                </div>
                             </div>
-                            <div class="relative h-[230px] w-full">
+                            <div class="w-full max-h-[320px] overflow-y-auto pr-1">
                                 @if(!empty($resourceWorkload))
-                                    <canvas id="headResourceChart"></canvas>
+                                    <div id="headResourceChartWrap" class="relative w-full" style="height: {{ max(230, count($resourceWorkload) * 28) }}px;">
+                                        <canvas id="headResourceChart"></canvas>
+                                    </div>
                                 @else
-                                    <div class="h-full flex items-center justify-center text-xs text-slate-400">Belum ada data alokasi resources.</div>
+                                    <div class="h-[230px] flex items-center justify-center text-xs text-slate-400">Belum ada data alokasi resources.</div>
                                 @endif
                             </div>
                         </div>
@@ -1717,7 +1738,12 @@
 
         const pmoItems = @json($pmoChartItems ?? []);
         const msItems = @json($msChartItems ?? []);
-        const resourceItems = @json($resourceWorkload ?? []);
+        const resourceDataByPeriod = {
+            week: @json($resourceWorkloadWeek ?? []),
+            month: @json($resourceWorkloadMonth ?? ($resourceWorkload ?? [])),
+            all: @json($resourceWorkloadAll ?? ($resourceWorkload ?? []))
+        };
+        const resourceItems = resourceDataByPeriod.month || [];
 
         const pmoCanvas = document.getElementById('headPmoProgressChart');
         if (pmoCanvas && pmoItems.length > 0) {
@@ -1829,8 +1855,9 @@
         }
 
         const resCanvas = document.getElementById('headResourceChart');
+        let headResourceChartInstance = null;
         if (resCanvas && resourceItems.length > 0) {
-            new Chart(resCanvas.getContext('2d'), {
+            headResourceChartInstance = new Chart(resCanvas.getContext('2d'), {
                 type: 'bar',
                 data: {
                     labels: resourceItems.map(i => i.name),
@@ -1859,24 +1886,78 @@
                         legend: {
                             position: 'bottom',
                             labels: { boxWidth: 10, font: { size: 10.5, weight: '600' } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                title: function(items) {
+                                    if (!items || !items.length) return '';
+                                    const idx = items[0].dataIndex;
+                                    const currentList = window.__currentHeadResourceItems || resourceItems;
+                                    const row = currentList[idx];
+                                    return row && row.role ? `${row.name} (${row.role})` : items[0].label;
+                                }
+                            }
                         }
                     },
                     scales: {
                         x: {
                             stacked: true,
                             beginAtZero: true,
+                            suggestedMax: 1,
                             grid: { color: '#F1F5F9' },
                             ticks: { stepSize: 1, precision: 0, font: { size: 10 } }
                         },
                         y: {
                             stacked: true,
                             grid: { display: false },
-                            ticks: { font: { size: 10.5, weight: '600' }, color: '#334155' }
+                            ticks: { autoSkip: false, font: { size: 10.5, weight: '600' }, color: '#334155' }
                         }
                     }
                 }
             });
+            window.__currentHeadResourceItems = resourceItems;
         }
+
+        window.setHeadResourcePeriod = function(period) {
+            const btnMap = {
+                week: document.getElementById('headResPeriodWeek'),
+                month: document.getElementById('headResPeriodMonth'),
+                all: document.getElementById('headResPeriodAll')
+            };
+            Object.entries(btnMap).forEach(([key, btn]) => {
+                if (!btn) return;
+                if (key === period) {
+                    btn.style.background = 'linear-gradient(135deg, #B91C1C 0%, #8F0A0D 60%, #750608 100%)';
+                    btn.style.color = '#FFFFFF';
+                    btn.classList.add('shadow-xs');
+                } else {
+                    btn.style.background = 'transparent';
+                    btn.style.color = '#64748B';
+                    btn.classList.remove('shadow-xs');
+                }
+            });
+
+            const items = resourceDataByPeriod[period] || [];
+            window.__currentHeadResourceItems = items;
+
+            const badge = document.getElementById('headResourceCountBadge');
+            if (badge) {
+                badge.textContent = `${items.length} Resources`;
+            }
+
+            const wrap = document.getElementById('headResourceChartWrap');
+            if (wrap) {
+                wrap.style.height = `${Math.max(230, items.length * 28)}px`;
+            }
+
+            if (headResourceChartInstance) {
+                headResourceChartInstance.data.labels = items.map(i => i.name);
+                headResourceChartInstance.data.datasets[0].data = items.map(i => i.pmo);
+                headResourceChartInstance.data.datasets[1].data = items.map(i => i.ms);
+                headResourceChartInstance.resize();
+                headResourceChartInstance.update();
+            }
+        };
     });
     @endif
 

@@ -877,40 +877,270 @@ class DashboardController extends Controller
             ];
         })->values()->all();
 
-        $resourceMap = [];
-        foreach ($pmoRows as $r) {
-            $names = collect($r['sdm_names'] ?? [])
-                ->map(fn($n) => trim((string) $n))
-                ->filter()
-                ->unique(fn($n) => strtolower($n));
-            foreach ($names as $nm) {
-                $k = strtolower($nm);
-                if (!isset($resourceMap[$k])) {
-                    $resourceMap[$k] = ['name' => $nm, 'pmo' => 0, 'ms' => 0, 'total' => 0];
+        // ── Agregasi Read-Only Resource Allocation & Workload (Semua Engineer Network/Security, Lead, PM, Managed Service) ──
+        $deliveryRoles = [
+            'Network Engineer',
+            'Security Engineer',
+            'Engineer',
+            'Engineer L1',
+            'Engineer L2',
+            'Lead Engineer Network',
+            'Lead Security',
+            'Lead Engineer',
+            'Lead Maintenance',
+            'Lead Divisi',
+            'Team Leader',
+            'Team Leader Engineering',
+            'PMO',
+            'Project Manager',
+            'Managed Service',
+            'Maintenance',
+            'Field Support',
+            'Field Support (EOS)',
+        ];
+
+        $deliveryUsers = User::with('roles')
+            ->active()
+            ->whereHas('roles', fn($q) => $q->whereIn('name', $deliveryRoles))
+            ->orderBy('name')
+            ->get();
+
+        $usersById = $deliveryUsers->keyBy('id');
+
+        $resolveLeadIdsFromHandover = function(array $hd): array {
+            $ids = [];
+            foreach (['lead_engineer_id', 'team_leader_id', 'assigned_lead_id'] as $key) {
+                if (!empty($hd[$key])) {
+                    $ids[] = (int) $hd[$key];
                 }
-                $resourceMap[$k]['pmo']++;
-                $resourceMap[$k]['total']++;
             }
-        }
-        foreach ($msRows as $r) {
-            $names = collect($r['sdm_names'] ?? [])
-                ->map(fn($n) => trim((string) $n))
-                ->filter(fn($n) => $n !== '' && $n !== 'Tim Managed Service')
-                ->unique(fn($n) => strtolower($n));
-            foreach ($names as $nm) {
-                $k = strtolower($nm);
-                if (!isset($resourceMap[$k])) {
-                    $resourceMap[$k] = ['name' => $nm, 'pmo' => 0, 'ms' => 0, 'total' => 0];
+            return array_values(array_unique(array_filter($ids)));
+        };
+
+        $dateOverlapsPeriod = function($startVal, $endVal, ?\Carbon\Carbon $periodStart, ?\Carbon\Carbon $periodEnd): bool {
+            if (!$periodStart || !$periodEnd) {
+                return true;
+            }
+            $s = $startVal ? \Carbon\Carbon::parse($startVal)->copy()->startOfDay() : null;
+            $e = $endVal ? \Carbon\Carbon::parse($endVal)->copy()->endOfDay() : null;
+            if ($s && $e) {
+                return $s <= $periodEnd && $e >= $periodStart;
+            }
+            if ($s) {
+                return $s <= $periodEnd;
+            }
+            if ($e) {
+                return $e >= $periodStart;
+            }
+            return true;
+        };
+
+        $buildResourceWorkload = function(?\Carbon\Carbon $periodStart = null, ?\Carbon\Carbon $periodEnd = null) use ($deliveryUsers, $usersById, $pmoRows, $msRows, $resolveLeadIdsFromHandover, $dateOverlapsPeriod): array {
+            $resourceMap = [];
+
+            // 1. Seed seluruh personil aktif (Network, Security, Lead, PM, Managed Service) termasuk yang belum ada tugas (0)
+            foreach ($deliveryUsers as $du) {
+                $k = strtolower(trim((string) $du->name));
+                if ($k === '' || $k === 'tim managed service') {
+                    continue;
                 }
-                $resourceMap[$k]['ms']++;
-                $resourceMap[$k]['total']++;
+                if (!isset($resourceMap[$k])) {
+                    $resourceMap[$k] = [
+                        'id'    => $du->id,
+                        'name'  => trim((string) $du->name),
+                        'role'  => $du->role_label ?? '',
+                        'pmo'   => 0,
+                        'ms'    => 0,
+                        'total' => 0,
+                    ];
+                }
             }
-        }
-        $resourceWorkload = collect(array_values($resourceMap))
-            ->sortByDesc('total')
-            ->take(8)
-            ->values()
-            ->all();
+
+            $addCount = function(string $name, string $type) use (&$resourceMap): void {
+                $nm = trim($name);
+                $k = strtolower($nm);
+                if ($k === '' || $k === 'tim managed service') {
+                    return;
+                }
+                if (!isset($resourceMap[$k])) {
+                    $resourceMap[$k] = [
+                        'id'    => null,
+                        'name'  => $nm,
+                        'role'  => '',
+                        'pmo'   => 0,
+                        'ms'    => 0,
+                        'total' => 0,
+                    ];
+                }
+                $resourceMap[$k][$type]++;
+                $resourceMap[$k]['total']++;
+            };
+
+            // 2. Hitung keterlibatan proyek PMO aktif (berdasarkan periode jika dipilih)
+            foreach ($pmoRows as $r) {
+                $p = $r['project'];
+                $hd = is_array($p->handover_data) ? $p->handover_data : [];
+                $projectInPeriod = $dateOverlapsPeriod($p->start_date ?? $p->created_at, $p->deadline, $periodStart, $periodEnd);
+
+                $involvedNames = collect();
+
+                if ($periodStart === null || $periodEnd === null) {
+                    $involvedNames = collect($r['sdm_names'] ?? []);
+                    foreach ($resolveLeadIdsFromHandover($hd) as $lid) {
+                        if ($usersById->has($lid)) {
+                            $involvedNames->push($usersById->get($lid)->name);
+                        }
+                    }
+                } else {
+                    // Tugas PMO yang aktif di rentang minggu/bulan ini
+                    $tasks = $p->tasks ?? collect();
+                    $hasTasksInPeriod = false;
+                    foreach ($tasks as $t) {
+                        $tOverlap = $dateOverlapsPeriod($t->start_date ?? $t->created_at, $t->deadline ?? $t->updated_at, $periodStart, $periodEnd);
+                        if ($tOverlap && $t->engineer?->name) {
+                            $hasTasksInPeriod = true;
+                            $involvedNames->push($t->engineer->name);
+                        }
+                    }
+
+                    // PM, Lead, dan Engineer yang ditugaskan pada proyek aktif di rentang periode ini
+                    if ($projectInPeriod || $hasTasksInPeriod) {
+                        if ($p->pm?->name) {
+                            $involvedNames->push($p->pm->name);
+                        }
+                        foreach (($r['assigned_engineers'] ?? []) as $ae) {
+                            if (!empty($ae['name'])) {
+                                $involvedNames->push($ae['name']);
+                            }
+                        }
+                        foreach ($resolveLeadIdsFromHandover($hd) as $lid) {
+                            if ($usersById->has($lid)) {
+                                $involvedNames->push($usersById->get($lid)->name);
+                            }
+                        }
+                    }
+                }
+
+                $involvedNames
+                    ->map(fn($n) => trim((string) $n))
+                    ->filter()
+                    ->unique(fn($n) => strtolower($n))
+                    ->each(fn($nm) => $addCount($nm, 'pmo'));
+            }
+
+            // 3. Hitung keterlibatan Managed Service aktif (berdasarkan periode jika dipilih)
+            foreach ($msRows as $r) {
+                $p = $r['project'];
+                $hd = is_array($p->handover_data) ? $p->handover_data : [];
+                $cycles = $p->pmCycles ?? collect();
+                $tickets = $p->managedServiceTickets ?? collect();
+                $contractInPeriod = $dateOverlapsPeriod($p->start_date ?? $p->created_at, $p->deadline, $periodStart, $periodEnd);
+
+                $involvedNames = collect();
+
+                if ($periodStart === null || $periodEnd === null) {
+                    $involvedNames = collect($r['sdm_names'] ?? []);
+                    foreach ($cycles as $cyc) {
+                        foreach (['assigned_engineer_id', 'pic_ms_id', 'lead_engineer_id'] as $col) {
+                            $uid = (int) ($cyc->{$col} ?? 0);
+                            if ($uid > 0 && $usersById->has($uid)) {
+                                $involvedNames->push($usersById->get($uid)->name);
+                            }
+                        }
+                    }
+                    foreach ($resolveLeadIdsFromHandover($hd) as $lid) {
+                        if ($usersById->has($lid)) {
+                            $involvedNames->push($usersById->get($lid)->name);
+                        }
+                    }
+                } else {
+                    $hasActivityInPeriod = false;
+                    foreach ($cycles as $cyc) {
+                        $cDate = $cyc->scheduled_date ?? $cyc->actual_date ?? $cyc->created_at;
+                        if ($dateOverlapsPeriod($cDate, $cDate, $periodStart, $periodEnd)) {
+                            $hasActivityInPeriod = true;
+                            if ($cyc->assignedEngineer?->name) {
+                                $involvedNames->push($cyc->assignedEngineer->name);
+                            }
+                            foreach (['assigned_engineer_id', 'pic_ms_id', 'lead_engineer_id'] as $col) {
+                                $uid = (int) ($cyc->{$col} ?? 0);
+                                if ($uid > 0 && $usersById->has($uid)) {
+                                    $involvedNames->push($usersById->get($uid)->name);
+                                }
+                            }
+                            if (is_array($cyc->assigned_engineers)) {
+                                foreach ($cyc->assigned_engineers as $cae) {
+                                    if (!empty($cae['name'])) {
+                                        $involvedNames->push($cae['name']);
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    foreach ($tickets as $tick) {
+                        $tEnd = $tick->resolved_at ?? $tick->deadline ?? null;
+                        $isOpen = !in_array(strtolower(trim((string) $tick->status)), ['resolved', 'closed', 'solved', 'completed', 'submitted', 'selesai', 'done', 'approved'], true);
+                        $tOverlap = $isOpen
+                            ? $dateOverlapsPeriod($tick->created_at, now(), $periodStart, $periodEnd)
+                            : $dateOverlapsPeriod($tick->created_at, $tEnd ?? $tick->created_at, $periodStart, $periodEnd);
+                        if ($tOverlap) {
+                            $hasActivityInPeriod = true;
+                            if ($tick->assignedEngineer?->name) {
+                                $involvedNames->push($tick->assignedEngineer->name);
+                            } elseif (!empty($tick->assigned_to) && $usersById->has((int) $tick->assigned_to)) {
+                                $involvedNames->push($usersById->get((int) $tick->assigned_to)->name);
+                            }
+                        }
+                    }
+
+                    if ($contractInPeriod || $hasActivityInPeriod) {
+                        if ($p->msAcceptedBy?->name) {
+                            $involvedNames->push($p->msAcceptedBy->name);
+                        }
+                        if ($p->pm?->name) {
+                            $involvedNames->push($p->pm->name);
+                        }
+                        foreach (($hd['assigned_engineers'] ?? []) as $ae) {
+                            if (!empty($ae['name'])) {
+                                $involvedNames->push($ae['name']);
+                            }
+                        }
+                        foreach ($resolveLeadIdsFromHandover($hd) as $lid) {
+                            if ($usersById->has($lid)) {
+                                $involvedNames->push($usersById->get($lid)->name);
+                            }
+                        }
+                    }
+                }
+
+                $involvedNames
+                    ->map(fn($n) => trim((string) $n))
+                    ->filter(fn($n) => $n !== '' && $n !== 'Tim Managed Service')
+                    ->unique(fn($n) => strtolower($n))
+                    ->each(fn($nm) => $addCount($nm, 'ms'));
+            }
+
+            return collect(array_values($resourceMap))
+                ->sort(function($a, $b) {
+                    if ($a['total'] !== $b['total']) {
+                        return $b['total'] <=> $a['total'];
+                    }
+                    return strcasecmp($a['name'], $b['name']);
+                })
+                ->values()
+                ->all();
+        };
+
+        $resWeekStart  = now()->startOfWeek(\Carbon\Carbon::MONDAY)->startOfDay();
+        $resWeekEnd    = now()->endOfWeek(\Carbon\Carbon::SUNDAY)->endOfDay();
+        $resMonthStart = now()->startOfMonth()->startOfDay();
+        $resMonthEnd   = now()->endOfMonth()->endOfDay();
+
+        $resourceWorkloadWeek  = $buildResourceWorkload($resWeekStart, $resWeekEnd);
+        $resourceWorkloadMonth = $buildResourceWorkload($resMonthStart, $resMonthEnd);
+        $resourceWorkloadAll   = $buildResourceWorkload(null, null);
+        $resourceWorkload      = $resourceWorkloadMonth;
 
         $upcomingDeadlines = $pmoRows
             ->filter(fn($r) => ($r['days_remaining'] ?? null) !== null && ($r['health_status'] ?? '') !== 'Completed')
@@ -978,6 +1208,10 @@ class DashboardController extends Controller
             'pmoChartItems'         => $pmoChartItems,
             'msChartItems'          => $msChartItems,
             'resourceWorkload'      => $resourceWorkload,
+            'resourceWorkloadWeek'  => $resourceWorkloadWeek,
+            'resourceWorkloadMonth' => $resourceWorkloadMonth,
+            'resourceWorkloadAll'   => $resourceWorkloadAll,
+            'totalResourcesCount'   => count($resourceWorkloadAll),
             'upcomingDeadlines'     => $upcomingDeadlines,
         ];
     }

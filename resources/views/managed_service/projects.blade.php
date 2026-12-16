@@ -83,8 +83,23 @@
              pm_id: '',
              bast_handover_type: 'am_to_ms',
              status: 'Active',
+             has_eos: false,
+             eos_engineer_ids: [],
+             eos_site_location: '',
+             eos_schedule: '',
+             eos_notes: '',
+             eosSearch: '',
              docs: {},
              description: ''
+         },
+         toggleEditEosEngineer(id) {
+             const strId = String(id);
+             const idx = this.editProject.eos_engineer_ids.indexOf(strId);
+             if (idx > -1) {
+                 this.editProject.eos_engineer_ids.splice(idx, 1);
+             } else {
+                 this.editProject.eos_engineer_ids.push(strId);
+             }
          },
 
          formatEditRupiah(val) {
@@ -132,6 +147,12 @@
              this.editProject = Object.assign({}, p);
              this.editProject.so_number = p.so_number || (p.handover_data ? p.handover_data.so_number : '') || '';
              this.editProject.docs = p.docs || {};
+             this.editProject.has_eos = Boolean(p.has_eos);
+             this.editProject.eos_engineer_ids = Array.isArray(p.eos_engineer_ids) ? p.eos_engineer_ids.map(id => String(id)) : [];
+             this.editProject.eos_site_location = p.eos_site_location || '';
+             this.editProject.eos_schedule = p.eos_schedule || '';
+             this.editProject.eos_notes = p.eos_notes || '';
+             this.editProject.eosSearch = '';
              const cleanVal = (p.contract_value_raw || p.contract_value || '').toString().replace(/\D/g, '');
              this.editContractValueRaw = cleanVal;
              this.editContractValueFormatted = cleanVal ? new Intl.NumberFormat('id-ID').format(cleanVal) : '';
@@ -502,6 +523,11 @@
                                                             'pm_id' => $p->pm_id ?: '',
                                                             'bast_handover_type' => $p->handover_data['bast_handover_type'] ?? 'am_to_ms',
                                                             'status' => $p->status ?: 'Active',
+                                                            'has_eos' => (bool) ($p->handover_data['has_eos'] ?? ($p->handover_data['eos_info']['enabled'] ?? false)),
+                                                            'eos_engineer_ids' => array_values(array_map('intval', $p->handover_data['eos_info']['engineer_ids'] ?? [])),
+                                                            'eos_site_location' => $p->handover_data['eos_info']['site_location'] ?? '',
+                                                            'eos_schedule' => $p->handover_data['eos_info']['schedule'] ?? '',
+                                                            'eos_notes' => $p->handover_data['eos_info']['notes'] ?? '',
                                                             'description' => $p->description ?: ($p->handover_data['notes'] ?? ''),
                                                             'docs' => [
                                                                 'ba'   => ['title' => $pDocs['ba']['title'] ?? 'Berita Acara Handover', 'file_url' => $pDocs['ba']['file_url'] ?? null],
@@ -804,6 +830,19 @@
                              endDate: '{{ now()->addYear()->format('Y-m-d') }}',
                              durationMonths: 12,
                              selectedTeams: ['Tim Network'],
+                             hasEos: {{ old('has_eos') ? 'true' : 'false' }},
+                             selectedEosEngineers: @json(array_map('strval', (array) old('eos_engineer_ids', []))),
+                             eosSearch: '',
+
+                             toggleEosEngineer(id) {
+                                 const strId = String(id);
+                                 const idx = this.selectedEosEngineers.indexOf(strId);
+                                 if (idx > -1) {
+                                     this.selectedEosEngineers.splice(idx, 1);
+                                 } else {
+                                     this.selectedEosEngineers.push(strId);
+                                 }
+                             },
 
                              toggleTeam(team) {
                                  const idx = this.selectedTeams.indexOf(team);
@@ -1211,6 +1250,98 @@
                                         <div class="space-y-1 md:col-span-2">
                                             <label class="block text-xs font-bold text-slate-700">Deskripsi / Ruang Lingkup Pekerjaan</label>
                                             <textarea name="description" rows="3" placeholder="Tuliskan catatan cakupan pekerjaan pemeliharaan, perangkat yang dicakup (Router/Switch/Access Point/Server), atau spesifikasi lainnya..." class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none"></textarea>
+                                        </div>
+
+                                        {{-- Penugasan Engineer On-Site (EOS) --}}
+                                        <div class="md:col-span-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                                            <input type="hidden" name="has_eos" :value="hasEos ? '1' : '0'">
+                                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                                <div class="flex items-center gap-2.5">
+                                                    <div class="w-7 h-7 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center text-[#8F0A0D] shrink-0">
+                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                                                        </svg>
+                                                    </div>
+                                                    <div>
+                                                        <p class="text-xs font-bold text-[#1E293B]">Penugasan Engineer On-Site (EOS)</p>
+                                                        <p class="text-[10.5px] text-slate-500">Aktifkan jika proyek ini memiliki Engineer On-Site agar otomatis terhubung ke menu Activity EOS</p>
+                                                    </div>
+                                                </div>
+                                                <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer select-none transition"
+                                                       :class="hasEos ? 'bg-[#8F0A0D] text-white border-[#8F0A0D] shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'">
+                                                    <input type="checkbox" x-model="hasEos" class="sr-only">
+                                                    <span class="w-3.5 h-3.5 rounded flex items-center justify-center border"
+                                                          :class="hasEos ? 'border-white bg-white text-[#8F0A0D]' : 'border-slate-300 bg-white'">
+                                                        <svg x-show="hasEos" class="w-2.5 h-2.5 text-[#8F0A0D]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                                    </span>
+                                                    <span x-text="hasEos ? 'Menggunakan EOS' : 'Tambah Informasi EOS'"></span>
+                                                </label>
+                                            </div>
+
+                                            <div x-show="hasEos" x-transition class="pt-3 border-t border-slate-200/80 space-y-3">
+                                                <div class="space-y-1.5">
+                                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                                        <label class="block text-xs font-bold text-slate-700">
+                                                            Pilih Engineer EOS <span class="text-slate-400 font-normal">(Bisa pilih lebih dari 1)</span>
+                                                        </label>
+                                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-[#8F0A0D] border border-red-200"
+                                                              x-text="selectedEosEngineers.length + ' Engineer Dipilih'"></span>
+                                                    </div>
+                                                    <input type="text" x-model="eosSearch" placeholder="Cari nama atau posisi engineer..."
+                                                           class="w-full text-xs px-3 py-1.5 border border-slate-300 rounded-xl bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none">
+                                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto p-2 rounded-xl border border-slate-200 bg-white">
+                                                        @foreach($fieldEngineers ?? [] as $eng)
+                                                            <button type="button"
+                                                                    x-show="!eosSearch || '{{ strtolower($eng->name . ' ' . ($eng->position ?? '')) }}'.includes(eosSearch.toLowerCase())"
+                                                                    @click="toggleEosEngineer('{{ $eng->id }}')"
+                                                                    :class="selectedEosEngineers.includes('{{ $eng->id }}')
+                                                                        ? 'bg-red-50 border-[#8F0A0D] text-[#8F0A0D]'
+                                                                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'"
+                                                                    class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-left transition cursor-pointer">
+                                                                <div class="min-w-0">
+                                                                    <div class="text-[11.5px] font-bold truncate">{{ $eng->name }}</div>
+                                                                    <div class="text-[10px] text-slate-500 truncate">{{ $eng->position ?: 'Engineer' }}</div>
+                                                                </div>
+                                                                <span class="w-4 h-4 rounded flex items-center justify-center border shrink-0"
+                                                                      :class="selectedEosEngineers.includes('{{ $eng->id }}') ? 'bg-[#8F0A0D] border-[#8F0A0D] text-white' : 'border-slate-300 bg-white'">
+                                                                    <svg x-show="selectedEosEngineers.includes('{{ $eng->id }}')" class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                                                </span>
+                                                            </button>
+                                                        @endforeach
+                                                    </div>
+                                                    <template x-for="eid in selectedEosEngineers" :key="eid">
+                                                        <input type="hidden" name="eos_engineer_ids[]" :value="eid">
+                                                    </template>
+                                                </div>
+
+                                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                                    <div class="space-y-1">
+                                                        <label class="block text-xs font-bold text-slate-700">Site / Lokasi Penugasan EOS</label>
+                                                        <input type="text" name="eos_site_location" value="{{ old('eos_site_location') }}"
+                                                               placeholder="Contoh: Gedung Pusat Lt. 5 / Data Center"
+                                                               class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none">
+                                                    </div>
+                                                    <div class="space-y-1">
+                                                        <label class="block text-xs font-bold text-slate-700">Jadwal / Shift On-Site EOS</label>
+                                                        <input type="text" name="eos_schedule" value="{{ old('eos_schedule') }}"
+                                                               placeholder="Contoh: Senin - Jumat (08:00 - 17:00 WIB)"
+                                                               class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none">
+                                                    </div>
+                                                    <div class="space-y-1 md:col-span-2">
+                                                        <label class="block text-xs font-bold text-slate-700">Catatan Tugas EOS</label>
+                                                        <input type="text" name="eos_notes" value="{{ old('eos_notes') }}"
+                                                               placeholder="Catatan penugasan khusus untuk engineer on-site..."
+                                                               class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none">
+                                                    </div>
+                                                </div>
+
+                                                <div class="flex items-start gap-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px]">
+                                                    <svg class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                                    </svg>
+                                                    <span>Engineer EOS yang dipilih otomatis terhubung ke proyek ini dan dapat langsung login ke Dashboard Engineer &rarr; menu <strong>Activity EOS</strong> untuk mengisi laporan aktivitas.</span>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
@@ -1668,6 +1799,91 @@
                                         <div class="space-y-1 md:col-span-2">
                                             <label class="block text-xs font-bold text-slate-700">Deskripsi / Ruang Lingkup Pekerjaan</label>
                                             <textarea name="description" x-model="editProject.description" rows="3" placeholder="Tuliskan catatan cakupan pekerjaan pemeliharaan, perangkat yang dicakup (Router/Switch/Access Point/Server), atau spesifikasi lainnya..." class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none font-medium text-slate-800"></textarea>
+                                        </div>
+
+                                        {{-- Penugasan Engineer On-Site (EOS) --}}
+                                        <div class="md:col-span-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+                                            <input type="hidden" name="has_eos" :value="editProject.has_eos ? '1' : '0'">
+                                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                                <div class="flex items-center gap-2.5">
+                                                    <div class="w-7 h-7 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center text-[#8F0A0D] shrink-0">
+                                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                                                        </svg>
+                                                    </div>
+                                                    <div>
+                                                        <p class="text-xs font-bold text-[#1E293B]">Penugasan Engineer On-Site (EOS)</p>
+                                                        <p class="text-[10.5px] text-slate-500">Kelola Engineer On-Site yang terhubung ke proyek ini dan menu Activity EOS</p>
+                                                    </div>
+                                                </div>
+                                                <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer select-none transition"
+                                                       :class="editProject.has_eos ? 'bg-[#8F0A0D] text-white border-[#8F0A0D] shadow-xs' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'">
+                                                    <input type="checkbox" x-model="editProject.has_eos" class="sr-only">
+                                                    <span class="w-3.5 h-3.5 rounded flex items-center justify-center border"
+                                                          :class="editProject.has_eos ? 'border-white bg-white text-[#8F0A0D]' : 'border-slate-300 bg-white'">
+                                                        <svg x-show="editProject.has_eos" class="w-2.5 h-2.5 text-[#8F0A0D]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                                    </span>
+                                                    <span x-text="editProject.has_eos ? 'Menggunakan EOS' : 'Tambah Informasi EOS'"></span>
+                                                </label>
+                                            </div>
+
+                                            <div x-show="editProject.has_eos" x-transition class="pt-3 border-t border-slate-200/80 space-y-3">
+                                                <div class="space-y-1.5">
+                                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                                        <label class="block text-xs font-bold text-slate-700">
+                                                            Pilih Engineer EOS <span class="text-slate-400 font-normal">(Bisa pilih lebih dari 1)</span>
+                                                        </label>
+                                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-[#8F0A0D] border border-red-200"
+                                                              x-text="(editProject.eos_engineer_ids || []).length + ' Engineer Dipilih'"></span>
+                                                    </div>
+                                                    <input type="text" x-model="editProject.eosSearch" placeholder="Cari nama atau posisi engineer..."
+                                                           class="w-full text-xs px-3 py-1.5 border border-slate-300 rounded-xl bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none">
+                                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto p-2 rounded-xl border border-slate-200 bg-white">
+                                                        @foreach($fieldEngineers ?? [] as $eng)
+                                                            <button type="button"
+                                                                    x-show="!editProject.eosSearch || '{{ strtolower($eng->name . ' ' . ($eng->position ?? '')) }}'.includes((editProject.eosSearch || '').toLowerCase())"
+                                                                    @click="toggleEditEosEngineer('{{ $eng->id }}')"
+                                                                    :class="(editProject.eos_engineer_ids || []).includes('{{ $eng->id }}')
+                                                                        ? 'bg-red-50 border-[#8F0A0D] text-[#8F0A0D]'
+                                                                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'"
+                                                                    class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border text-left transition cursor-pointer">
+                                                                <div class="min-w-0">
+                                                                    <div class="text-[11.5px] font-bold truncate">{{ $eng->name }}</div>
+                                                                    <div class="text-[10px] text-slate-500 truncate">{{ $eng->position ?: 'Engineer' }}</div>
+                                                                </div>
+                                                                <span class="w-4 h-4 rounded flex items-center justify-center border shrink-0"
+                                                                      :class="(editProject.eos_engineer_ids || []).includes('{{ $eng->id }}') ? 'bg-[#8F0A0D] border-[#8F0A0D] text-white' : 'border-slate-300 bg-white'">
+                                                                    <svg x-show="(editProject.eos_engineer_ids || []).includes('{{ $eng->id }}')" class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                                                </span>
+                                                            </button>
+                                                        @endforeach
+                                                    </div>
+                                                    <template x-for="eid in (editProject.eos_engineer_ids || [])" :key="eid">
+                                                        <input type="hidden" name="eos_engineer_ids[]" :value="eid">
+                                                    </template>
+                                                </div>
+
+                                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                                    <div class="space-y-1">
+                                                        <label class="block text-xs font-bold text-slate-700">Site / Lokasi Penugasan EOS</label>
+                                                        <input type="text" name="eos_site_location" x-model="editProject.eos_site_location"
+                                                               placeholder="Contoh: Gedung Pusat Lt. 5 / Data Center"
+                                                               class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none">
+                                                    </div>
+                                                    <div class="space-y-1">
+                                                        <label class="block text-xs font-bold text-slate-700">Jadwal / Shift On-Site EOS</label>
+                                                        <input type="text" name="eos_schedule" x-model="editProject.eos_schedule"
+                                                               placeholder="Contoh: Senin - Jumat (08:00 - 17:00 WIB)"
+                                                               class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none">
+                                                    </div>
+                                                    <div class="space-y-1 md:col-span-2">
+                                                        <label class="block text-xs font-bold text-slate-700">Catatan Tugas EOS</label>
+                                                        <input type="text" name="eos_notes" x-model="editProject.eos_notes"
+                                                               placeholder="Catatan penugasan khusus untuk engineer on-site..."
+                                                               class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none">
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>

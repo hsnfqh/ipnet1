@@ -3753,7 +3753,12 @@ class ManagedServiceController extends Controller
 
         $fieldEngineers = User::where('status', 'Active')
             ->where(function($q) {
-                $q->whereHas('roles', fn($r) => $r->whereIn('name', ['Field Support', 'Field Support (EOS)', 'Maintenance', 'Lead Maintenance', 'Managed Service', 'Engineer', 'Network Engineer', 'Security Engineer']))
+                $q->whereHas('roles', fn($r) => $r->whereIn('name', [
+                    'Field Support', 'Field Support (EOS)', 'Maintenance', 'Lead Maintenance',
+                    'Managed Service', 'Engineer', 'Engineer L1', 'Engineer L2',
+                    'Network Engineer', 'Security Engineer', 'Lead Engineer',
+                    'Lead Engineer Network', 'Lead Security',
+                ]))
                   ->orWhere('position', 'like', '%Engineer%')
                   ->orWhere('position', 'like', '%Teknisi%')
                   ->orWhere('position', 'like', '%Maintenance%');
@@ -3775,6 +3780,65 @@ class ManagedServiceController extends Controller
         $pmUsers = $this->getActiveManagedServiceUsers(['id', 'name', 'position']);
 
         return view('managed_service.projects', compact('projects', 'incomingHandovers', 'pendingHandoversCount', 'perPage', 'leadMsName', 'currentUserName', 'fieldEngineers', 'salesUsers', 'pmUsers'));
+    }
+
+    /**
+     * Gabungkan informasi & penugasan Engineer On-Site (EOS) ke handover_data proyek
+     * tanpa menghapus data penugasan tim atau metadata proyek lainnya.
+     */
+    private function applyEosHandoverData(array $hd, Request $request): array
+    {
+        $hasEos = filter_var($request->input('has_eos'), FILTER_VALIDATE_BOOLEAN);
+        $eosIds = collect((array) $request->input('eos_engineer_ids', []))
+            ->map(fn($id) => (int) $id)
+            ->filter(fn($id) => $id > 0)
+            ->unique()
+            ->values();
+
+        if (!$hasEos) {
+            $eosIds = collect();
+        } elseif ($eosIds->isNotEmpty()) {
+            $hasEos = true;
+        }
+
+        $eosEngineers = $eosIds->isNotEmpty()
+            ? User::whereIn('id', $eosIds->all())->orderBy('name')->get(['id', 'name', 'position'])
+            : collect();
+
+        $eosEntries = $eosEngineers->map(fn($u) => [
+            'id'       => (int) $u->id,
+            'name'     => $u->name,
+            'role'     => 'EOS Engineer',
+            'position' => $u->position ?? 'Engineer On-Site (EOS)',
+            'is_eos'   => true,
+        ])->values()->all();
+
+        $eosIdSet = $eosEngineers->pluck('id')->map(fn($id) => (int) $id)->all();
+
+        // Pertahankan member non-EOS yang sudah ada sebelumnya agar tidak hilang
+        $existingAssigned = collect(is_array($hd['assigned_engineers'] ?? null) ? $hd['assigned_engineers'] : [])
+            ->filter(fn($m) => is_array($m) && empty($m['is_eos']) && ($m['role'] ?? '') !== 'EOS Engineer' && !in_array((int) ($m['id'] ?? 0), $eosIdSet, true))
+            ->values()
+            ->all();
+
+        $existingTeamMembers = collect(is_array($hd['team_members'] ?? null) ? $hd['team_members'] : [])
+            ->filter(fn($m) => is_array($m) && empty($m['is_eos']) && ($m['role'] ?? '') !== 'EOS Engineer' && !in_array((int) ($m['id'] ?? 0), $eosIdSet, true))
+            ->values()
+            ->all();
+
+        $hd['has_eos'] = $hasEos;
+        $hd['eos_info'] = [
+            'enabled'       => $hasEos,
+            'site_location' => $hasEos ? trim((string) $request->input('eos_site_location', '')) : '',
+            'schedule'      => $hasEos ? trim((string) $request->input('eos_schedule', '')) : '',
+            'notes'         => $hasEos ? trim((string) $request->input('eos_notes', '')) : '',
+            'engineer_ids'  => $eosIdSet,
+            'engineers'     => $eosEntries,
+        ];
+        $hd['assigned_engineers'] = array_values(array_merge($existingAssigned, $eosEntries));
+        $hd['team_members']       = array_values(array_merge($existingTeamMembers, $eosEntries));
+
+        return $hd;
     }
 
     /**
@@ -3809,6 +3873,12 @@ class ManagedServiceController extends Controller
             'pm_name'                   => 'nullable|string|max:255',
             'description'               => 'nullable|string',
             'teams'                     => 'nullable|array',
+            'has_eos'                   => 'nullable',
+            'eos_engineer_ids'          => 'nullable|array',
+            'eos_engineer_ids.*'        => 'integer|exists:users,id',
+            'eos_site_location'         => 'nullable|string|max:255',
+            'eos_schedule'              => 'nullable|string|max:255',
+            'eos_notes'                 => 'nullable|string|max:1000',
             'file_bast'                 => 'nullable|file|max:51200',
             'file_spk'                  => 'nullable|file|max:51200',
             'file_contract'             => 'nullable|file|max:51200',
@@ -3968,7 +4038,12 @@ class ManagedServiceController extends Controller
             ],
         ];
 
+        $handoverData = $this->applyEosHandoverData($handoverData, $request);
+
         $salesName = $validated['sales_name'] ?: 'Direct Maintenance';
+        $resolvedLocation = !empty($validated['location'])
+            ? $validated['location']
+            : (!empty($validated['eos_site_location']) ? $validated['eos_site_location'] : null);
 
         $project = Project::create([
             'name'                      => $validated['name'],
@@ -3976,7 +4051,7 @@ class ManagedServiceController extends Controller
             'customer_pic_technical'    => $validated['customer_pic'] ?? null,
             'customer_pic_business'     => $validated['customer_pic_phone'] ?? null,
             'customer_pic_finance'      => $validated['customer_pic_email'] ?? null,
-            'location'                  => $validated['location'] ?? null,
+            'location'                  => $resolvedLocation,
             'sales_name'                => $salesName,
             'so_number'                 => $soNumber,
             'pm_id'                     => $pmId,
@@ -4119,6 +4194,12 @@ class ManagedServiceController extends Controller
             'status'                    => 'nullable|string|max:50',
             'bast_handover_type'        => 'nullable|string|max:50',
             'description'               => 'nullable|string',
+            'has_eos'                   => 'nullable',
+            'eos_engineer_ids'          => 'nullable|array',
+            'eos_engineer_ids.*'        => 'integer|exists:users,id',
+            'eos_site_location'         => 'nullable|string|max:255',
+            'eos_schedule'              => 'nullable|string|max:255',
+            'eos_notes'                 => 'nullable|string|max:1000',
             'file_bast'                 => 'nullable|file|max:51200',
             'file_spk'                  => 'nullable|file|max:51200',
             'file_boq'                  => 'nullable|file|max:51200',
@@ -4144,6 +4225,9 @@ class ManagedServiceController extends Controller
         }
         if (isset($validated['description'])) {
             $hd['notes'] = $validated['description'];
+        }
+        if ($request->has('has_eos') || $request->has('eos_engineer_ids')) {
+            $hd = $this->applyEosHandoverData($hd, $request);
         }
 
         $oldCycles = $project->pm_total_cycles;
