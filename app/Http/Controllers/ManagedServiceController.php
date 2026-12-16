@@ -6567,7 +6567,7 @@ class ManagedServiceController extends Controller
         $validated = $request->validate([
             'bulan'           => 'required|integer|between:1,12',
             'tanggal_surat'   => 'required|date',
-            'tipe_surat'      => 'required|string|in:Surat Tugas,BAPP,BAST',
+            'tipe_surat'      => 'required|string|max:50',
             'no_surat'        => 'required|string|max:150',
             'keperluan_surat' => 'required|string|max:3000',
             'user_client'     => 'required|string|max:255',
@@ -6617,7 +6617,7 @@ class ManagedServiceController extends Controller
         $validated = $request->validate([
             'bulan'           => 'required|integer|between:1,12',
             'tanggal_surat'   => 'required|date',
-            'tipe_surat'      => 'required|string|in:Surat Tugas,BAPP,BAST',
+            'tipe_surat'      => 'required|string|max:50',
             'no_surat'        => 'required|string|max:150',
             'keperluan_surat' => 'required|string|max:3000',
             'user_client'     => 'required|string|max:255',

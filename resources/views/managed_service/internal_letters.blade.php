@@ -87,7 +87,7 @@
                         <span>Managed Service &bull; Internal Correspondence</span>
                     </div>
                     <h2 class="text-xl font-bold text-[#1E293B] mt-1 tracking-tight">Internal Letters</h2>
-                    <p class="text-xs text-slate-500 mt-0.5">Pencatatan, penomoran, dan arsip surat internal Managed Service (Surat Tugas, BAPP, dan BAST).</p>
+                    <p class="text-xs text-slate-500 mt-0.5">Pencatatan, penomoran, dan arsip surat internal Managed Service (Surat Tugas, BAPP, BAST, BASO, dan lainnya).</p>
                 </div>
 
                 <button type="button" @click="openCreateModal()"
@@ -117,9 +117,9 @@
                         <label class="block text-[10.5px] font-bold text-slate-500 uppercase tracking-wider">Tipe Surat</label>
                         <select x-model="filters.tipe" class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none bg-white font-semibold text-slate-700">
                             <option value="">Semua Tipe</option>
-                            <option value="Surat Tugas">Surat Tugas</option>
-                            <option value="BAPP">BAPP</option>
-                            <option value="BAST">BAST</option>
+                            <template x-for="tp in availableTypes" :key="tp">
+                                <option :value="tp" x-text="tp"></option>
+                            </template>
                         </select>
                     </div>
 
@@ -305,12 +305,19 @@
                             {{-- Tipe Surat --}}
                             <div class="space-y-1">
                                 <label class="block text-xs font-bold text-slate-700">Tipe Surat <span class="text-red-500">*</span></label>
-                                <select name="tipe_surat" x-model="form.tipe_surat" @change="if(!isEditing) generateNoSurat()" required
+                                <input type="hidden" name="tipe_surat" :value="resolvedTipeSurat">
+                                <select x-model="form.tipe_mode" @change="if(!isEditing) generateNoSurat()" required
                                         class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none bg-white font-semibold text-slate-800">
-                                    <option value="Surat Tugas">Surat Tugas</option>
-                                    <option value="BAPP">BAPP</option>
-                                    <option value="BAST">BAST</option>
+                                    <template x-for="tp in availableTypes" :key="tp">
+                                        <option :value="tp" x-text="tp"></option>
+                                    </template>
+                                    <option value="__custom__">+ Tambah Tipe Surat Manual</option>
                                 </select>
+                                <template x-if="form.tipe_mode === '__custom__'">
+                                    <input type="text" x-model="form.custom_tipe" @input="if(!isEditing) generateNoSurat()" required
+                                           placeholder="Ketik tipe surat manual, misal: BAKL / Memo"
+                                           class="mt-1.5 w-full text-xs px-3 py-2 border border-[#8F0A0D]/50 rounded-xl bg-red-50/30 focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none font-semibold text-slate-800">
+                                </template>
                             </div>
 
                             {{-- Nama Request --}}
@@ -530,10 +537,14 @@
         if (years.length === 0) {
             years.push(new Date().getFullYear());
         }
+        const defaultTypes = ['Surat Tugas', 'BAPP', 'BAST', 'BASO'];
+        const extraTypes = [...new Set(allLetters.map(l => l.tipe_surat).filter(t => t && !defaultTypes.includes(t)))];
+        const availableTypes = [...defaultTypes, ...extraTypes];
 
         return {
             letters: allLetters,
             availableYears: years,
+            availableTypes: availableTypes,
             filters: {
                 search: '',
                 tipe: '',
@@ -551,13 +562,20 @@
                 id: null,
                 bulan: '{{ (int) date("n") }}',
                 tanggal_surat: '{{ date("Y-m-d") }}',
-                tipe_surat: 'Surat Tugas',
+                tipe_mode: 'Surat Tugas',
+                custom_tipe: '',
                 no_surat: '',
                 keperluan_surat: '',
                 user_client: '',
                 nama_request: @json(optional(($msMembers ?? collect())->first())->name ?? (auth()->user()->name ?? 'Eris Maryon')),
                 existing_file_name: '',
                 selectedFileName: '',
+            },
+
+            get resolvedTipeSurat() {
+                return this.form.tipe_mode === '__custom__'
+                    ? (this.form.custom_tipe || '').trim()
+                    : this.form.tipe_mode;
             },
 
             get filteredLetters() {
@@ -583,6 +601,7 @@
                 if (tipe === 'Surat Tugas') return 'bg-blue-50 text-blue-700 border-blue-200';
                 if (tipe === 'BAPP') return 'bg-amber-50 text-amber-800 border-amber-200';
                 if (tipe === 'BAST') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                if (tipe === 'BASO') return 'bg-purple-50 text-purple-700 border-purple-200';
                 return 'bg-slate-100 text-slate-700 border-slate-200';
             },
 
@@ -599,14 +618,16 @@
 
             generateNoSurat() {
                 const romans = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
-                const codeMap = { 'Surat Tugas': 'SPK', 'BAPP': 'BAPP', 'BAST': 'BAST' };
-                const code = codeMap[this.form.tipe_surat] || 'SPK';
+                const codeMap = { 'Surat Tugas': 'SPK', 'BAPP': 'BAPP', 'BAST': 'BAST', 'BASO': 'BASO' };
+                const activeType = this.resolvedTipeSurat || 'Surat Tugas';
+                const customCode = activeType.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 8) || 'DOC';
+                const code = codeMap[activeType] || customCode;
                 const monthNum = parseInt(this.form.bulan || '{{ (int) date("n") }}', 10);
                 const roman = romans[monthNum] || 'I';
                 const year = this.form.tanggal_surat ? this.form.tanggal_surat.slice(0, 4) : '{{ date("Y") }}';
 
                 const sameTypeCount = this.letters.filter(l =>
-                    l.tipe_surat === this.form.tipe_surat &&
+                    (l.tipe_surat || '').toLowerCase() === activeType.toLowerCase() &&
                     String(l.tahun) === String(year)
                 ).length + 1;
 
@@ -620,7 +641,8 @@
                     id: null,
                     bulan: '{{ (int) date("n") }}',
                     tanggal_surat: '{{ date("Y-m-d") }}',
-                    tipe_surat: 'Surat Tugas',
+                    tipe_mode: 'Surat Tugas',
+                    custom_tipe: '',
                     no_surat: '',
                     keperluan_surat: '',
                     user_client: '',
@@ -634,11 +656,13 @@
 
             openEditModal(item) {
                 this.isEditing = true;
+                const inList = this.availableTypes.includes(item.tipe_surat);
                 this.form = {
                     id: item.id,
                     bulan: String(item.bulan),
                     tanggal_surat: item.tanggal_surat,
-                    tipe_surat: item.tipe_surat,
+                    tipe_mode: inList ? item.tipe_surat : '__custom__',
+                    custom_tipe: inList ? '' : (item.tipe_surat || ''),
                     no_surat: item.no_surat,
                     keperluan_surat: item.keperluan_surat,
                     user_client: item.user_client,
