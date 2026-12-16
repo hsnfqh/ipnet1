@@ -92,7 +92,7 @@
             ['key' => 'ms_tickets',        'label' => 'Tickets & SLA',     'route' => 'ms.tickets.index'],
             ['key' => 'ms_reporting',      'label' => 'Reporting',         'route' => 'ms.reporting.index'],
             // ['key' => 'tasks',             'label' => 'Maintenance Tasks', 'route' => 'tasks.index'],
-            ['key' => 'activities',        'label' => 'Activity Log',      'route' => 'engineer.activity_log.index'],
+            // ['key' => 'activities',        'label' => 'Activity Log',      'route' => 'engineer.activity_log.index'],
             ['key' => 'ms_activity_eos',   'label' => 'Activity EOS',      'route' => 'ms.activity_eos.index'],
             ['key' => 'ms_internal_letters','label' => 'Internal Letters', 'route' => 'ms.internal_letters.index'],
             ['key' => 'ms_certificates',   'label' => 'Certificates',      'route' => 'ms.certificates.index'],
