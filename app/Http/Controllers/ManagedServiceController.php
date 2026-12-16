@@ -6552,7 +6552,9 @@ class ManagedServiceController extends Controller
             ->values()
             ->all();
 
-        return view('managed_service.internal_letters', compact('letters', 'clientSuggestions'));
+        $msMembers = $this->getActiveManagedServiceUsers(['id', 'name', 'position']);
+
+        return view('managed_service.internal_letters', compact('letters', 'clientSuggestions', 'msMembers'));
     }
 
     /**
@@ -6569,7 +6571,7 @@ class ManagedServiceController extends Controller
             'no_surat'        => 'required|string|max:150',
             'keperluan_surat' => 'required|string|max:3000',
             'user_client'     => 'required|string|max:255',
-            'nama_request'    => 'required|string|in:Maryo,Eris',
+            'nama_request'    => 'required|string|max:100',
             'file_surat'      => ['nullable', FileUploadHelper::fileValidationRule(20480, ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'])],
         ]);
 
@@ -6619,7 +6621,7 @@ class ManagedServiceController extends Controller
             'no_surat'        => 'required|string|max:150',
             'keperluan_surat' => 'required|string|max:3000',
             'user_client'     => 'required|string|max:255',
-            'nama_request'    => 'required|string|in:Maryo,Eris',
+            'nama_request'    => 'required|string|max:100',
             'file_surat'      => ['nullable', FileUploadHelper::fileValidationRule(20480, ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png'])],
         ]);
 

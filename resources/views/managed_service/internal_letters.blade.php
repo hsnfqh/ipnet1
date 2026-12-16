@@ -137,8 +137,9 @@
                         <label class="block text-[10.5px] font-bold text-slate-500 uppercase tracking-wider">Nama Request</label>
                         <select x-model="filters.requester" class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none bg-white font-semibold text-slate-700">
                             <option value="">Semua Request</option>
-                            <option value="Maryo">Maryo</option>
-                            <option value="Eris">Eris</option>
+                            @foreach($msMembers ?? [] as $m)
+                                <option value="{{ $m->name }}">{{ $m->name }}</option>
+                            @endforeach
                         </select>
                     </div>
 
@@ -293,7 +294,7 @@
                             {{-- Bulan --}}
                             <div class="space-y-1">
                                 <label class="block text-xs font-bold text-slate-700">Bulan <span class="text-red-500">*</span></label>
-                                <select name="bulan" x-model="form.bulan" required
+                                <select name="bulan" x-model="form.bulan" @change="if(!isEditing) generateNoSurat()" required
                                         class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none bg-white font-semibold text-slate-800">
                                     @for($m = 1; $m <= 12; $m++)
                                         <option value="{{ $m }}">{{ $m }} ({{ \Carbon\Carbon::create(null, $m, 1)->translatedFormat('F') }})</option>
@@ -304,7 +305,7 @@
                             {{-- Tipe Surat --}}
                             <div class="space-y-1">
                                 <label class="block text-xs font-bold text-slate-700">Tipe Surat <span class="text-red-500">*</span></label>
-                                <select name="tipe_surat" x-model="form.tipe_surat" required
+                                <select name="tipe_surat" x-model="form.tipe_surat" @change="if(!isEditing) generateNoSurat()" required
                                         class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none bg-white font-semibold text-slate-800">
                                     <option value="Surat Tugas">Surat Tugas</option>
                                     <option value="BAPP">BAPP</option>
@@ -317,8 +318,11 @@
                                 <label class="block text-xs font-bold text-slate-700">Nama Request <span class="text-red-500">*</span></label>
                                 <select name="nama_request" x-model="form.nama_request" required
                                         class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none bg-white font-semibold text-slate-800">
-                                    <option value="Maryo">Maryo</option>
-                                    <option value="Eris">Eris</option>
+                                    @forelse($msMembers ?? [] as $m)
+                                        <option value="{{ $m->name }}">{{ $m->name }}</option>
+                                    @empty
+                                        <option value="{{ auth()->user()->name ?? 'Eris Maryon' }}">{{ auth()->user()->name ?? 'Eris Maryon' }}</option>
+                                    @endforelse
                                 </select>
                             </div>
                         </div>
@@ -551,7 +555,7 @@
                 no_surat: '',
                 keperluan_surat: '',
                 user_client: '',
-                nama_request: 'Maryo',
+                nama_request: @json(optional(($msMembers ?? collect())->first())->name ?? (auth()->user()->name ?? 'Eris Maryon')),
                 existing_file_name: '',
                 selectedFileName: '',
             },
@@ -588,6 +592,9 @@
                 if (parts.length >= 2) {
                     this.form.bulan = String(parseInt(parts[1], 10));
                 }
+                if (!this.isEditing) {
+                    this.generateNoSurat();
+                }
             },
 
             generateNoSurat() {
@@ -617,7 +624,7 @@
                     no_surat: '',
                     keperluan_surat: '',
                     user_client: '',
-                    nama_request: 'Maryo',
+                    nama_request: @json(optional(($msMembers ?? collect())->firstWhere('id', auth()->id()) ?? ($msMembers ?? collect())->first())->name ?? (auth()->user()->name ?? 'Eris Maryon')),
                     existing_file_name: '',
                     selectedFileName: '',
                 };
