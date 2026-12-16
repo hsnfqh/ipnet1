@@ -338,12 +338,12 @@
 
                                         <div class="space-y-1">
                                             <label class="block text-xs font-bold text-slate-700">Tanggal Terbit <span class="text-red-500">*</span></label>
-                                            <input type="date" :name="`items[${idx}][issued_date]`" x-model="row.issued_date" required
+                                            <input type="date" :name="`items[${idx}][issued_date]`" x-model="row.issued_date" @change="syncExpiredDate(row)" required
                                                    class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none">
                                         </div>
 
                                         <div class="space-y-1">
-                                            <label class="block text-xs font-bold text-slate-700">Tanggal Kedaluwarsa <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                                            <label class="block text-xs font-bold text-slate-700">Tanggal Kedaluwarsa <span class="text-slate-400 font-normal">(Otomatis +2 Tahun)</span></label>
                                             <input type="date" :name="`items[${idx}][expired_date]`" x-model="row.expired_date"
                                                    class="w-full text-xs px-3 py-2 border border-slate-300 rounded-xl bg-white focus:border-[#8F0A0D] focus:ring-1 focus:ring-[#8F0A0D] outline-none">
                                         </div>
@@ -529,14 +529,31 @@
                 ],
             },
 
+            addTwoYears(dateStr) {
+                if (!dateStr) return '';
+                const parts = dateStr.split('-').map(Number);
+                if (parts.length !== 3 || parts.some(isNaN)) return '';
+                const [y, m, d] = parts;
+                const targetYear = y + 2;
+                const lastDay = new Date(targetYear, m, 0).getDate();
+                const clampedDay = Math.min(d, lastDay);
+                return `${targetYear}-${String(m).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
+            },
+
+            syncExpiredDate(row) {
+                if (!row) return;
+                row.expired_date = this.addTwoYears(row.issued_date);
+            },
+
             addCertRow() {
+                const today = '{{ date("Y-m-d") }}';
                 this.form.items.push({
                     _key: Date.now() + Math.random(),
                     id: null,
                     certificate_name: '',
                     vendor: '',
-                    issued_date: '{{ date("Y-m-d") }}',
-                    expired_date: '',
+                    issued_date: today,
+                    expired_date: this.addTwoYears(today),
                     existing_file_name: '',
                     selected_file_name: '',
                 });
@@ -610,12 +627,13 @@
 
             openCreateModal() {
                 this.isEditing = false;
+                const today = '{{ date("Y-m-d") }}';
                 this.form = {
                     id: null,
                     user_id: '',
                     deleted_ids: [],
                     items: [
-                        { _key: Date.now(), id: null, certificate_name: '', vendor: '', issued_date: '{{ date("Y-m-d") }}', expired_date: '', existing_file_name: '', selected_file_name: '' }
+                        { _key: Date.now(), id: null, certificate_name: '', vendor: '', issued_date: today, expired_date: this.addTwoYears(today), existing_file_name: '', selected_file_name: '' }
                     ],
                 };
                 this.showFormModal = true;
