@@ -6774,11 +6774,56 @@ class ManagedServiceController extends Controller
     }
 
     /**
-     * Simpan Sertifikat baru (Managed Service).
+     * Simpan satu atau banyak Sertifikat sekaligus (Managed Service).
      */
     public function storeCertificate(Request $request)
     {
         $this->ensureCertificatesTableExists();
+
+        if ($request->has('items') && is_array($request->input('items'))) {
+            $validated = $request->validate([
+                'user_id'                   => 'required|integer|exists:users,id',
+                'items'                     => 'required|array|min:1',
+                'items.*.certificate_name'  => 'required|string|max:255',
+                'items.*.vendor'            => 'nullable|string|max:150',
+                'items.*.issued_date'       => 'required|date',
+                'items.*.expired_date'      => 'nullable|date',
+                'items.*.file_certificate'  => ['nullable', FileUploadHelper::fileValidationRule(20480, ['pdf', 'png', 'jpg', 'jpeg'])],
+            ]);
+
+            $engineer = User::findOrFail((int) $validated['user_id']);
+            $savedCount = 0;
+
+            foreach ($validated['items'] as $idx => $item) {
+                $filePath = null;
+                $fileName = null;
+                $file = $request->file("items.{$idx}.file_certificate");
+                if ($file) {
+                    $fileName = $file->getClientOriginalName();
+                    $filePath = FileUploadHelper::storePublicly($file, 'certificates');
+                }
+
+                \Illuminate\Support\Facades\DB::table('ms_certificates')->insert([
+                    'user_id'          => (int) $engineer->id,
+                    'engineer_name'    => $engineer->name,
+                    'certificate_name' => trim($item['certificate_name']),
+                    'vendor'           => !empty($item['vendor']) ? trim($item['vendor']) : null,
+                    'issued_date'      => $item['issued_date'],
+                    'expired_date'     => !empty($item['expired_date']) ? $item['expired_date'] : null,
+                    'file_path'        => $filePath,
+                    'file_name'        => $fileName,
+                    'created_by'       => auth()->id(),
+                    'created_at'       => now(),
+                    'updated_at'       => now(),
+                ]);
+                $savedCount++;
+            }
+
+            return redirect()->route('ms.certificates.index')
+                ->with('success', $savedCount > 1
+                    ? "{$savedCount} data sertifikat berhasil disimpan."
+                    : 'Data sertifikat berhasil disimpan.');
+        }
 
         $validated = $request->validate([
             'user_id'          => 'required|integer|exists:users,id',
